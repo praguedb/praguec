@@ -469,3 +469,22 @@ table T {
 `)
 	assertHas(t, src, "pub struct C(pub u16);", "u16::encode(&self.0, w)", "pub n: u16,")
 }
+
+// A view is read, never written, so plain mode with views on gives it a Decode
+// and no Encode: encoding a subset would write nil into every slot it does not
+// select. Its table keeps its Encode.
+func TestPlainModeNeverEncodesAView(t *testing.T) {
+	src := emitPlainOne(t, `revision 1;
+namespace A;
+table Show {
+  int64 id = 1;
+  string name = 2;
+}
+view SlimShow of Show {
+  id;
+}`)
+	assertHas(t, src, "impl Encode for Show {", "impl Decode for SlimShow {")
+	if strings.Contains(src, "impl Encode for SlimShow") {
+		t.Errorf("the view encodes:\n%s", src)
+	}
+}

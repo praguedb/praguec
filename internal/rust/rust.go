@@ -299,9 +299,12 @@ func (e *emitter) writeType(b *strings.Builder, d *check.Decl) {
 		e.writeKeyType(b, d)
 	}
 	e.writeDecoder(b, d)
-	if e.plain {
+	// A view is read, never written: encoding one would write nil into every
+	// slot it does not select, which is the truncation section 5 rules out by
+	// keeping views away from producers.
+	if e.plain && d.Kind != check.DeclView {
 		e.writeEncoder(b, d)
-	} else {
+	} else if !e.plain {
 		writeCacheKey(b, d)
 	}
 	var aliases []*check.Member
