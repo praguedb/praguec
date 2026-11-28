@@ -41,7 +41,7 @@ func affected(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	since := fl.String("since", "", "git revision to diff the working tree against")
 	format := fl.String("format", "text", "output: text (one path per line) or json")
 	errFormat := fl.String("error-format", "gcc", "diagnostic format: gcc, msvs or github-actions")
-	offline := offlineFlag(fl)
+	offline, replace := modFlags(fl)
 	if err := fl.Parse(args); err != nil {
 		return exitUsage
 	}
@@ -97,7 +97,7 @@ func affected(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 
 	var bag diag.Bag
-	res, err := loadSchemas(stderr, inputs, roots, *offline, false, &bag)
+	res, err := loadSchemas(stderr, inputs, roots, *offline, replace, false, &bag)
 	if err != nil {
 		return loadFailed(stderr, "praguec:", err)
 	}

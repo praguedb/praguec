@@ -46,8 +46,12 @@ type Options struct {
 	// building the commit the lock pins.
 	Update bool
 	// ReadOnly keeps prague.lock as it is, for a resolve of something that is
-	// not the working tree -- breaking's baseline.
+	// not the working tree -- breaking's baseline. It also ignores every
+	// replace: a local checkout is the working tree's, not the baseline's.
 	ReadOnly bool
+	// Replace adds replaces to the root prague.mod's, module path to
+	// directory, each overriding the file's for its module: --replace.
+	Replace map[string]string
 }
 
 // Lookup finds the module an import string is inside: the longest module
@@ -81,11 +85,27 @@ func Resolve(root *File, opt Options) (*Graph, error) {
 	}
 	r := &resolver{cache: cache, lock: lock, opt: opt, selected: map[string]*Module{}, replace: map[string]string{}}
 	for _, rp := range root.Replaces {
+		if opt.ReadOnly || opt.Replace[rp.Path] != "" {
+			continue
+		}
 		dir := root.ReplaceDir(rp)
 		if st, err := os.Stat(dir); err != nil || !st.IsDir() {
 			return nil, fmt.Errorf("%s:%d: replace %s => %s: no such directory", root.Path, rp.Line, rp.Path, dir)
 		}
 		r.replace[rp.Path] = dir
+	}
+	for path, dir := range opt.Replace {
+		if opt.ReadOnly {
+			break
+		}
+		abs, err := filepath.Abs(dir)
+		if err != nil {
+			return nil, err
+		}
+		if st, err := os.Stat(abs); err != nil || !st.IsDir() {
+			return nil, fmt.Errorf("--replace %s=%s: no such directory", path, dir)
+		}
+		r.replace[path] = abs
 	}
 	queue := slices.Clone(root.Requires)
 	for len(queue) > 0 {

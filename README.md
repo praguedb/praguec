@@ -160,6 +160,8 @@ To check against a producer's unpushed checkout, point the module at it in
 replace github.com/acme/currency/schemas => ../currency/schemas
 ```
 
+or, for one run, `praguec check --replace github.com/acme/currency/schemas=../currency/schemas schemas`.
+
 Private repositories work through git's own credentials and ssh config, and
 `git config url.<base>.insteadOf` points a module at a mirror.
 

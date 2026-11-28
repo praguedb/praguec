@@ -246,6 +246,16 @@ view CurrencyInfo of CurrencyInfo { number; name; symbol; }
 		t.Errorf("a broken checkout: exit %d\n%s", code, stderr)
 	}
 
+	// --replace, for one run, over a prague.mod without a replace.
+	writeSchema(t, repo, "schemas/currency-info.prague", "revision 1;\nnamespace Contracts;\nenum Currency : uint16 { UNKNOWN = 0; USD = 1; }\ntable CurrencyInfo { key uint16 number = 1; string name = 2; string symbol = 3; }\n")
+	writeSchema(t, dir, "prague.mod", "prague 1\n\nrequire "+modPath+" currency-manager-schemas/v1.0.0\n")
+	if _, stderr, code := runIn(t, dir, "check", "--offline", "--replace", modPath+"="+filepath.Join(repo, "schemas"), "caches"); code != exitOK {
+		t.Errorf("--replace: exit %d\n%s", code, stderr)
+	}
+	if _, stderr, code := runIn(t, dir, "check", "--replace", "nope", "caches"); code != exitUsage || !strings.Contains(stderr, "module=dir") {
+		t.Errorf("a malformed --replace: exit %d\n%s", code, stderr)
+	}
+
 	writeSchema(t, dir, "prague.mod", "prague 1\nreplace "+modPath+" => schemas\n")
 	if _, stderr, code := runIn(t, dir, "check", "caches"); code != exitUsage || !strings.Contains(stderr, "starting with ./ or ../") {
 		t.Errorf("a bare replace dir: exit %d\n%s", code, stderr)

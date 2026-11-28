@@ -84,6 +84,8 @@ Flags:
         -o dir             where generate writes (default ".")
         --offline          never fetch a remote module: each must be in
                            prague.lock and the cache (or PRAGUE_OFFLINE=1)
+        --replace m=dir    read required module m from a local directory for
+                           this run; repeatable
         --lang l           generate: cs (default), go or rust
         --go-package name  generate --lang go: the Go package name (default:
                            the last segment of the first file's namespace,
@@ -163,7 +165,7 @@ func compile(name string, args []string, write bool, stdout, stderr io.Writer) i
 	var roots repeated
 	fs.Var(&roots, "I", "include root, repeatable")
 	format := fs.String("error-format", "gcc", "diagnostic format: gcc, msvs or github-actions")
-	offline := offlineFlag(fs)
+	offline, replace := modFlags(fs)
 	importsMode := fs.String("imports", "", "generate: which imported declarations to write, none, used or all (default: each require's generate=, else used)")
 
 	// `check` writes nothing, so it does not have -o or --manifest at all.
@@ -233,7 +235,7 @@ func compile(name string, args []string, write bool, stdout, stderr io.Writer) i
 	}
 
 	var bag diag.Bag
-	res, err := loadSchemas(stderr, inputs, roots, *offline, false, &bag)
+	res, err := loadSchemas(stderr, inputs, roots, *offline, replace, false, &bag)
 	if err != nil {
 		return loadFailed(stderr, "praguec:", err)
 	}

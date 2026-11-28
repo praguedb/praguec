@@ -77,6 +77,9 @@ fetched, even without `--offline`, nothing about it is written to
 `prague.lock` (an entry already there is kept for when the replace goes), and
 diagnostics name the checkout's own files. As with Go, only the root
 `prague.mod`'s replaces apply; a fetched module's are ignored.
+`--replace <module>=<dir>`, repeatable, does the same for one run, over
+`prague.mod`'s own. `breaking`'s baseline ignores every replace: a local
+checkout belongs to the working tree, not to the revision compared against.
 
 **Transitive requires.** A fetched module may have its own `prague.mod`. Two
 requirements of one module select the newer ref, by the `vX.Y.Z` each ends with

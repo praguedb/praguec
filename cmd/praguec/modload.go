@@ -7,25 +7,44 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/praguedb/praguec/internal/diag"
 	"github.com/praguedb/praguec/internal/load"
 	"github.com/praguedb/praguec/internal/mod"
 )
 
-// offlineFlag registers --offline on a command that loads schemas. The
-// environment can say the same, PRAGUE_OFFLINE=1, for a CI job that sets it
-// once.
-func offlineFlag(fs *flag.FlagSet) *bool {
-	return fs.Bool("offline", os.Getenv("PRAGUE_OFFLINE") == "1",
+// replaceFlag is --replace module=dir, repeatable: a replace for one run,
+// over prague.mod's own.
+type replaceFlag map[string]string
+
+func (r replaceFlag) String() string { return "" }
+
+func (r replaceFlag) Set(v string) error {
+	path, dir, ok := strings.Cut(v, "=")
+	if !ok || path == "" || dir == "" {
+		return errors.New("--replace is module=dir")
+	}
+	r[path] = dir
+	return nil
+}
+
+// modFlags registers --offline and --replace on a command that loads
+// schemas. The environment can say offline too, PRAGUE_OFFLINE=1, for a CI
+// job that sets it once.
+func modFlags(fs *flag.FlagSet) (*bool, replaceFlag) {
+	offline := fs.Bool("offline", os.Getenv("PRAGUE_OFFLINE") == "1",
 		"never fetch: every required module must be in prague.lock and the cache")
+	replace := replaceFlag{}
+	fs.Var(replace, "replace", "module=dir: read a required module from a local directory for this run; repeatable")
+	return offline, replace
 }
 
 // loadSchemas is load.Load through the inputs' prague.mod, when they have
 // one: found by walking up from the first input, its requires resolved and
 // fetched before anything is parsed. readOnly keeps prague.lock as it is.
-func loadSchemas(stderr io.Writer, inputs, roots []string, offline, readOnly bool, bag *diag.Bag) (*load.Result, error) {
-	graph, err := resolveModules(stderr, inputs, mod.Options{Offline: offline, ReadOnly: readOnly})
+func loadSchemas(stderr io.Writer, inputs, roots []string, offline bool, replace replaceFlag, readOnly bool, bag *diag.Bag) (*load.Result, error) {
+	graph, err := resolveModules(stderr, inputs, mod.Options{Offline: offline, ReadOnly: readOnly, Replace: replace})
 	if err != nil {
 		return nil, err
 	}
