@@ -97,6 +97,12 @@ func Check(files FileSet, bag *diag.Bag) *Schema {
 		c.resolveEnrichment(w, true)
 	}
 	for _, w := range c.work {
+		c.resolveTopics(w, false)
+	}
+	for _, w := range c.work {
+		c.resolveTopics(w, true)
+	}
+	for _, w := range c.work {
 		c.resolveIndexes(w, false)
 	}
 	for _, w := range c.work {

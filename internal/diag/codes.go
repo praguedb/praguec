@@ -326,6 +326,10 @@ const (
 	// more than one view in the view's file, so which of them the join
 	// names is undecided.
 	RelationViewAmbiguous Code = 336
+	// TopicOutsideTable is `[topic(...)]` anywhere but on a table. The topic
+	// is where a table's rows arrive; a view inherits its table's, and a
+	// record, struct, enum or member has none.
+	TopicOutsideTable Code = 337
 
 	// AnnotationNotAllowed is an annotation written where the grammar has no
 	// slot for one. An annotation follows what it describes, and there is no
@@ -364,6 +368,9 @@ const (
 	// OrphanDocComment is a doc comment above something it cannot document: a
 	// `revision`, an `import`, a `reserved` line, a closing brace.
 	OrphanDocComment Code = 409
+	// MalformedTopic is `topic` written in some shape other than
+	// `topic("name")` with a non-empty name, or written twice.
+	MalformedTopic Code = 410
 
 	// 1000-1099 are `praguec breaking`: a difference between this version and
 	// a baseline that breaks someone. Each says in its comment which level

@@ -6,7 +6,7 @@ A view is a field subset of a table or record, at that source's tags. Tag, type 
 
 Protobuf's answer to the same pressure is extension ranges: an owner reserves `extensions 100 to 199;` and a foreign file claims tags inside it. That works because a *producer* can populate an extension. In a single-producer topic nobody writes outside the table, so the mechanism would delegate slots that stay empty. The asymmetry of the pipeline is what rules it out.
 
-**A view inherits the topic.** It is a property of the table, so restating it on the view was the last piece of view-as-second-copy — and inheriting it means a view cannot point at the wrong topic.
+**A view inherits the topic.** It is a property of the table, so restating it on the view was the last piece of view-as-second-copy — and inheriting it means a view cannot point at the wrong topic. The table writes it as `[topic("...")]` (see [annotations](annotations.md)); a view that writes one is PRAGUEC0337.
 
 **A view may narrow a member to another view.** `SlimQuote quotes;` takes tag 26 and requires `SlimQuote` to be a view of `Quote`. A leading type asks for the narrowing; a bare name takes the source's type unchanged. A view of a view stays pinned to the original tags, so `SlimQuote` cannot quietly renumber and desync tag 26.
 

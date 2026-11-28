@@ -116,9 +116,10 @@ const messagePackNamespace = "MessagePack"
 const pragueNamespace = "Prague.Core"
 
 // usesPragueAttributes reports whether the declaration's emission writes one
-// of Prague's attributes: the key, an index, a foreign key or an enrichment.
+// of Prague's attributes: the key, the topic, an index, a foreign key or an
+// enrichment.
 func usesPragueAttributes(d *check.Decl) bool {
-	if d.Key != nil {
+	if d.Key != nil || d.Topic != "" {
 		return true
 	}
 	for _, m := range d.Members {
@@ -272,6 +273,11 @@ func writeDoc(b *strings.Builder, indent, text string) {
 func writeType(b *strings.Builder, d *check.Decl) {
 	writeDoc(b, "", d.Doc)
 	b.WriteString("[MessagePackObject]\n")
+	if d.Topic != "" {
+		// protop's `[topic]`, on the table and inherited by every view. The
+		// name holds no quote or backslash, so it is a C# literal as written.
+		fmt.Fprintf(b, "[DataCacheTopic(%q)]\n", d.Topic)
+	}
 	writeAnnotations(b, "", d.Annotations)
 	b.WriteString(modifiers(d))
 	b.WriteString(" ")

@@ -87,6 +87,7 @@ var wantCodeNumbers = []struct {
 	{"IndexTypeUnsupported", IndexTypeUnsupported, "PRAGUEC0334"},
 	{"RelationTypeMismatch", RelationTypeMismatch, "PRAGUEC0335"},
 	{"RelationViewAmbiguous", RelationViewAmbiguous, "PRAGUEC0336"},
+	{"TopicOutsideTable", TopicOutsideTable, "PRAGUEC0337"},
 
 	{"AnnotationNotAllowed", AnnotationNotAllowed, "PRAGUEC0400"},
 	{"UnknownAnnotationPrefix", UnknownAnnotationPrefix, "PRAGUEC0401"},
@@ -98,6 +99,7 @@ var wantCodeNumbers = []struct {
 	{"MalformedIndex", MalformedIndex, "PRAGUEC0407"},
 	{"MalformedDocComment", MalformedDocComment, "PRAGUEC0408"},
 	{"OrphanDocComment", OrphanDocComment, "PRAGUEC0409"},
+	{"MalformedTopic", MalformedTopic, "PRAGUEC0410"},
 	{"DeclarationRemoved", DeclarationRemoved, "PRAGUEC1000"},
 	{"DeclarationKindChanged", DeclarationKindChanged, "PRAGUEC1001"},
 	{"FieldRemoved", FieldRemoved, "PRAGUEC1002"},
@@ -330,6 +332,7 @@ var wantCodeSeverities = []struct {
 	{"IndexTypeUnsupported", IndexTypeUnsupported, Error},
 	{"RelationTypeMismatch", RelationTypeMismatch, Error},
 	{"RelationViewAmbiguous", RelationViewAmbiguous, Warning},
+	{"TopicOutsideTable", TopicOutsideTable, Error},
 
 	{"AnnotationNotAllowed", AnnotationNotAllowed, Error},
 	{"UnknownAnnotationPrefix", UnknownAnnotationPrefix, Error},
@@ -341,6 +344,7 @@ var wantCodeSeverities = []struct {
 	{"MalformedIndex", MalformedIndex, Error},
 	{"MalformedDocComment", MalformedDocComment, Warning},
 	{"OrphanDocComment", OrphanDocComment, Warning},
+	{"MalformedTopic", MalformedTopic, Error},
 	{"DeclarationRemoved", DeclarationRemoved, Error},
 	{"DeclarationKindChanged", DeclarationKindChanged, Error},
 	{"FieldRemoved", FieldRemoved, Error},

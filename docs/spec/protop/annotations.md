@@ -21,7 +21,8 @@ Legal on a table, record, struct, view, field, view member, or alias. Same rule 
 | `[keep_case]` | protop's own: the spelled names keep the case they were written with. See below. |
 | `[unique]` | protop's own, on a table or record field: no two rows hold the same value. See [views](views.md#indexes). |
 | `[index]`, `[index(range)]`, `[index(many)]` | protop's own, on a view member: the consumer looks rows up by it. See [views](views.md#indexes). |
-| `[cs: DataCacheTopic("...")]` | Verbatim C# attribute text. Copied out, never inspected. |
+| `[topic("show.cache.v1")]` | protop's own, on a table: the Kafka topic its rows arrive on. Every view of the table inherits it, and writing one on a view is an error. C# emits `[DataCacheTopic("...")]` on the table and on each view. |
+| `[cs: DataCacheTopic("...")]` | Verbatim C# attribute text. Copied out, never inspected. Not inherited by views; prefer `[topic]`, and do not write both. |
 | `[go: json:"show"]` | On a member: verbatim Go struct-tag text. On a declaration: a doc-comment line. |
 
 The legal prefix set is exactly the backends praguec has. An unknown prefix is an error rather than a silent drop, because a typo that vanishes from the output is worse than the lexical rule this replaced. The set is `cs` and `go`; each backend copies only its own prefix.

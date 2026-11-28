@@ -2888,3 +2888,48 @@ record R { Contracts.Currency base = 1; }
 `})
 	assertCodes(t, set, bag, diag.UnknownType)
 }
+
+// `[topic]` is the table's, and every view has it, through a chain of views
+// and across files.
+func TestAViewInheritsItsTablesTopic(t *testing.T) {
+	s := checkClean(t, map[string]string{
+		"a.prague": `revision 1;
+namespace A;
+table Rate [topic("finance.rate.v1")] { key int64 id = 1; }
+`,
+		"b.prague": `revision 1;
+namespace B;
+import "a.prague";
+view SlimRate of Rate { id; }
+`,
+	})
+	for _, f := range []struct{ file, decl string }{{"a.prague", "Rate"}, {"b.prague", "SlimRate"}} {
+		if got := s.File(f.file).Decl(f.decl).Topic; got != "finance.rate.v1" {
+			t.Errorf("%s topic %q", f.decl, got)
+		}
+	}
+}
+
+func TestTopicRules(t *testing.T) {
+	for _, tc := range []struct {
+		name, src string
+		want      diag.Code
+		says      string
+	}{
+		{"on a view", `table T [topic("t")] { key int64 id = 1; }
+view V of T [topic("v")] { id; }`, diag.TopicOutsideTable, "inherits its table's"},
+		{"on a record", `record R [topic("r")] { int64 id = 1; }`, diag.TopicOutsideTable, "record has no topic"},
+		{"on a member", `table T { key int64 id = 1 [topic("t")]; }`, diag.TopicOutsideTable, "member `id`"},
+		{"no name", `table T [topic] { key int64 id = 1; }`, diag.MalformedTopic, "names the Kafka topic"},
+		{"empty name", `table T [topic("")] { key int64 id = 1; }`, diag.MalformedTopic, "names the Kafka topic"},
+		{"twice", `table T [topic("a")] [topic("b")] { key int64 id = 1; }`, diag.MalformedTopic, "already has the topic"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			set, _, bag := checkSet(t, map[string]string{"a.prague": "revision 1;\nnamespace A;\n" + tc.src + "\n"})
+			assertCodes(t, set, bag, tc.want)
+			if msg := bag.All()[0].Message; !strings.Contains(msg, tc.says) {
+				t.Errorf("message %q does not say %q", msg, tc.says)
+			}
+		})
+	}
+}

@@ -125,7 +125,13 @@ func enrichmentWord(a *syntax.Annotation) string {
 // the member's own. The name may not hold a quote or a backslash: protop has
 // no escapes, and a header key that needs one is not worth inventing them for.
 func headerName(a *syntax.Annotation) (string, bool) {
-	rest := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(a.Text), syntax.HeaderAnnotation))
+	return stringArg(a, syntax.HeaderAnnotation)
+}
+
+// stringArg reads `word` or `word("text")`, the shape of protop's
+// annotations that take a name.
+func stringArg(a *syntax.Annotation, word string) (string, bool) {
+	rest := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(a.Text), word))
 	if rest == "" {
 		return "", true
 	}

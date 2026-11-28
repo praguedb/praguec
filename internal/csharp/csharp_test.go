@@ -1444,3 +1444,18 @@ table CurrencyInfo {
 `})
 	assertContains(t, units, "    [DataCacheKey]\n    public ValueTuple<ushort> Key => new(Number);\n")
 }
+
+// A table's `[topic]` is Prague's [DataCacheTopic] on the table and on its
+// views, which is the point: the consumer no longer restates it.
+func TestTopicEmitsOnTheTableAndItsViews(t *testing.T) {
+	units := emitSource(t, map[string]string{"a.prague": `revision 1;
+namespace A;
+table Rate [topic("finance.rate.v1")] { key int64 id = 1; }
+view SlimRate of Rate { id; }
+`})
+	for _, u := range units {
+		if !strings.Contains(u.Source, "[MessagePackObject]\n[DataCacheTopic(\"finance.rate.v1\")]\n") || !strings.Contains(u.Source, "using Prague.Core;") {
+			t.Errorf("%s:\n%s", u.TypeName, u.Source)
+		}
+	}
+}

@@ -157,6 +157,10 @@ type Decl struct {
 	// backend renders it its own way (see the doc package).
 	Doc string
 
+	// Topic is a table's `[topic("...")]`, and on a view the topic of the
+	// table it is a view of. Empty where none was written.
+	Topic string
+
 	// Backing is the integer scalar an enum's `: scalar` named, "" where none
 	// was written. The empty default is int32 everywhere the word is spelled,
 	// so every schema written before widening checks and emits as it did.

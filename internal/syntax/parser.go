@@ -178,6 +178,11 @@ const (
 	UniqueAnnotation = "unique"
 )
 
+// TopicAnnotation is protop's `[topic("show.cache.v1")]` on a table: the
+// Kafka topic its rows arrive on. A view inherits it, because the topic is
+// the table's and a view restating it could only point somewhere wrong.
+const TopicAnnotation = "topic"
+
 // backends is the legal set of annotation prefixes, which is exactly the
 // backends praguec has: `cs` (internal/csharp), `go` (internal/golang) and `rust` (internal/rust).
 var backends = map[string]bool{
@@ -196,6 +201,7 @@ var protopAnnotations = map[string]bool{
 	KeepCaseAnnotation:      true,
 	IndexAnnotation:         true,
 	UniqueAnnotation:        true,
+	TopicAnnotation:         true,
 }
 
 // ofWord and asWord are the two words that read as keywords inside a view and
