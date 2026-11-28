@@ -81,8 +81,10 @@ func modCmd(args []string, stdout, stderr io.Writer) int {
 		if _, err := mod.Parse(f.Path, f.Format()); err != nil {
 			return fail(err)
 		}
-		if _, err := mod.Resolve(f, mod.Options{}); err != nil {
+		if g, err := mod.Resolve(f, mod.Options{}); err != nil {
 			return fail(err)
+		} else {
+			lockNote(stderr, f, g)
 		}
 		if err := f.Write(); err != nil {
 			return fail(err)
@@ -104,6 +106,7 @@ func modCmd(args []string, stdout, stderr io.Writer) int {
 		if err != nil {
 			return fail(err)
 		}
+		lockNote(stderr, f, g)
 		for _, m := range g.Modules {
 			fmt.Fprintf(stdout, "%s %s %s\n", m.Path, m.Ref, m.Commit)
 		}
@@ -139,8 +142,10 @@ func modCmd(args []string, stdout, stderr io.Writer) int {
 		if err := f.Write(); err != nil {
 			return fail(err)
 		}
-		if _, err := mod.Resolve(f, mod.Options{}); err != nil {
+		if g, err := mod.Resolve(f, mod.Options{}); err != nil {
 			return fail(err)
+		} else {
+			lockNote(stderr, f, g)
 		}
 		if len(missing) > 0 {
 			for _, im := range slices.Compact(missing) {
@@ -202,4 +207,12 @@ func moduleImports(dir string) ([]string, error) {
 func looksRemote(im string) bool {
 	first, _, ok := strings.Cut(im, "/")
 	return ok && strings.Contains(first, ".") && !strings.HasSuffix(first, ".prague")
+}
+
+// lockNote says when a resolve rewrote prague.lock, on stderr, in the words
+// check and generate use.
+func lockNote(stderr io.Writer, f *mod.File, g *mod.Graph) {
+	if g.LockWritten {
+		fmt.Fprintf(stderr, "praguec: updated %s\n", filepath.Join(f.Dir(), mod.LockName))
+	}
 }

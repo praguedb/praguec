@@ -145,7 +145,7 @@ func TestARemoteModuleResolvesAtItsTag(t *testing.T) {
 	}
 
 	// mod download -update follows it, and then the schema is what broke.
-	if _, stderr, code := runIn(t, dir, "mod", "download", "-update"); code != exitOK {
+	if _, stderr, code := runIn(t, dir, "mod", "download", "-update"); code != exitOK || !strings.Contains(stderr, "praguec: updated ") {
 		t.Fatalf("mod download -update: exit %d\n%s", code, stderr)
 	}
 	if _, stderr, code := runIn(t, dir, "check", "caches"); code != exitDiags || !strings.Contains(stderr, modPath+"@currency-manager-schemas/v1.0.0/") {
