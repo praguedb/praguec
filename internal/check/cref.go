@@ -20,18 +20,20 @@ var reCrefElement = regexp.MustCompile(`<(see|seealso)\s+cref\s*=\s*"([^"]*)"\s*
 //     doc now sits in;
 //   - a cref to another of the source's members stays when the view has a
 //     member of that name, and becomes <c>Name</c> when the view leaves it out;
-//   - a cref to another declaration the source's file sees is qualified with
-//     its namespace;
+//   - a cref to another declaration names the view's file's one view of it,
+//     when there is exactly one -- the type the view's foreign keys join to,
+//     so the doc and the attribute name the same thing -- and is otherwise
+//     the declaration, fully qualified;
 //   - a dotted cref (`Contracts.Currency`, `Currency.USD`) is resolved the way
 //     C# resolves it where the source is generated -- inside the source's
 //     namespace, then each enclosing one, then the global one -- and written
 //     fully qualified, since the view's namespace would resolve it
-//     differently or not at all;
+//     differently or not at all, under the rule above;
 //   - anything else -- prefixed (`T:`), generic, or naming nothing praguec
 //     declares -- is left as written.
 //
 // Only an XML doc has crefs; a plain one is returned as it is.
-func rebaseCrefs(text string, view *Decl, all map[string]*Decl) string {
+func rebaseCrefs(text string, view *Decl, all map[string]*Decl, viewFor func(*Decl) *Decl) string {
 	src := view.Of
 	if src == nil || !doc.IsXML(text) || !strings.Contains(text, "cref") {
 		return text
@@ -43,13 +45,20 @@ func rebaseCrefs(text string, view *Decl, all map[string]*Decl) string {
 			return el
 		}
 		rewrite := func(to string) string { return strings.Replace(el, `"`+ref+`"`, `"`+to+`"`, 1) }
+		// other is a cref to d, or to its member tail (".Name"), from the view.
+		other := func(d *Decl, tail string) string {
+			if v := viewFor(d); v != nil && (tail == "" || memberSpelled(v, tail[1:]) != nil) {
+				return rewrite(qualifiedName(v) + tail)
+			}
+			return rewrite(qualifiedName(d) + tail)
+		}
 		if strings.Contains(ref, ".") {
 			d, tail := resolveDotted(ref, src, all)
 			switch {
 			case d == nil:
 				return el
 			case d != src:
-				return rewrite(qualifiedName(d) + tail)
+				return other(d, tail)
 			case tail == "":
 				return rewrite(view.Name)
 			}
@@ -72,8 +81,8 @@ func rebaseCrefs(text string, view *Decl, all map[string]*Decl) string {
 			return "<c>" + ref + "</c>"
 		}
 		if src.File != nil {
-			if d, ok := src.File.scope[ref]; ok && d.File != nil && d.File.Namespace != "" {
-				return rewrite(d.File.Namespace + "." + d.Name)
+			if d, ok := src.File.scope[ref]; ok && d.File != nil && d != src {
+				return other(d, "")
 			}
 		}
 		return el

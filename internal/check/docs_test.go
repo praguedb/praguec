@@ -175,3 +175,36 @@ view Rate of Contracts.Rate { id; quote; }
 		t.Errorf("the source's own doc changed: %q", src)
 	}
 }
+
+// A cref to a declaration the view's file has one view of names that view,
+// as the foreign key does; with two it names the declaration, fully
+// qualified, as PRAGUEC0336 declines to pick.
+func TestAnInheritedCrefNamesTheFilesViewOfItsTarget(t *testing.T) {
+	producer := `revision 1;
+namespace B2Tech.CurrencyManager.Caches;
+table CurrencyInfo { key uint16 number = 1; string name = 2; string symbol = 3; }
+table ExchangeRate {
+  key int64 id = 1;
+  /// Of <see cref="CurrencyInfo"/>, named <see cref="B2Tech.CurrencyManager.Caches.CurrencyInfo.Name"/>, shown as <see cref="CurrencyInfo.Symbol"/>.
+  uint16 quote = 2 [references(CurrencyInfo)];
+}
+`
+	for _, tc := range []struct{ views, want string }{
+		{"view CurrencyInfo of B2Tech.CurrencyManager.Caches.CurrencyInfo { number; name; }\n",
+			`Of <see cref="Bo.Funds.Caches.CurrencyInfo"/>, named <see cref="Bo.Funds.Caches.CurrencyInfo.Name"/>, shown as <see cref="B2Tech.CurrencyManager.Caches.CurrencyInfo.Symbol"/>.`},
+		{"view A of B2Tech.CurrencyManager.Caches.CurrencyInfo { number; }\nview B of B2Tech.CurrencyManager.Caches.CurrencyInfo { number; }\n",
+			`Of <see cref="B2Tech.CurrencyManager.Caches.CurrencyInfo"/>, named <see cref="B2Tech.CurrencyManager.Caches.CurrencyInfo.Name"/>, shown as <see cref="B2Tech.CurrencyManager.Caches.CurrencyInfo.Symbol"/>.`},
+	} {
+		set, s, bag := checkSet(t, map[string]string{
+			"producer.prague": producer,
+			"bo.prague": "revision 1;\nnamespace Bo.Funds.Caches;\nimport \"producer.prague\";\n" +
+				"view ExchangeRate of B2Tech.CurrencyManager.Caches.ExchangeRate { id; quote; }\n" + tc.views,
+		})
+		if bag.HasErrors() {
+			t.Fatal(renderAll(set, bag))
+		}
+		if got := s.File("bo.prague").Decl("ExchangeRate").Member("quote").Doc; got != tc.want {
+			t.Errorf("doc =\n%s\nwant\n%s", got, tc.want)
+		}
+	}
+}

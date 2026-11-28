@@ -800,6 +800,20 @@ func (c *checker) resolveRelations(w *fileWork, inherit bool) {
 }
 
 // viewOf is the one view of target the view's file declares, or nil.
+// soleView is w's one view of target, nil when it has none or several.
+func soleView(w *fileWork, target *Decl) *Decl {
+	var found *Decl
+	for _, dw := range w.decls {
+		if dw.decl.Kind == DeclView && dw.decl.Of == target {
+			if found != nil {
+				return nil
+			}
+			found = dw.decl
+		}
+	}
+	return found
+}
+
 func (c *checker) viewOf(w *fileWork, view *Decl, m *Member, target *Decl) *Decl {
 	var found []*Decl
 	for _, dw := range w.decls {
