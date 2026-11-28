@@ -1,7 +1,7 @@
 # praguec
 
 The compiler for `.prague` schemas: it parses a schema, checks it, and writes
-typed code for it. `prague check` does everything but the writing, so a CI
+typed code for it. `praguec check` does everything but the writing, so a CI
 job and a generate run hold the same opinions by construction — they are one
 function.
 
@@ -10,14 +10,21 @@ function.
 Releases ship the way protoc's do: one zip per platform on the
 [releases page](https://github.com/praguedb/praguec/releases), binary under
 `bin/`. Linux and Windows on x86_64 and aarch_64; macOS on both plus a
-universal binary.
+universal binary. Until 0.1.0 is out, the releases are pre-releases
+(`v0.1.0-rc.N`).
 
 ```sh
-unzip praguec-0.1.0-linux-x86_64.zip -d "$HOME/.local"   # bin/praguec
+unzip praguec-0.1.0-rc.3-linux-x86_64.zip -d "$HOME/.local"   # bin/praguec
 praguec version
 ```
 
 Or from source: `go install github.com/praguedb/praguec/cmd/praguec@latest`.
+
+In a .NET project, reference the `Prague.Tools` package instead
+([praguedb/prague.tools.net](https://github.com/praguedb/prague.tools.net)).
+It bundles praguec for every platform and generates the C# before each
+build from the schemas the project lists, local files or a repository at a
+tag.
 
 ## Releasing
 
@@ -47,13 +54,17 @@ bytes.
 `praguec generate --lang l` writes code for `cs`, `go` or `rust`:
 
 - **cs** writes the producer's types: MessagePack-CSharp attributes, the
-  enrich machinery that folds Kafka headers into values.
+  enrich machinery that folds Kafka headers into values. A view's `[index]`
+  members get Prague's `[DataCacheIndex]` (unique where the source field is
+  `[unique]`, range for `[index(range)]`); the other backends ignore indexes
+  for now.
 - **go** and **rust** write the consumer's decoders, against the `prague.go`
   and `prague` runtimes, plus `Keyed` for the caches those runtimes hold.
 - **`--emit plain` (rust)** writes generic MessagePack code against the
   `prague-serde` crate instead: every type gets an `Encode` next to its
   `Decode`, and nothing Kafka-shaped is emitted. Plain is a producer's
-  emission, so it has no views unless `--views` says otherwise.
+  emission, so it has no views unless `--views` says otherwise. A view is
+  only ever read, so it gets a `Decode` and no `Encode` even then.
 
 `--views=false` drops every view, any view-only file, and the `use` lines
 that named them. Disabling views is rust-only for now, as plain is.
