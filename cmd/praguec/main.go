@@ -197,10 +197,20 @@ func compile(name string, args []string, write bool, stdout, stderr io.Writer) i
 		fmt.Fprintf(stderr, "praguec: --views=false is rust only; cs and go still emit views\n")
 		return exitUsage
 	}
-	inputs := fs.Args()
-	if len(inputs) == 0 {
+	if len(fs.Args()) == 0 {
 		fmt.Fprintf(stderr, "praguec %s: no input files\n\n", name)
 		fmt.Fprint(stderr, usage)
+		return exitUsage
+	}
+	// A directory stands for the .prague files under it, as it does for
+	// affected and breaking.
+	inputs, err := schemaFiles(fs.Args())
+	if err != nil {
+		fmt.Fprintln(stderr, "praguec:", err)
+		return exitUsage
+	}
+	if len(inputs) == 0 {
+		fmt.Fprintf(stderr, "praguec %s: no .prague files under %s\n", name, strings.Join(fs.Args(), ", "))
 		return exitUsage
 	}
 

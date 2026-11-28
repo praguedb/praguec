@@ -919,3 +919,18 @@ func TestVersionPrintsTheStampedVersion(t *testing.T) {
 		}
 	}
 }
+
+// check and generate take a directory, as affected and breaking do: it stands
+// for the .prague files under it.
+func TestCheckTakesADirectory(t *testing.T) {
+	dir := graph(t)
+	var out, errb bytes.Buffer
+	if code := run([]string{"check", "-I", dir, dir}, &out, &errb); code != exitOK {
+		t.Errorf("check on a directory: exit %d, stderr:\n%s", code, errb.String())
+	}
+	empty := t.TempDir()
+	errb.Reset()
+	if code := run([]string{"check", empty}, &out, &errb); code != exitUsage || !strings.Contains(errb.String(), "no .prague files") {
+		t.Errorf("an empty directory: exit %d, stderr:\n%s", code, errb.String())
+	}
+}

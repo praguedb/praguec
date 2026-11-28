@@ -1238,6 +1238,13 @@ func wordList(set map[string]bool) string {
 // `list<list<int64>>` costs.
 func (p *parser) parseTypeRef() (TypeRef, bool) {
 	name := p.identOf(p.next())
+	// A qualified name, `Contracts.Currency`, is one name to the parser: the
+	// checker resolves it against the namespaces in scope.
+	for p.at(KindDot) && p.peekAt(1).Kind == KindIdent {
+		p.next()
+		part := p.identOf(p.next())
+		name = Ident{Text: name.Text + "." + part.Text, Span: name.Span.To(part.Span)}
+	}
 	t := TypeRef{Name: name, Span: name.Span}
 
 	if p.at(KindLAngle) {

@@ -401,9 +401,17 @@ func (c *checker) addMember(w *fileWork, dw *declWork, mw *memberWork) {
 // what its import imports writes the import itself, so that what a file can see
 // is on the file rather than spread across the graph behind it.
 func (c *checker) resolveImports(w *fileWork) {
-	scope := make(map[string]*Decl, len(w.file.byName))
+	scope := make(map[string]*Decl, 2*len(w.file.byName))
+	// Every declaration in scope is also there by its qualified name,
+	// `Contracts.Currency`, which names it whichever import brought it.
+	qualify := func(d *Decl) {
+		if d.File != nil && d.File.Namespace != "" {
+			scope[d.File.Namespace+"."+d.Name] = d
+		}
+	}
 	for name, d := range w.file.byName {
 		scope[name] = d
+		qualify(d)
 	}
 
 	for _, im := range w.ast.Imports {
@@ -424,6 +432,7 @@ func (c *checker) resolveImports(w *fileWork) {
 			if _, taken := scope[name]; !taken {
 				scope[name] = d
 			}
+			qualify(d)
 		}
 	}
 	w.file.scope = scope
@@ -505,7 +514,9 @@ func (c *checker) resolveType(w *fileWork, t syntax.TypeRef) Type {
 		return out
 	}
 	if d, ok := w.file.scope[t.Name.Text]; ok {
-		out.Kind, out.Decl = TypeDecl, d
+		// A qualified reference emits as the declaration's own name; the
+		// backend imports its namespace like any other's.
+		out.Kind, out.Decl, out.Name = TypeDecl, d, d.Name
 		return out
 	}
 	w.sink.Raise(diag.UnknownType, t.Name.Span,

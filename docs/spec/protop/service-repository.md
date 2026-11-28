@@ -57,3 +57,5 @@ table TicketTypeBrandSettings
 ```
 
 That is the pressure valve. The shared repo gates only what is actually shared.
+
+A file sees its own declarations and those of the files it imports, not transitively. Each one is in scope by its name and by its namespace-qualified name: `Currency` and `Contracts.Currency` name the same enum once `contracts.prague` is imported. The qualified form never brings anything into scope that an import did not, and it emits as the declaration's own name, with the backend importing its namespace as it does for the short form.

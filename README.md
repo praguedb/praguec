@@ -112,8 +112,8 @@ live in sibling repos: `prague.go`, `prague.rs` (consumer, Kafka, caches) and
 ## Commands
 
 ```
-praguec generate [--lang l] [--emit m] [--views] [-o dir] <file.prague>...
-praguec check <file.prague>...
+praguec generate [--lang l] [--emit m] [--views] [-o dir] <file.prague | dir>...
+praguec check <file.prague | dir>...
 praguec affected (--since rev | --changed file...) [--format json] <file.prague | dir>...
 praguec breaking (--against rev | --against-dir dir) [--level wire] [--format json] <file.prague | dir>...
 ```
@@ -165,7 +165,19 @@ its consumer; a change to a view's source is reported at the source.
 
 `--format json` prints a report on stdout for a release script, with each
 break's code, level, position and message, and `"wire": true` when any break
-reaches a running reader.
+reaches a running reader. The report also lists `"changes"`, the differences
+that break nobody, each with a `kind` (`field-added`, `presence-narrowed`,
+`doc-changed`, ...) and a `level`: `schema` for a change to what is declared,
+views included, and `doc` for a doc comment alone. `"schema": true` when any
+change is a schema one. That picks the bump on its own:
+
+| Report | Bump |
+|---|---|
+| `breaks` not empty | major |
+| `"schema": true` | minor |
+| otherwise (doc comments, plain comments, layout) | patch |
+
+Plain comments and layout never reach the model, so they are not changes.
 
 Exit 1 means something broke. To report breaks without failing, let CI
 ignore the exit code:

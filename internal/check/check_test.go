@@ -2783,3 +2783,47 @@ func TestKeepCaseWarnsWhenGoCannotCarryTheSpelling(t *testing.T) {
 		}
 	}
 }
+
+// A type may be named by its namespace, `Contracts.Currency`, as well as by
+// its name alone; both reach the same declaration, through an import or not.
+func TestAQualifiedTypeNameResolves(t *testing.T) {
+	s := checkClean(t, map[string]string{
+		"contracts.prague": `revision 1;
+namespace Contracts;
+enum Currency { UNKNOWN = 0; USD = 1; }
+`,
+		"rate.prague": `revision 1;
+namespace Finance.Rates;
+import "contracts.prague";
+record Rate {
+  Contracts.Currency base = 1;
+  list<Contracts.Currency> quoted = 2;
+  Finance.Rates.Rate? previous = 3;
+}
+`,
+	})
+	for _, f := range s.Files {
+		for _, d := range f.Decls {
+			if d.Name != "Rate" {
+				continue
+			}
+			for _, m := range d.Members {
+				ty := m.Type
+				if ty.Kind == TypeCollection {
+					ty = ty.Args[0]
+				}
+				if ty.Kind != TypeDecl || ty.Decl == nil || ty.Name != ty.Decl.Name {
+					t.Errorf("%s: resolved to %+v", m.Name, ty)
+				}
+			}
+		}
+	}
+}
+
+func TestAQualifiedNameOutsideScopeIsUnknown(t *testing.T) {
+	set, _, bag := checkSet(t, map[string]string{"a.prague": `revision 1;
+namespace A;
+record R { Contracts.Currency base = 1; }
+`})
+	assertCodes(t, set, bag, diag.UnknownType)
+}

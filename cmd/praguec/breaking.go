@@ -141,7 +141,9 @@ func breakingCmd(args []string, stdout, stderr io.Writer) int {
 	var out diag.Bag
 	breaking.Compare(was, cur, level, &out)
 	if *format == "json" {
-		if err := writeBreakingJSON(stdout, label, &out); err != nil {
+		changes := breaking.Changes(was, cur)
+		breaking.SortChanges(changes)
+		if err := writeBreakingJSON(stdout, label, &out, changes); err != nil {
 			fmt.Fprintln(stderr, "praguec:", err)
 			return exitUsage
 		}
@@ -156,11 +158,26 @@ func breakingCmd(args []string, stdout, stderr io.Writer) int {
 
 // breakingReport is --format json: what a release script reads to choose the
 // bump without parsing text. Wire is true when any break is a wire break.
+// Changes are the differences that break nobody, and Schema is true when any
+// of them touches a declaration rather than a doc alone -- so breaks mean a
+// major, Schema a minor, and neither a patch: comments and layout never reach
+// the model, and a doc change alone is "doc".
 type breakingReport struct {
-	Version int          `json:"version"`
-	Against string       `json:"against"`
-	Wire    bool         `json:"wire"`
-	Breaks  []breakEntry `json:"breaks"`
+	Version int           `json:"version"`
+	Against string        `json:"against"`
+	Wire    bool          `json:"wire"`
+	Schema  bool          `json:"schema"`
+	Breaks  []breakEntry  `json:"breaks"`
+	Changes []changeEntry `json:"changes"`
+}
+
+type changeEntry struct {
+	Kind    string `json:"kind"`
+	Level   string `json:"level"`
+	File    string `json:"file"`
+	Line    int    `json:"line"`
+	Column  int    `json:"column"`
+	Message string `json:"message"`
 }
 
 type breakEntry struct {
@@ -172,8 +189,15 @@ type breakEntry struct {
 	Message string `json:"message"`
 }
 
-func writeBreakingJSON(w io.Writer, against string, bag *diag.Bag) error {
-	r := breakingReport{Version: 1, Against: against, Breaks: []breakEntry{}}
+func writeBreakingJSON(w io.Writer, against string, bag *diag.Bag, changes []breaking.Change) error {
+	r := breakingReport{Version: 1, Against: against, Breaks: []breakEntry{}, Changes: []changeEntry{}}
+	for _, c := range changes {
+		p := c.File.Position(c.Span.Start)
+		r.Changes = append(r.Changes, changeEntry{Kind: c.Kind, Level: string(c.Level), File: p.File, Line: p.Line, Column: p.Column, Message: c.Message})
+		if c.Level == breaking.SchemaChange {
+			r.Schema = true
+		}
+	}
 	for _, d := range bag.All() {
 		e := breakEntry{Code: d.Code.String(), Level: "source", Message: d.Message}
 		if breaking.IsWire(d.Code) {

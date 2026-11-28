@@ -114,6 +114,7 @@ func TestBreakingReportsAsJSON(t *testing.T) {
   "version": 1,
   "against": ` + jsonString(t, base) + `,
   "wire": true,
+  "schema": false,
   "breaks": [
     {
       "code": "PRAGUEC1005",
@@ -131,7 +132,8 @@ func TestBreakingReportsAsJSON(t *testing.T) {
       "column": 3,
       "message": "tag 3 of ` + "`Show`" + ` held int32 and holds string; a reader decodes the old bytes as the new type"
     }
-  ]
+  ],
+  "changes": []
 }
 `
 	if code != exitDiags || out.String() != want || errb.Len() != 0 {
@@ -161,4 +163,47 @@ func jsonString(t *testing.T, s string) string {
 		t.Fatal(err)
 	}
 	return string(b)
+}
+
+// The report tells the three bumps apart: breaks for a major, a schema change
+// for a minor, and only doc changes or comments and layout for a patch.
+func TestBreakingJSONTellsTheBumpApart(t *testing.T) {
+	report := func(t *testing.T, cur string) breakingReport {
+		t.Helper()
+		root := t.TempDir()
+		base, dir := filepath.Join(root, "base"), filepath.Join(root, "cur")
+		writeSchema(t, base, "show.prague", showV1)
+		writeSchema(t, dir, "show.prague", cur)
+		t.Chdir(dir)
+		var out, errb bytes.Buffer
+		breakingCmd([]string{"--against-dir", base, "--format", "json", "show.prague"}, &out, &errb)
+		var r breakingReport
+		if err := json.Unmarshal(out.Bytes(), &r); err != nil {
+			t.Fatalf("%v\n%s%s", err, out.String(), errb.String())
+		}
+		return r
+	}
+	kinds := func(r breakingReport) []string {
+		var k []string
+		for _, c := range r.Changes {
+			k = append(k, c.Kind+"/"+c.Level)
+		}
+		return k
+	}
+
+	// Comments and layout: nothing at all.
+	r := report(t, strings.Replace(showV1, "table Show {", "// a note\ntable   Show {\n", 1))
+	if len(r.Breaks)+len(r.Changes) != 0 || r.Schema {
+		t.Errorf("comments and layout: %+v", r)
+	}
+	// A doc alone: a doc change, not a schema one.
+	r = report(t, strings.Replace(showV1, "  string name = 2;", "  /// The name.\n  string name = 2;", 1))
+	if got := kinds(r); r.Schema || strings.Join(got, ",") != "doc-changed/doc" {
+		t.Errorf("a doc: schema %v, changes %v", r.Schema, got)
+	}
+	// Additions: schema changes, no breaks.
+	r = report(t, strings.Replace(showV1, "  int32 seats = 3;\n", "  int32 seats = 3 [unique];\n  int64 extra = 4;\n  reserved 9;\n}\nview SlimShow of Show { id; }\nstruct New { int64 a = 1;", 1))
+	if got := kinds(r); !r.Schema || len(r.Breaks) != 0 || strings.Join(got, ",") != "annotations-changed/schema,field-added/schema,reservation-added/schema,declaration-added/schema,declaration-added/schema" {
+		t.Errorf("additions: schema %v, breaks %d, changes %v", r.Schema, len(r.Breaks), got)
+	}
 }
