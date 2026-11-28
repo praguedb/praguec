@@ -1,6 +1,10 @@
 # Doc comments
 
-`///` lines directly above a declaration, a member, an enum arm or a union arm are its doc. A plain `//` comment, a `/* */` comment or a blank line between them and what follows detaches them, so a doc is only ever the one written directly above. `////` is a plain comment.
+A doc comment is C#'s: `///` lines or a `/** */` block, directly above a declaration, a member, an enum arm or a union arm. The lexical rules are C#'s too (ECMA-334, Annex D.3.1):
+
+- One whitespace character after `///` is not part of the text when every line has one. A bare `///`, a paragraph break, is not counted.
+- In `/** */`, a `*` that opens every line after the first is a margin, and goes with one space after it. `/**/` is an empty plain comment, and `////` a plain one.
+- A blank line or a plain comment between the doc and what follows detaches it.
 
 The text is C#'s XML doc format, because C# is the one consumer whose tools read nothing else: IntelliSense shows a doc comment only from its `<summary>`. Plain text is accepted too.
 
@@ -15,9 +19,17 @@ table Show {
 
 | Backend | Emits |
 |---|---|
-| C# | the block as written; plain text is escaped and wrapped in `<summary>` |
-| Go, Rust | plain text: tags read out (`<c>x</c>` and `<see cref="T:A.X"/>` read as `x` and `X`, `<para>` and each block tag start a paragraph, `<br/>` breaks a line), entities decoded |
+| C# | the comment as written; plain text is escaped and wrapped in `<summary>` |
+| Rust | Markdown, which rustdoc renders: `<c>` a code span, `<code>` a ```` ```text ```` block (so no doctest runs it), a `cref` an intra-doc link, `<see href>` a link, `<list>` a list, `<term>` bold |
+| Go | plain text in godoc's syntax: references read as their names, lists indented `  - `, code tab-indented |
+
+Rustdoc and godoc both take the first line or sentence as the synopsis, the job C#'s `<summary>` does, so in both the summary comes first wherever it was written. The other parts follow in written order, an `<example>` under the `# Examples` heading both render. A `cref` loses its ID prefix, namespace and type arguments (`T:Shop.List{T}` reads as `List`).
 
 A view member with no doc of its own takes its source member's, since it is the same value. A view does not take its source's doc: it is the consumer's own type.
+
+Two warnings, which do not stop the schema, as they do not stop C#'s compiler:
+
+- `PROTOP0408`: the comment uses tags and is not well-formed XML. C# drops it from its doc file; Go and Rust get its text with the tags removed. Escape `<` and `&` as `&lt;` and `&amp;`, and write a generic `cref` as `List{T}`.
+- `PROTOP0409`: the comment documents nothing. It sits above a `revision`, a `namespace`, an `import`, a `reserved` line or a closing brace, or something detaches it from what follows.
 
 Docs mean nothing on the wire, and `praguec breaking` ignores them.

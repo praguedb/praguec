@@ -94,6 +94,8 @@ var wantCodeNumbers = []struct {
 	{"MalformedHeader", MalformedHeader, "PROTOP0405"},
 	{"MalformedFromTimestamp", MalformedFromTimestamp, "PROTOP0406"},
 	{"MalformedIndex", MalformedIndex, "PROTOP0407"},
+	{"MalformedDocComment", MalformedDocComment, "PROTOP0408"},
+	{"OrphanDocComment", OrphanDocComment, "PROTOP0409"},
 	{"DeclarationRemoved", DeclarationRemoved, "PROTOP1000"},
 	{"DeclarationKindChanged", DeclarationKindChanged, "PROTOP1001"},
 	{"FieldRemoved", FieldRemoved, "PROTOP1002"},
@@ -333,6 +335,8 @@ var wantCodeSeverities = []struct {
 	{"MalformedHeader", MalformedHeader, Error},
 	{"MalformedFromTimestamp", MalformedFromTimestamp, Error},
 	{"MalformedIndex", MalformedIndex, Error},
+	{"MalformedDocComment", MalformedDocComment, Warning},
+	{"OrphanDocComment", OrphanDocComment, Warning},
 	{"DeclarationRemoved", DeclarationRemoved, Error},
 	{"DeclarationKindChanged", DeclarationKindChanged, Error},
 	{"FieldRemoved", FieldRemoved, Error},
@@ -415,14 +419,16 @@ func TestEveryCodeKeepsItsSeverity(t *testing.T) {
 // on the very names that need it. Printing and carrying on is the honest
 // answer there; anything else would have to be argued for.
 func TestTheAdvisoryCodesAreExactly(t *testing.T) {
-	advisory := map[string]bool{"KeepCaseSpellingNotKept": true}
+	// The doc-comment warnings follow C#, whose format they are: there a
+	// malformed or misplaced doc comment warns and the build goes on.
+	advisory := map[string]bool{"KeepCaseSpellingNotKept": true, "MalformedDocComment": true, "OrphanDocComment": true}
 	for _, c := range wantCodeSeverities {
 		got := c.code.Severity()
 		if got == Error && advisory[c.name] {
 			t.Errorf("%s is an error; it is protop's advisory set member and must warn", c.name)
 		}
 		if got != Error && !advisory[c.name] {
-			t.Errorf("%s is a %s; protop's advisory set is exactly keep_case's spelling warning, and a code that does not fail the compile is one praguec prints and then accepts the schema anyway", c.name, got)
+			t.Errorf("%s is a %s; protop's advisory set is keep_case's spelling warning and the doc-comment warnings, and a code that does not fail the compile is one praguec prints and then accepts the schema anyway", c.name, got)
 		}
 	}
 }

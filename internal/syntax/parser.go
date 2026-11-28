@@ -217,10 +217,10 @@ const (
 // typed, and the reason recovery skips to the next `;` or balanced `}` instead
 // of giving up at the first error.
 func Parse(f *source.File, bag *diag.Bag) *File {
-	toks, docs := lexDocs(f, bag)
+	toks, docs, loose := lexDocs(f, bag)
 	p := &parser{src: f, toks: toks, bag: bag}
 	file := p.parseFile()
-	file.Docs = docs
+	file.Docs, file.LooseDocs = docs, loose
 	return file
 }
 

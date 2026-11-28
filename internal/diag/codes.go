@@ -63,8 +63,16 @@ func (c Code) Severity() Severity { return severities[c] }
 // should hear it. C# and Rust keep any case, so the warning names Go and only
 // Go. Advisory because the output compiles and decodes; nothing on the wire
 // is wrong.
+//
+// MalformedDocComment and OrphanDocComment are advisory for the reason C#'s
+// own compiler gives (ECMA-334 D.3.1): a doc comment that is not well-formed
+// XML, or that documents nothing, is a warning there and the build goes on.
+// Docs mean nothing on the wire, and refusing a schema over one would be
+// stricter than the language whose format they are.
 var severities = map[Code]Severity{
 	KeepCaseSpellingNotKept: Warning,
+	MalformedDocComment:     Warning,
+	OrphanDocComment:        Warning,
 }
 
 const (
@@ -325,6 +333,13 @@ const (
 	// or `unique` and `[unique]` written with arguments. A view writes
 	// `index`, `index(many)` or `index(range)`; unique comes from the source.
 	MalformedIndex Code = 407
+	// MalformedDocComment is a doc comment written in C#'s XML doc format that
+	// is not well-formed XML. C# would warn about it and drop it from the doc
+	// file; Go and Rust get its text with the tags taken out.
+	MalformedDocComment Code = 408
+	// OrphanDocComment is a doc comment above something it cannot document: a
+	// `revision`, an `import`, a `reserved` line, a closing brace.
+	OrphanDocComment Code = 409
 
 	// 1000-1099 are `praguec breaking`: a difference between this version and
 	// a baseline that breaks someone. Each says in its comment which level

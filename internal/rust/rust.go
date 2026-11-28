@@ -142,10 +142,11 @@ func (e *emitter) file(f *check.File) string {
 
 // ---- enums ------------------------------------------------------------------
 
-// writeDoc writes a `///` block as Rust doc lines: plain text, the XML a
-// schema may carry read out, since rustdoc renders none of it.
+// writeDoc writes a doc comment as Rust doc lines in Markdown, which rustdoc
+// renders: the XML a schema may carry becomes code spans, fenced blocks and
+// intra-doc links, and the summary leads, as rustdoc's synopsis.
 func writeDoc(b *strings.Builder, indent, text string) {
-	for _, l := range doc.Plain(text) {
+	for _, l := range doc.Markdown(text) {
 		b.WriteString(indent)
 		b.WriteString("///")
 		if l != "" {

@@ -35,11 +35,22 @@ type File struct {
 	Decls     []Decl
 	Span      source.Span
 
-	// Docs are the file's `///` blocks, keyed by the start of the token each
-	// one sits directly above, with the `///` and one following space taken off
-	// every line. A declaration, a member, an enum arm or a union arm finds its
-	// doc under its own span's start.
-	Docs map[source.Pos]string
+	// Docs are the file's doc comments, `///` lines or `/** */`, keyed by the
+	// start of the token each sits directly above. A declaration, a member, an
+	// enum arm or a union arm finds its doc under its own span's start; one
+	// that nothing finds documents nothing.
+	Docs map[source.Pos]Doc
+
+	// LooseDocs are doc comments that reach no token: a blank line or a plain
+	// comment came between, or the file ended.
+	LooseDocs []Doc
+}
+
+// Doc is one doc comment: its text with the comment markers off, C#'s rules
+// for the whitespace after them applied, and where it was written.
+type Doc struct {
+	Text string
+	Span source.Span
 }
 
 // Ident is a word and where it was written.

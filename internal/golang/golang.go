@@ -548,8 +548,9 @@ func fieldTag(anns []*syntax.Annotation) string {
 // attribute position, and `//` inside a bracket is a protop comment, so the
 // comment marker is the backend's to add -- `[go: Deprecated: use Y.]` becomes
 // `// Deprecated: use Y.`.
-// writeDoc writes a `///` block as Go doc-comment lines: plain text, the XML a
-// schema may carry read out, since godoc renders none of it.
+// writeDoc writes a doc comment as Go doc-comment lines: plain text in
+// godoc's own syntax, the summary first since godoc's synopsis is the first
+// sentence, lists indented and code tab-indented.
 func writeDoc(b *strings.Builder, indent, text string) {
 	for _, l := range doc.Plain(text) {
 		b.WriteString(indent)

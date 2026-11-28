@@ -30,19 +30,20 @@ import (
 // Lexical errors never stop the scan. An unexpected character is reported and
 // skipped, so one stray byte does not hide every mistake after it.
 func Lex(f *source.File, bag *diag.Bag) []Token {
-	toks, _ := lexDocs(f, bag)
+	toks, _, _ := lexDocs(f, bag)
 	return toks
 }
 
 // lexDocs is Lex plus the doc comments: each run of `///` lines, keyed by the
 // start of the token right after it, which is the thing it documents.
-func lexDocs(f *source.File, bag *diag.Bag) ([]Token, map[source.Pos]string) {
+func lexDocs(f *source.File, bag *diag.Bag) ([]Token, map[source.Pos]Doc, []Doc) {
 	l := lexer{f: f, src: f.Text, bag: bag}
 	// One token per ~4 bytes of source is a deliberate over-estimate: the slice
 	// is short-lived and one allocation beats a dozen regrowths.
 	l.toks = make([]Token, 0, len(f.Text)/4+1)
 	l.run()
-	return l.toks, l.docs
+	l.dropDoc() // a doc at the end of the file documents nothing
+	return l.toks, l.docs, l.loose
 }
 
 type lexer struct {
@@ -56,8 +57,11 @@ type lexer struct {
 	// attached to the token that followed it. A blank line, a plain comment or
 	// a block comment between a `///` block and its token detaches it, so a
 	// doc is only ever the one written directly above.
-	doc  []string
-	docs map[source.Pos]string
+	doc      []string
+	docLines bool // doc is `///` lines, which take C#'s whitespace rule
+	docSpan  source.Span
+	docs     map[source.Pos]Doc
+	loose    []Doc
 }
 
 func (l *lexer) run() {
@@ -183,7 +187,7 @@ func (l *lexer) skipSpaceAndComments() {
 		case c == '\n':
 			l.i++
 			if l.blankLineAhead() {
-				l.doc = nil
+				l.dropDoc()
 			}
 		case c == ' ' || c == '\t' || c == '\r':
 			l.i++
@@ -194,14 +198,20 @@ func (l *lexer) skipSpaceAndComments() {
 			}
 			line := l.src[start:l.i]
 			if len(line) >= 3 && line[2] == '/' && (len(line) == 3 || line[3] != '/') {
-				line = strings.TrimSuffix(line[3:], "\r")
-				l.doc = append(l.doc, strings.TrimPrefix(line, " "))
+				if l.doc == nil || !l.docLines {
+					l.doc, l.docLines = nil, true
+					l.docSpan.Start = source.Pos(start)
+				}
+				l.docSpan.End = source.Pos(l.i)
+				l.doc = append(l.doc, strings.TrimSuffix(line[3:], "\r"))
 			} else {
-				l.doc = nil
+				l.dropDoc()
 			}
 		case c == '/' && l.i+1 < len(l.src) && l.src[l.i+1] == '*':
-			l.doc = nil
+			l.dropDoc()
+			start := l.i
 			l.skipBlockComment()
+			l.delimitedDoc(start)
 		default:
 			return
 		}
@@ -242,16 +252,90 @@ func (l *lexer) blankLineAhead() bool {
 	return true
 }
 
-// attach hands a pending `///` block to the token starting at start.
+// dropDoc lets go of a pending doc comment that something came between --
+// a blank line, a plain comment -- and its token. It documents nothing, and
+// the checker says so.
+func (l *lexer) dropDoc() {
+	if l.doc != nil {
+		l.loose = append(l.loose, Doc{Text: strings.Join(l.doc, "\n"), Span: l.docSpan})
+	}
+	l.doc = nil
+}
+
+// attach hands a pending doc comment to the token starting at start.
+//
+// C#'s rule for the space after `///` (ECMA-334 D.3.1): one whitespace
+// character is not part of the text when every line of the comment has one.
+// A bare `///` -- a paragraph break -- has none to give and is not counted.
 func (l *lexer) attach(start int) {
 	if l.doc == nil {
 		return
 	}
-	if l.docs == nil {
-		l.docs = map[source.Pos]string{}
+	lines := l.doc
+	if l.docLines {
+		strip := true
+		for _, line := range lines {
+			if line != "" && line[0] != ' ' && line[0] != '\t' {
+				strip = false
+				break
+			}
+		}
+		if strip {
+			for i, line := range lines {
+				if line != "" {
+					lines[i] = line[1:]
+				}
+			}
+		}
 	}
-	l.docs[source.Pos(start)] = strings.Join(l.doc, "\n")
+	if l.docs == nil {
+		l.docs = map[source.Pos]Doc{}
+	}
+	l.docs[source.Pos(start)] = Doc{Text: strings.Join(lines, "\n"), Span: l.docSpan}
 	l.doc = nil
+}
+
+// delimitedDoc reads the block comment that started at start as a doc when it
+// is one: `/** ... */`, C#'s other doc form. `/**/` is an empty plain comment.
+// A `*` that opens every line after the first is a margin, and goes with
+// one space after it (ECMA-334 D.3.1).
+func (l *lexer) delimitedDoc(start int) {
+	text := l.src[start:l.i]
+	if len(text) < 5 || !strings.HasPrefix(text, "/**") || text[3] == '*' || !strings.HasSuffix(text, "*/") {
+		return
+	}
+	lines := strings.Split(strings.ReplaceAll(text[3:len(text)-2], "\r\n", "\n"), "\n")
+	if len(lines) > 1 {
+		margin := true
+		for _, line := range lines[1:] {
+			if t := strings.TrimLeft(line, " \t"); t != "" && t[0] != '*' {
+				margin = false
+				break
+			}
+		}
+		for i := 1; i < len(lines); i++ {
+			if margin {
+				t := strings.TrimLeft(lines[i], " \t")
+				t = strings.TrimPrefix(t, "*")
+				lines[i] = strings.TrimPrefix(t, " ")
+			}
+		}
+	}
+	for i := range lines {
+		lines[i] = strings.TrimRight(lines[i], " \t")
+	}
+	for len(lines) > 0 && strings.TrimSpace(lines[0]) == "" {
+		lines = lines[1:]
+	}
+	for len(lines) > 0 && strings.TrimSpace(lines[len(lines)-1]) == "" {
+		lines = lines[:len(lines)-1]
+	}
+	if len(lines) == 0 {
+		return
+	}
+	lines[0] = strings.TrimLeft(lines[0], " \t")
+	l.doc, l.docLines = lines, false
+	l.docSpan = source.Span{Start: source.Pos(start), End: source.Pos(l.i)}
 }
 
 func (l *lexer) emit(kind Kind, start, end int) {

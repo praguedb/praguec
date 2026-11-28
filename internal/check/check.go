@@ -125,6 +125,9 @@ type fileWork struct {
 	ast   *syntax.File
 	sink  *diag.Sink
 	decls []*declWork
+
+	// docUsed is each doc comment something took, by where it sits.
+	docUsed map[source.Pos]bool
 }
 
 type declWork struct {

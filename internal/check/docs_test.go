@@ -1,6 +1,10 @@
 package check
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/praguedb/praguec/internal/diag"
+)
 
 func TestDocsAttachToWhatTheySitAbove(t *testing.T) {
 	s := checkClean(t, map[string]string{"a.prague": `revision 1;
@@ -19,8 +23,6 @@ table Show {
   key int64 id = 1;
   // a plain comment is not a doc
   string name = 2;
-  /// Detached by the blank line.
-
   Status status = 3;
 }
 view SlimShow of Show {
@@ -46,5 +48,61 @@ view SlimShow of Show {
 		if tc.got != tc.want {
 			t.Errorf("doc %q, want %q", tc.got, tc.want)
 		}
+	}
+}
+
+// C#'s rule for the space after `///`: one whitespace character goes when
+// every line has one. `/** */` is C#'s other doc form, its `*` margin dropped.
+func TestDocTextFollowsCSharpsRules(t *testing.T) {
+	s := checkClean(t, map[string]string{"a.prague": `revision 1;
+namespace A;
+table Show {
+  /// <summary>
+  ///   indented
+  /// </summary>
+  int64 a = 1;
+  ///tight
+  /// loose
+  int64 b = 2;
+  /**
+   * <summary>Delimited.</summary>
+   */
+  int64 c = 3;
+  /** One line. */
+  int64 d = 4;
+}
+`})
+	show := s.Files[0].Decl("Show")
+	for name, want := range map[string]string{
+		"a": "<summary>\n  indented\n</summary>",
+		"b": "tight\n loose",
+		"c": "<summary>Delimited.</summary>",
+		"d": "One line.",
+	} {
+		if got := show.Member(name).Doc; got != want {
+			t.Errorf("%s: doc %q, want %q", name, got, want)
+		}
+	}
+}
+
+// A doc comment that does not parse as XML, or that documents nothing, warns
+// and the schema still checks: C#'s own compiler does the same.
+func TestDocCommentWarnings(t *testing.T) {
+	set, _, bag := checkSet(t, map[string]string{"a.prague": `revision 1;
+/// above the namespace
+namespace A;
+table Show {
+  /// <summary>a & b</summary>
+  int64 a = 1;
+  /// detached by the blank line
+
+  int64 b = 2;
+  /// above the brace
+}
+/// at the end
+`})
+	assertCodes(t, set, bag, diag.MalformedDocComment, diag.OrphanDocComment, diag.OrphanDocComment, diag.OrphanDocComment, diag.OrphanDocComment)
+	if bag.HasErrors() {
+		t.Error("a doc comment warning stopped the schema")
 	}
 }
