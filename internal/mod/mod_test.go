@@ -14,6 +14,8 @@ require github.com/acme/currency/schemas currency-manager-schemas/v1.0.0
 require (
 	git.example.com/team/shared.git/core v2.1.0
 )
+
+replace github.com/acme/currency/schemas => ../currency/schemas
 `))
 	if err != nil {
 		t.Fatal(err)
@@ -21,15 +23,19 @@ require (
 	if f.Module != "github.com/acme/bo" || f.Prague != 1 || len(f.Requires) != 2 || f.Requires[1].Ref != "v2.1.0" {
 		t.Errorf("%+v", f)
 	}
+	if len(f.Replaces) != 1 || f.ReplaceDir(f.Replaces[0]) != filepath.Join(must(filepath.Abs("..")), "currency", "schemas") {
+		t.Errorf("replace: %+v", f.Replaces)
+	}
 	again, err := Parse("prague.mod", f.Format())
-	if err != nil || len(again.Requires) != 2 || again.Module != f.Module {
+	if err != nil || len(again.Requires) != 2 || again.Module != f.Module || len(again.Replaces) != 1 {
 		t.Errorf("Format does not round-trip: %v\n%s", err, f.Format())
 	}
 	for src, says := range map[string]string{
 		"require schemas v1\n": "not a module path",
 		"require github.com/a/b v1\nrequire github.com/a/b v2\n": "already required",
 		"require (\ngithub.com/a/b v1\n":                         "not closed",
-		"replace x => y\n":                                       "unknown directive",
+		"exclude x v1\n":                                         "unknown directive",
+		"replace github.com/a/b => b\n":                          "starting with ./ or ../",
 		"prague one\n":                                           "prague <revision>",
 	} {
 		if _, err := Parse("prague.mod", []byte(src)); err == nil || !strings.Contains(err.Error(), says) {
@@ -95,4 +101,11 @@ func TestLockRoundTrips(t *testing.T) {
 	if !strings.HasPrefix(string(l.Format()), lockHeader+"\ngithub.com/a/b v1 ") {
 		t.Errorf("not sorted:\n%s", l.Format())
 	}
+}
+
+func must(s string, err error) string {
+	if err != nil {
+		panic(err)
+	}
+	return s
 }

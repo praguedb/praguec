@@ -153,6 +153,13 @@ praguec mod download [-update]     fill the cache, for an offline CI step
 praguec mod tidy                   drop requires nothing imports
 ```
 
+To check against a producer's unpushed checkout, point the module at it in
+`prague.mod`; nothing is fetched or locked for it while the line is there:
+
+```
+replace github.com/acme/currency/schemas => ../currency/schemas
+```
+
 Private repositories work through git's own credentials and ssh config, and
 `git config url.<base>.insteadOf` points a module at a mirror.
 

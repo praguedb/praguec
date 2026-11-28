@@ -37,6 +37,41 @@ type File struct {
 	Prague int
 
 	Requires []Require
+
+	// Replaces point a module at a directory on this machine, for a consumer
+	// tested against a producer's unpushed checkout. As with Go, only the
+	// root prague.mod's apply; a fetched module's are ignored.
+	Replaces []Replace
+}
+
+// Replace is one `replace <module> => <dir>`.
+type Replace struct {
+	Path string
+	// Dir is as written: absolute, or relative to the prague.mod (and then
+	// starting with ./ or ../, so it cannot be mistaken for a module path).
+	Dir  string
+	Line int
+}
+
+// ReplaceDir is r's directory, resolved against the prague.mod.
+func (f *File) ReplaceDir(r Replace) string {
+	if filepath.IsAbs(r.Dir) {
+		return filepath.Clean(r.Dir)
+	}
+	abs, _ := filepath.Abs(filepath.Join(f.Dir(), filepath.FromSlash(r.Dir)))
+	return abs
+}
+
+// replace reads `<module> => <dir>`.
+func replace(fields []string, n int) (Replace, error) {
+	if len(fields) != 3 || fields[1] != "=>" {
+		return Replace{}, fmt.Errorf("a replace is `replace <module> => <dir>`")
+	}
+	dir := fields[2]
+	if !filepath.IsAbs(dir) && !strings.HasPrefix(dir, "./") && !strings.HasPrefix(dir, "../") {
+		return Replace{}, fmt.Errorf("%q: a replace points at a directory, written absolute or starting with ./ or ../", dir)
+	}
+	return Replace{Path: fields[0], Dir: dir, Line: n}, nil
 }
 
 // Require is one `require <module> <ref>`.
@@ -106,7 +141,7 @@ func Parse(path string, text []byte) (*File, error) {
 	bad := func(n int, format string, args ...any) error {
 		return fmt.Errorf("%s:%d: %s", path, n, fmt.Sprintf(format, args...))
 	}
-	block := false
+	block := "" // the directive a ( ... ) block is open for
 	sc := bufio.NewScanner(bytes.NewReader(text))
 	for n := 1; sc.Scan(); n++ {
 		line := sc.Text()
@@ -117,9 +152,21 @@ func Parse(path string, text []byte) (*File, error) {
 		if len(fields) == 0 {
 			continue
 		}
-		if block {
+		if block == "replace" {
 			if fields[0] == ")" && len(fields) == 1 {
-				block = false
+				block = ""
+				continue
+			}
+			r, err := replace(fields, n)
+			if err != nil {
+				return nil, bad(n, "%v", err)
+			}
+			f.Replaces = append(f.Replaces, r)
+			continue
+		}
+		if block == "require" {
+			if fields[0] == ")" && len(fields) == 1 {
+				block = ""
 				continue
 			}
 			if len(fields) < 2 || len(fields) > 3 {
@@ -147,7 +194,7 @@ func Parse(path string, text []byte) (*File, error) {
 		case "require":
 			switch {
 			case len(fields) == 2 && fields[1] == "(":
-				block = true
+				block = "require"
 			case len(fields) == 3 || len(fields) == 4:
 				r, err := require(fields[1:], n)
 				if err != nil {
@@ -157,12 +204,32 @@ func Parse(path string, text []byte) (*File, error) {
 			default:
 				return nil, bad(n, "a require is `require <module> <ref> [generate=<mode>]`")
 			}
+		case "replace":
+			if len(fields) == 2 && fields[1] == "(" {
+				block = "replace"
+				continue
+			}
+			r, err := replace(fields[1:], n)
+			if err != nil {
+				return nil, bad(n, "%v", err)
+			}
+			f.Replaces = append(f.Replaces, r)
 		default:
-			return nil, bad(n, "unknown directive %q; prague.mod has module, prague and require", fields[0])
+			return nil, bad(n, "unknown directive %q; prague.mod has module, prague, require and replace", fields[0])
 		}
 	}
-	if block {
-		return nil, fmt.Errorf("%s: the require block is not closed", path)
+	if block != "" {
+		return nil, fmt.Errorf("%s: the %s block is not closed", path, block)
+	}
+	replaced := map[string]int{}
+	for _, r := range f.Replaces {
+		if err := checkPath(r.Path); err != nil {
+			return nil, bad(r.Line, "%v", err)
+		}
+		if at, dup := replaced[r.Path]; dup {
+			return nil, bad(r.Line, "%s is already replaced at line %d", r.Path, at)
+		}
+		replaced[r.Path] = r.Line
 	}
 	seen := map[string]int{}
 	for _, r := range f.Requires {
@@ -211,6 +278,17 @@ func (f *File) Format() []byte {
 		b.WriteString("\nrequire (\n")
 		for _, r := range f.Requires {
 			fmt.Fprintf(&b, "\t%s\n", r)
+		}
+		b.WriteString(")\n")
+	}
+	switch len(f.Replaces) {
+	case 0:
+	case 1:
+		fmt.Fprintf(&b, "\nreplace %s => %s\n", f.Replaces[0].Path, f.Replaces[0].Dir)
+	default:
+		b.WriteString("\nreplace (\n")
+		for _, r := range f.Replaces {
+			fmt.Fprintf(&b, "\t%s => %s\n", r.Path, r.Dir)
 		}
 		b.WriteString(")\n")
 	}

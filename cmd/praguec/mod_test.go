@@ -210,3 +210,44 @@ func TestModTidyAndRequire(t *testing.T) {
 		t.Errorf("tidy: exit %d %s%s\n%s", code, out, stderr, mf)
 	}
 }
+
+// A replace builds the consumer against a local checkout of the producer:
+// no fetch, offline or not, nothing written to prague.lock, and diagnostics
+// that name the checkout's own files.
+func TestAReplaceBuildsAgainstALocalCheckout(t *testing.T) {
+	repo, _ := producerRepo(t)
+	dir := consumer(t)
+	// The unpushed change: a member the consumer's view now selects.
+	writeSchema(t, repo, "schemas/currency-info.prague", `revision 1;
+namespace Contracts;
+enum Currency : uint16 { UNKNOWN = 0; USD = 1; }
+table CurrencyInfo { key uint16 number = 1; string name = 2; string symbol = 3; }
+`)
+	writeSchema(t, dir, "prague.mod", "prague 1\n\nrequire "+modPath+" currency-manager-schemas/v1.0.0\n\nreplace "+modPath+" => "+filepath.ToSlash(filepath.Join(repo, "schemas"))+"\n")
+	writeSchema(t, dir, "caches/bo.prague", `revision 1;
+namespace Bo;
+import "`+modPath+`/exchange-rate.prague";
+import "`+modPath+`/currency-info.prague";
+view ExchangeRate of Contracts.ExchangeRate { id; quote [index]; }
+view CurrencyInfo of CurrencyInfo { number; name; symbol; }
+`)
+	if _, stderr, code := runIn(t, dir, "check", "--offline", "caches"); code != exitOK {
+		t.Fatalf("check: exit %d\n%s", code, stderr)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "prague.lock")); err == nil {
+		lock, _ := os.ReadFile(filepath.Join(dir, "prague.lock"))
+		if strings.Contains(string(lock), modPath) {
+			t.Errorf("a replaced module was locked:\n%s", lock)
+		}
+	}
+	writeSchema(t, repo, "schemas/currency-info.prague", "revision 1;\nnamespace Contracts;\nenum Currency : uint16 { UNKNOWN = 0; }\ntable CurrencyInfo { key uint16 number = 1; }\n")
+	_, stderr, code := runIn(t, dir, "check", "caches")
+	if code != exitDiags || !strings.Contains(stderr, filepath.Join(repo, "schemas")) {
+		t.Errorf("a broken checkout: exit %d\n%s", code, stderr)
+	}
+
+	writeSchema(t, dir, "prague.mod", "prague 1\nreplace "+modPath+" => schemas\n")
+	if _, stderr, code := runIn(t, dir, "check", "caches"); code != exitUsage || !strings.Contains(stderr, "starting with ./ or ../") {
+		t.Errorf("a bare replace dir: exit %d\n%s", code, stderr)
+	}
+}

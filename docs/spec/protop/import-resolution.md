@@ -63,6 +63,21 @@ resolved and added by any command, unless `--offline`. The lock records what
 was resolved and nothing else; the per-table publish record of the versioning
 sketch, if it lands, is a separate file.
 
+**Replace.** `replace <module> => <dir>` points a required module at a
+directory on this machine, written absolute or starting with `./` or `../`
+(relative to the `prague.mod`), so a consumer can be checked against a
+producer's unpushed checkout:
+
+```
+replace github.com/acme/currency/schemas => ../currency/schemas
+```
+
+A replaced module is read from that directory as it stands: nothing is
+fetched, even without `--offline`, nothing about it is written to
+`prague.lock` (an entry already there is kept for when the replace goes), and
+diagnostics name the checkout's own files. As with Go, only the root
+`prague.mod`'s replaces apply; a fetched module's are ignored.
+
 **Transitive requires.** A fetched module may have its own `prague.mod`. Two
 requirements of one module select the newer ref, by the `vX.Y.Z` each ends with
 (Go's rule); two refs that cannot be compared are an error.

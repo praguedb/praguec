@@ -31,6 +31,8 @@ off github.com, gitlab.com and bitbucket.org, a .git segment ends the repository
 An import names the module and the file, import "github.com/org/repo/schemas/show.prague";,
 and prague.mod names the version. prague.lock pins each ref to a commit and a content hash.
 The cache is $PRAGUE_MODCACHE, or praguec/mod in the user cache directory.
+replace <module> => ../dir in prague.mod reads a module from a local checkout instead,
+unfetched and unlocked.
 `
 
 func modCmd(args []string, stdout, stderr io.Writer) int {

@@ -18,6 +18,10 @@ type Module struct {
 	Commit string
 	// Dir is the module's directory in the cache: where its path's files are.
 	Dir string
+	// Replace is the local directory a root replace points the module at,
+	// "" when it was fetched. Dir is then that directory, Commit is empty,
+	// and nothing about it is locked.
+	Replace string
 	// Generate is the root prague.mod's generate= for this module: empty
 	// when its require says nothing, or the module is required only
 	// transitively, and generate then takes the default, used.
@@ -75,7 +79,14 @@ func Resolve(root *File, opt Options) (*Graph, error) {
 	if err != nil {
 		return nil, err
 	}
-	r := &resolver{cache: cache, lock: lock, opt: opt, selected: map[string]*Module{}}
+	r := &resolver{cache: cache, lock: lock, opt: opt, selected: map[string]*Module{}, replace: map[string]string{}}
+	for _, rp := range root.Replaces {
+		dir := root.ReplaceDir(rp)
+		if st, err := os.Stat(dir); err != nil || !st.IsDir() {
+			return nil, fmt.Errorf("%s:%d: replace %s => %s: no such directory", root.Path, rp.Line, rp.Path, dir)
+		}
+		r.replace[rp.Path] = dir
+	}
 	queue := slices.Clone(root.Requires)
 	for len(queue) > 0 {
 		req := queue[0]
@@ -121,6 +132,9 @@ func Resolve(root *File, opt Options) (*Graph, error) {
 	})
 	if !opt.ReadOnly {
 		for k := range lock.Entries {
+			if _, local := r.replace[k.Path]; local {
+				continue // kept for when the replace is removed
+			}
 			if m := r.selected[k.Path]; m == nil || m.Ref != k.Ref {
 				delete(lock.Entries, k) // a version nothing selects any more
 			}
@@ -137,6 +151,7 @@ type resolver struct {
 	lock     *Lock
 	opt      Options
 	selected map[string]*Module
+	replace  map[string]string
 }
 
 // materialize puts one module at one ref on disk and checks it against the
@@ -145,6 +160,9 @@ type resolver struct {
 // #31 asked for, and a moved tag or an edited cache is an error, never a
 // silent change.
 func (r *resolver) materialize(req Require) (*Module, error) {
+	if dir, ok := r.replace[req.Path]; ok {
+		return &Module{Path: req.Path, Ref: req.Ref, Dir: dir, Replace: dir}, nil
+	}
 	key := LockKey{req.Path, req.Ref}
 	entry, locked := r.lock.Entries[key]
 	where := req.Path + "@" + req.Ref
@@ -194,6 +212,16 @@ func (r *resolver) materialize(req Require) (*Module, error) {
 // is not in the lock or not in the cache: not a broken schema or a broken
 // command, only work that needs the network first. Test with errors.Is.
 var ErrNotCached = errors.New("module not available offline")
+
+// Name is what diagnostics call a file of the module: module@ref/file when
+// fetched, and the file's own path when replaced by a local directory, so an
+// editor can open it.
+func (m *Module) Name(rel string) string {
+	if m.Replace != "" {
+		return filepath.Join(m.Replace, filepath.FromSlash(rel))
+	}
+	return m.Path + "@" + m.Ref + "/" + rel
+}
 
 func short(commit string) string {
 	if len(commit) > 12 {

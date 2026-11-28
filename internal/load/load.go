@@ -234,7 +234,7 @@ func (l *loader) follow(u unit) error {
 				full := u.mod.Path + "/" + key
 				u.imports[key] = full
 				if _, done := l.set[full]; !done {
-					if _, err := l.load(p, full, u.mod.Path+"@"+u.mod.Ref+"/"+key, u.mod); err != nil {
+					if _, err := l.load(p, full, u.mod.Name(key), u.mod); err != nil {
 						return err
 					}
 				}
@@ -252,7 +252,7 @@ func (l *loader) follow(u unit) error {
 					"%s@%s has no file %q", m.Path, m.Ref, rel)
 				continue
 			}
-			if _, err := l.load(p, key, m.Path+"@"+m.Ref+"/"+rel, m); err != nil {
+			if _, err := l.load(p, key, m.Name(rel), m); err != nil {
 				return err
 			}
 			continue
