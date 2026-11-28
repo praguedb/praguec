@@ -35,6 +35,7 @@ func breakingCmd(args []string, stdout, stderr io.Writer) int {
 	levelFlag := fl.String("level", "source", "what to report: source (everything) or wire (what breaks a running reader)")
 	format := fl.String("format", "text", "text (diagnostics on stderr) or json (a report on stdout)")
 	errFormat := fl.String("error-format", "gcc", "diagnostic format: gcc, msvs or github-actions")
+	offline := offlineFlag(fl)
 	if err := fl.Parse(args); err != nil {
 		return exitUsage
 	}
@@ -69,7 +70,7 @@ func breakingCmd(args []string, stdout, stderr io.Writer) int {
 		return exitUsage
 	}
 	var bag diag.Bag
-	res, err := load.Load(inputs, roots, &bag)
+	res, err := loadSchemas(stderr, inputs, roots, *offline, false, &bag)
 	if err != nil {
 		fmt.Fprintln(stderr, "praguec:", err)
 		return exitUsage
@@ -122,7 +123,9 @@ func breakingCmd(args []string, stdout, stderr io.Writer) int {
 	var baseBag diag.Bag
 	var baseRes *load.Result
 	if oldInputs, err := schemaFiles(oldArgs); err == nil && len(oldInputs) > 0 {
-		baseRes, err = load.Load(oldInputs, oldRoots, &baseBag)
+		// The baseline resolves through its own prague.mod and lock, as it
+		// was at the revision, and writes nothing.
+		baseRes, err = loadSchemas(stderr, oldInputs, oldRoots, *offline, true, &baseBag)
 		if err != nil {
 			fmt.Fprintln(stderr, "praguec: baseline:", err)
 			return exitUsage

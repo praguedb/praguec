@@ -1,0 +1,207 @@
+package mod
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+// Module is one required module, resolved and on disk.
+type Module struct {
+	Path   string
+	Ref    string
+	Commit string
+	// Dir is the module's directory in the cache: where its path's files are.
+	Dir string
+}
+
+// Graph is every module a prague.mod requires, directly or through the
+// modules it requires, one version of each.
+type Graph struct {
+	Root    *File
+	Modules []*Module
+	// LockWritten is whether resolving changed prague.lock.
+	LockWritten bool
+}
+
+// Options say how much a resolve may do.
+type Options struct {
+	// Offline forbids the network: every module must be in prague.lock and
+	// in the cache.
+	Offline bool
+	// Update re-resolves every ref, following a tag that moved, instead of
+	// building the commit the lock pins.
+	Update bool
+	// ReadOnly keeps prague.lock as it is, for a resolve of something that is
+	// not the working tree -- breaking's baseline.
+	ReadOnly bool
+}
+
+// Lookup finds the module an import string is inside: the longest module
+// path it starts with, at a segment boundary. rel is the rest of the string,
+// the file's path within the module.
+func (g *Graph) Lookup(importPath string) (m *Module, rel string, ok bool) {
+	if g == nil {
+		return nil, "", false
+	}
+	for _, m := range g.Modules { // longest path first
+		if strings.HasPrefix(importPath, m.Path+"/") {
+			return m, strings.TrimPrefix(importPath, m.Path+"/"), true
+		}
+	}
+	return nil, "", false
+}
+
+// Resolve fetches what root requires, transitively. Two requirements of one
+// module are settled the way Go settles them: the newer ref wins, newer
+// meaning the higher trailing vX.Y.Z (so prefixed tags like
+// schemas/v1.2.0 compare too); two refs that cannot be compared are an
+// error, since picking either would be a guess.
+func Resolve(root *File, opt Options) (*Graph, error) {
+	cache, err := CacheDir()
+	if err != nil {
+		return nil, err
+	}
+	lock, err := ReadLock(root.Path)
+	if err != nil {
+		return nil, err
+	}
+	r := &resolver{cache: cache, lock: lock, opt: opt, selected: map[string]*Module{}}
+	queue := slices.Clone(root.Requires)
+	for len(queue) > 0 {
+		req := queue[0]
+		queue = queue[1:]
+		if have, ok := r.selected[req.Path]; ok {
+			if have.Ref == req.Ref {
+				continue
+			}
+			newer, err := newerRef(req.Ref, have.Ref)
+			if err != nil {
+				return nil, fmt.Errorf("%s is required at %s and at %s: %w", req.Path, have.Ref, req.Ref, err)
+			}
+			if !newer {
+				continue
+			}
+		}
+		m, err := r.materialize(req)
+		if err != nil {
+			return nil, err
+		}
+		r.selected[req.Path] = m
+		if sub, err := Read(filepath.Join(m.Dir, FileName)); err == nil {
+			queue = append(queue, sub.Requires...)
+		} else if !os.IsNotExist(err) {
+			return nil, fmt.Errorf("%s@%s: %w", m.Path, m.Ref, err)
+		}
+	}
+
+	g := &Graph{Root: root}
+	for _, m := range r.selected {
+		g.Modules = append(g.Modules, m)
+	}
+	slices.SortFunc(g.Modules, func(a, b *Module) int {
+		if d := len(b.Path) - len(a.Path); d != 0 {
+			return d
+		}
+		return strings.Compare(a.Path, b.Path)
+	})
+	if !opt.ReadOnly {
+		for k := range lock.Entries {
+			if m := r.selected[k.Path]; m == nil || m.Ref != k.Ref {
+				delete(lock.Entries, k) // a version nothing selects any more
+			}
+		}
+		if g.LockWritten, err = lock.Write(); err != nil {
+			return nil, err
+		}
+	}
+	return g, nil
+}
+
+type resolver struct {
+	cache    string
+	lock     *Lock
+	opt      Options
+	selected map[string]*Module
+}
+
+// materialize puts one module at one ref on disk and checks it against the
+// lock. A locked ref builds the locked commit, and a module whose files do
+// not hash to the lock's hash is refused: the lock is the integrity check
+// #31 asked for, and a moved tag or an edited cache is an error, never a
+// silent change.
+func (r *resolver) materialize(req Require) (*Module, error) {
+	key := LockKey{req.Path, req.Ref}
+	entry, locked := r.lock.Entries[key]
+	where := req.Path + "@" + req.Ref
+	if locked && !r.opt.Update {
+		dir := moduleDir(r.cache, req.Path, entry.Commit)
+		if _, err := os.Stat(dir); err != nil {
+			if r.opt.Offline {
+				return nil, fmt.Errorf("%s: locked to %s, which is not in the cache, and --offline forbids fetching it", where, short(entry.Commit))
+			}
+			commit, d, err := fetch(r.cache, req.Path, req.Ref, "")
+			if err == nil && commit != entry.Commit {
+				commit, d, err = fetch(r.cache, req.Path, req.Ref, entry.Commit)
+			}
+			if err != nil {
+				return nil, err
+			}
+			if commit != entry.Commit {
+				return nil, fmt.Errorf("%s: fetched %s, but prague.lock pins %s", where, short(commit), short(entry.Commit))
+			}
+			dir = d
+		}
+		hash, err := hashDir(dir)
+		if err != nil {
+			return nil, err
+		}
+		if hash != entry.Hash {
+			return nil, fmt.Errorf("%s: the files at %s hash to %s, and prague.lock says %s; the cache was changed, or the lock was edited", where, short(entry.Commit), hash, entry.Hash)
+		}
+		return &Module{Path: req.Path, Ref: req.Ref, Commit: entry.Commit, Dir: dir}, nil
+	}
+	if r.opt.Offline {
+		return nil, fmt.Errorf("%s: not in prague.lock, and --offline forbids resolving it", where)
+	}
+	commit, dir, err := fetch(r.cache, req.Path, req.Ref, "")
+	if err != nil {
+		return nil, err
+	}
+	hash, err := hashDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	r.lock.Entries[key] = LockEntry{Commit: commit, Hash: hash}
+	return &Module{Path: req.Path, Ref: req.Ref, Commit: commit, Dir: dir}, nil
+}
+
+func short(commit string) string {
+	if len(commit) > 12 {
+		return commit[:12]
+	}
+	return commit
+}
+
+var reVersion = regexp.MustCompile(`v(\d+)(?:\.(\d+))?(?:\.(\d+))?$`)
+
+// newerRef reports whether ref a is a later version than b, by the vX.Y.Z
+// each ends with.
+func newerRef(a, b string) (bool, error) {
+	va, vb := reVersion.FindStringSubmatch(a), reVersion.FindStringSubmatch(b)
+	if va == nil || vb == nil {
+		return false, fmt.Errorf("neither ref is a version the other can be compared with; require one of them in prague.mod")
+	}
+	for i := 1; i <= 3; i++ {
+		x, _ := strconv.Atoi(va[i])
+		y, _ := strconv.Atoi(vb[i])
+		if x != y {
+			return x > y, nil
+		}
+	}
+	return false, nil
+}

@@ -109,6 +109,42 @@ sessions run builds, the issue tracker and the triage labels. The runtimes
 live in sibling repos: `prague.go`, `prague.rs` (consumer, Kafka, caches) and
 `prague.serde.rs` (plain mode's encode/decode, no Prague machinery).
 
+## Remote modules
+
+A schema directory can import another repository's schemas at a git ref.
+`prague.mod` names the module and the ref; the import names the module and the
+file:
+
+```
+# prague.mod
+prague 1
+
+require github.com/acme/currency/schemas currency-manager-schemas/v1.0.0
+```
+
+```protop
+import "github.com/acme/currency/schemas/exchange-rate.prague";
+
+view ExchangeRate of Contracts.ExchangeRate { id; quote [index]; }
+```
+
+praguec fetches the module with git into its cache (`$PRAGUE_MODCACHE`, or the
+user cache directory) and writes `prague.lock`: the commit each ref resolved to
+and a hash of its files. Commit the lock. A locked ref builds the locked commit
+even if the tag has moved; `praguec mod download -update` follows it.
+`--offline` (or `PRAGUE_OFFLINE=1`) fails instead of fetching. Fetched files are
+read, never generated.
+
+```
+praguec mod init [module]          write prague.mod
+praguec mod require <module> <ref> add or change a require, fetch it, lock it
+praguec mod download [-update]     fill the cache, for an offline CI step
+praguec mod tidy                   drop requires nothing imports
+```
+
+Private repositories work through git's own credentials and ssh config, and
+`git config url.<base>.insteadOf` points a module at a mirror.
+
 ## Commands
 
 ```

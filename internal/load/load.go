@@ -5,12 +5,13 @@
 // package is that driver's half. It opens files, parses them, follows their
 // imports, and hands the checker a set.
 //
-// What it resolves against is a list of local include roots and nothing else.
-// Nothing here knows about git, tags, versions, caches, manifests or lock
-// files; that is praguedb/praguec#31 and it is open, and a
-// loader that reached for a network would be answering it by accident. An
-// include root is a directory on this machine, an import string is a path
-// relative to one, and that is the whole model.
+// What it resolves against is a list of local include roots and, when the
+// schemas have a prague.mod, the modules it requires (praguedb/praguec#31),
+// already fetched by package mod: the loader itself never reaches for the
+// network. An import resolves, in order: inside the module the importing file
+// came from; inside the required module whose path the import string starts
+// with; and, for the schemas' own files only, under an include root. A fetched
+// module never sees the consumer's include roots.
 //
 // Two rules the loader is deliberately not allowed to invent:
 //
@@ -36,6 +37,7 @@ import (
 
 	"github.com/praguedb/praguec/internal/check"
 	"github.com/praguedb/praguec/internal/diag"
+	"github.com/praguedb/praguec/internal/mod"
 	"github.com/praguedb/praguec/internal/source"
 	"github.com/praguedb/praguec/internal/syntax"
 )
@@ -55,6 +57,10 @@ type Result struct {
 
 	// Roots are the include roots the load resolved against, -I or its default.
 	Roots []string
+
+	// Modules is, for each file that came from a required module, the module.
+	// A target is never in it.
+	Modules map[string]*mod.Module
 }
 
 // Load reads inputs and everything they import, parsing each into bag.
@@ -66,21 +72,28 @@ type Result struct {
 // any root, and the caller exits 1. The user typed the input path; they did not
 // type the import path, they wrote it in a file that can be pointed at.
 func Load(inputs, roots []string, bag *diag.Bag) (*Result, error) {
+	return LoadModules(inputs, roots, nil, bag)
+}
+
+// LoadModules is Load with the modules a prague.mod required, resolved.
+func LoadModules(inputs, roots []string, graph *mod.Graph, bag *diag.Bag) (*Result, error) {
 	rs, err := resolveRoots(roots, inputs)
 	if err != nil {
 		return nil, err
 	}
 	l := &loader{
 		roots:     rs,
+		graph:     graph,
+		modules:   map[string]*mod.Module{},
 		bag:       bag,
 		set:       make(check.FileSet, len(inputs)),
 		keyByPath: make(map[string]string, len(inputs)),
 		nameByKey: make(map[string]string, len(inputs)),
 	}
 
-	res := &Result{Set: l.set, Roots: rs}
+	res := &Result{Set: l.set, Roots: rs, Modules: l.modules}
 	for _, in := range inputs {
-		key, err := l.load(in, l.key(in))
+		key, err := l.load(in, l.key(in), in, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -108,11 +121,16 @@ type unit struct {
 	path string
 	src  *source.File
 	ast  *syntax.File
+	// mod is the module the file came from, nil for the schemas' own.
+	mod     *mod.Module
+	imports map[string]string
 }
 
 type loader struct {
-	roots []string
-	bag   *diag.Bag
+	roots   []string
+	graph   *mod.Graph
+	modules map[string]*mod.Module
+	bag     *diag.Bag
 
 	set   check.FileSet
 	queue []unit
@@ -132,7 +150,10 @@ type loader struct {
 // load reads path into the set under key and queues its imports. It returns the
 // key the file actually ended up under, which is not key when the same file was
 // already loaded under another one.
-func (l *loader) load(path, key string) (string, error) {
+//
+// name is what diagnostics call the file: the path for the schemas' own, and
+// module@ref/file for a fetched one, rather than a path into the cache.
+func (l *loader) load(path, key, name string, m *mod.Module) (string, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
 		return "", fmt.Errorf("%s: %w", path, err)
@@ -181,16 +202,19 @@ func (l *loader) load(path, key string) (string, error) {
 	// The file is named by the path as it was given. source.File says the name
 	// is what a diagnostic prints and that it should echo the argument, and an
 	// import's argument is the path the loader built to open it.
-	src := source.NewFile(path, string(text))
+	src := source.NewFile(name, string(text))
 
 	// Within, and not a bare Parse, because the parser sees one file at a time
 	// and the loader is holding several: an unstamped diagnostic renders its
 	// snippet against whichever file the printer happened to be given.
 	var ast *syntax.File
 	l.bag.Within(src, func(bag *diag.Bag) { ast = syntax.Parse(src, bag) })
-	u := unit{key: key, path: path, src: src, ast: ast}
+	u := unit{key: key, path: path, src: src, ast: ast, mod: m, imports: map[string]string{}}
 
-	l.set[key] = check.Unit{Source: u.src, File: u.ast}
+	l.set[key] = check.Unit{Source: u.src, File: u.ast, Imports: u.imports}
+	if m != nil {
+		l.modules[key] = m
+	}
 	l.keyByPath[abs] = key
 	l.nameByKey[key] = path
 	l.queue = append(l.queue, u)
@@ -202,6 +226,43 @@ func (l *loader) follow(u unit) error {
 	sink := l.bag.In(u.src)
 	for _, im := range u.ast.Imports {
 		key := check.ImportPath(im.Path)
+		// Inside a module first: a fetched file's sibling, keyed by the
+		// module's path so that it is one file however it is named.
+		if u.mod != nil {
+			p := filepath.Join(u.mod.Dir, filepath.FromSlash(key))
+			if st, err := os.Stat(p); err == nil && st.Mode().IsRegular() {
+				full := u.mod.Path + "/" + key
+				u.imports[key] = full
+				if _, done := l.set[full]; !done {
+					if _, err := l.load(p, full, u.mod.Path+"@"+u.mod.Ref+"/"+key, u.mod); err != nil {
+						return err
+					}
+				}
+				continue
+			}
+		}
+		// Then a required module the import string names.
+		if m, rel, ok := l.graph.Lookup(key); ok {
+			if _, done := l.set[key]; done {
+				continue
+			}
+			p := filepath.Join(m.Dir, filepath.FromSlash(rel))
+			if st, err := os.Stat(p); err != nil || !st.Mode().IsRegular() {
+				sink.Raise(diag.ImportNotFound, im.Span,
+					"%s@%s has no file %q", m.Path, m.Ref, rel)
+				continue
+			}
+			if _, err := l.load(p, key, m.Path+"@"+m.Ref+"/"+rel, m); err != nil {
+				return err
+			}
+			continue
+		}
+		if u.mod != nil {
+			sink.Raise(diag.ImportNotFound, im.Span,
+				"no file named %q in %s@%s or in a module it requires; a fetched module never sees the consumer's include roots",
+				key, u.mod.Path, u.mod.Ref)
+			continue
+		}
 		if _, done := l.set[key]; done {
 			// Already loaded, so already resolved -- including its ambiguity,
 			// which was reported at whichever import site reached it first.
@@ -213,6 +274,12 @@ func (l *loader) follow(u unit) error {
 		found := l.search(key)
 		switch len(found) {
 		case 0:
+			if first, _, ok := strings.Cut(key, "/"); ok && strings.Contains(first, ".") && !strings.HasSuffix(first, ".prague") {
+				sink.Raise(diag.ImportNotFound, im.Span,
+					"%q names a remote module, and no module in prague.mod provides it; add it with `praguec mod require <module> <ref>`",
+					key)
+				continue
+			}
 			sink.Raise(diag.ImportNotFound, im.Span,
 				"no file named %q was found under any include root; searched %s",
 				key, quoteList(l.roots))
@@ -224,7 +291,7 @@ func (l *loader) follow(u unit) error {
 					"remove a root, or rename one of the files",
 				key, quoteList(found))
 		}
-		if _, err := l.load(found[0], key); err != nil {
+		if _, err := l.load(found[0], key, found[0], nil); err != nil {
 			return err
 		}
 	}

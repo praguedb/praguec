@@ -19,6 +19,13 @@ import (
 type Unit struct {
 	Source *source.File
 	File   *syntax.File
+
+	// Imports maps an import string as this file wrote it to the key it
+	// resolved to in the set, where the two differ: a file inside a fetched
+	// module importing its sibling `rates.prague` is keyed by the module's
+	// path, so that it cannot collide with a consumer's own `rates.prague`.
+	// An import string with no entry is its own key.
+	Imports map[string]string
 }
 
 // FileSet is the whole of what the checker knows about where files come from:
@@ -140,6 +147,9 @@ type fileWork struct {
 
 	// docUsed is each doc comment something took, by where it sits.
 	docUsed map[source.Pos]bool
+
+	// imports is the unit's Imports.
+	imports map[string]string
 }
 
 type declWork struct {
@@ -163,7 +173,7 @@ func (c *checker) declare(path string, u Unit) {
 	if u.File.Namespace != nil {
 		f.Namespace = u.File.Namespace.String()
 	}
-	w := &fileWork{file: f, ast: u.File, sink: c.bag.In(u.Source)}
+	w := &fileWork{file: f, ast: u.File, sink: c.bag.In(u.Source), imports: u.Imports}
 	c.work = append(c.work, w)
 	c.byPath[path] = w
 
@@ -428,6 +438,9 @@ func (c *checker) resolveImports(w *fileWork) {
 
 	for _, im := range w.ast.Imports {
 		path := ImportPath(im.Path)
+		if key, ok := w.imports[path]; ok {
+			path = key
+		}
 		imported, ok := c.byPath[path]
 		if !ok {
 			w.sink.Raise(diag.ImportNotFound, im.Span,

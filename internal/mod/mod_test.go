@@ -1,0 +1,98 @@
+package mod
+
+import (
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestParse(t *testing.T) {
+	f, err := Parse("prague.mod", []byte(`module github.com/acme/bo // ours
+prague 1
+
+require github.com/acme/currency/schemas currency-manager-schemas/v1.0.0
+require (
+	git.example.com/team/shared.git/core v2.1.0
+)
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.Module != "github.com/acme/bo" || f.Prague != 1 || len(f.Requires) != 2 || f.Requires[1].Ref != "v2.1.0" {
+		t.Errorf("%+v", f)
+	}
+	again, err := Parse("prague.mod", f.Format())
+	if err != nil || len(again.Requires) != 2 || again.Module != f.Module {
+		t.Errorf("Format does not round-trip: %v\n%s", err, f.Format())
+	}
+	for src, says := range map[string]string{
+		"require schemas v1\n": "not a module path",
+		"require github.com/a/b v1\nrequire github.com/a/b v2\n": "already required",
+		"require (\ngithub.com/a/b v1\n":                         "not closed",
+		"replace x => y\n":                                       "unknown directive",
+		"prague one\n":                                           "prague <revision>",
+	} {
+		if _, err := Parse("prague.mod", []byte(src)); err == nil || !strings.Contains(err.Error(), says) {
+			t.Errorf("%q: %v, want %q", src, err, says)
+		}
+	}
+}
+
+func TestRepo(t *testing.T) {
+	for path, want := range map[string][2]string{
+		"github.com/acme/currency/schemas":     {"https://github.com/acme/currency.git", "schemas"},
+		"github.com/acme/currency":             {"https://github.com/acme/currency.git", ""},
+		"git.example.com/team/shared.git/core": {"https://git.example.com/team/shared.git", "core"},
+	} {
+		url, sub, err := Repo(path)
+		if err != nil || url != want[0] || sub != want[1] {
+			t.Errorf("%s: %s %q %v", path, url, sub, err)
+		}
+	}
+	if _, _, err := Repo("git.example.com/team/shared/core"); err == nil {
+		t.Error("an unknown host with no .git segment resolved")
+	}
+}
+
+func TestNewerRef(t *testing.T) {
+	for _, tc := range []struct {
+		a, b  string
+		newer bool
+	}{
+		{"v1.2.0", "v1.1.9", true},
+		{"schemas/v1.10.0", "schemas/v1.9.0", true},
+		{"v2", "v1.9.9", true},
+		{"v1.0.0", "v1.0.0", false},
+		{"v1.0.0", "v1.0.1", false},
+	} {
+		if got, err := newerRef(tc.a, tc.b); err != nil || got != tc.newer {
+			t.Errorf("%s > %s: %v %v", tc.a, tc.b, got, err)
+		}
+	}
+	if _, err := newerRef("main", "v1.0.0"); err == nil {
+		t.Error("a branch compared with a version")
+	}
+}
+
+func TestLockRoundTrips(t *testing.T) {
+	dir := t.TempDir()
+	l, err := ReadLock(filepath.Join(dir, FileName))
+	if err != nil || len(l.Entries) != 0 {
+		t.Fatal(err)
+	}
+	l.Entries[LockKey{"github.com/b/c", "v1"}] = LockEntry{Commit: strings.Repeat("b", 40), Hash: "sha256:2"}
+	l.Entries[LockKey{"github.com/a/b", "v1"}] = LockEntry{Commit: strings.Repeat("a", 40), Hash: "sha256:1"}
+	if wrote, err := l.Write(); err != nil || !wrote {
+		t.Fatal(err)
+	}
+	if wrote, _ := l.Write(); wrote {
+		t.Error("an unchanged lock was rewritten")
+	}
+	again, err := ReadLock(filepath.Join(dir, FileName))
+	if err != nil || len(again.Entries) != 2 || again.Entries[LockKey{"github.com/a/b", "v1"}].Hash != "sha256:1" {
+		t.Errorf("%v %+v", err, again)
+	}
+	if !strings.HasPrefix(string(l.Format()), lockHeader+"\ngithub.com/a/b v1 ") {
+		t.Errorf("not sorted:\n%s", l.Format())
+	}
+}

@@ -19,18 +19,61 @@ a guest in it — which is exactly what the retired options-distribution questio
 was about. Owning the language means owning resolution, and owning resolution
 means it can be the one thing Protobuf never shipped.
 
-**Decided:** git, immutable tag, toolchain-fetched, lock file. **Open:** whether
-the module path lives in the import line (`import "github.com/org/schemas@v1/prague.prague"`)
-or in a manifest beside it; what the manifest is called; how the cache is keyed;
-whether the tag is verified by content hash the way `go.sum` does it.
+**Decided:** git, immutable tag, toolchain-fetched, lock file. Implemented as
+follows (praguedb/praguec#31).
 
-**One name collision to settle before it ships.** A git tag is a third thing in
-this project called a version, beside `revision 1;` (the dialect) and the
-per-table major/minor of the versioning sketch below. The sketch already flags
-two as one too many.
+**`prague.mod`** sits beside a module's schemas and is found by walking up from
+each input, as `go.mod` is:
 
-**And one connection.** The versioning sketch below proposes `protop.lock`
-holding `{major, minor, wire_hash, source_hash}` per table. Dependency pinning
-wants a lock file too. Whether those are one file or two is open, but they are
-the same kind of fact — *what I last published* and *what I last resolved* —
-and deciding them together is cheaper than reconciling them later.
+```
+module github.com/acme/bo/caches     // optional: this module's own path
+
+prague 1
+
+require github.com/acme/currency/schemas currency-manager-schemas/v1.0.0
+```
+
+A module path is a git repository and, optionally, a directory in it. On
+github.com, gitlab.com and bitbucket.org the repository is `host/owner/repo`;
+elsewhere a `.git` segment ends it, `git.example.com/team/shared.git/core`. The
+ref is any git ref: a tag (prefixed tags like `name/v1.2.0` included), a branch
+or a commit id.
+
+**The module path lives in the import line, the version in `prague.mod`.** An
+import names the module and the file, never the version, so a bump touches one
+line:
+
+```protop
+import "github.com/acme/currency/schemas/exchange-rate.prague";
+```
+
+An import resolves inside the importing file's own module first, then inside
+the required module its string starts with (the longest such path), and, for
+the schemas' own files only, under an include root. A fetched module never sees
+the consumer's include roots. A file in a module importing its sibling
+`currency-info.prague` and a consumer importing it by its full path reach one
+file.
+
+**`prague.lock`** beside `prague.mod`, checked in, pins each ref:
+`<module> <ref> <commit> sha256:<hash>`, the hash over the module's files. A
+ref in the lock builds the locked commit, so a moved tag is never followed
+silently; `praguec mod download -update` follows it on purpose. Files that do
+not hash to the lock's hash are refused. A require not yet in the lock is
+resolved and added by any command, unless `--offline`. The lock records what
+was resolved and nothing else; the per-table publish record of the versioning
+sketch, if it lands, is a separate file.
+
+**Transitive requires.** A fetched module may have its own `prague.mod`. Two
+requirements of one module select the newer ref, by the `vX.Y.Z` each ends with
+(Go's rule); two refs that cannot be compared are an error.
+
+**The cache** is `$PRAGUE_MODCACHE`, or `praguec/mod` under the user's cache
+directory, keyed by module path and commit. praguec fetches with git at depth 1
+and extracts only the module's directory, so authentication, ssh and
+`url.<base>.insteadOf` are git's own.
+
+**What is generated.** A fetched module's files are read, never generated:
+`generate` writes the schemas named on the command line.
+
+**The version collision** the sketch flags stands: a git ref is a third thing
+called a version, beside `revision 1;` and the per-table major/minor.

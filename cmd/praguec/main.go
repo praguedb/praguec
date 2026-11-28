@@ -67,6 +67,8 @@ Commands:
                    everything importing them, transitively
         breaking   compare the named files against a baseline and report
                    every change that breaks a reader or a consumer
+        mod        manage prague.mod: remote modules pinned by git ref
+                   (praguec mod for its own usage)
         version    print the praguec version
 
 Flags:
@@ -74,6 +76,8 @@ Flags:
                            searched in the order given. Defaults to the
                            directory of each named file.
         -o dir             where generate writes (default ".")
+        --offline          never fetch a remote module: each must be in
+                           prague.lock and the cache (or PRAGUE_OFFLINE=1)
         --lang l           generate: cs (default), go or rust
         --go-package name  generate --lang go: the Go package name (default:
                            the last segment of the first file's namespace,
@@ -118,6 +122,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return affected(args[1:], os.Stdin, stdout, stderr)
 	case "breaking":
 		return breakingCmd(args[1:], stdout, stderr)
+	case "mod":
+		return modCmd(args[1:], stdout, stderr)
 	case "version", "--version":
 		fmt.Fprintln(stdout, "praguec", version)
 		return exitOK
@@ -150,6 +156,7 @@ func compile(name string, args []string, write bool, stdout, stderr io.Writer) i
 	var roots repeated
 	fs.Var(&roots, "I", "include root, repeatable")
 	format := fs.String("error-format", "gcc", "diagnostic format: gcc, msvs or github-actions")
+	offline := offlineFlag(fs)
 
 	// `check` writes nothing, so it does not have -o or --manifest at all.
 	// Accepting a flag and then ignoring it is worse than rejecting it: the
@@ -218,7 +225,7 @@ func compile(name string, args []string, write bool, stdout, stderr io.Writer) i
 	}
 
 	var bag diag.Bag
-	res, err := load.Load(inputs, roots, &bag)
+	res, err := loadSchemas(stderr, inputs, roots, *offline, false, &bag)
 	if err != nil {
 		fmt.Fprintln(stderr, "praguec:", err)
 		return exitUsage
