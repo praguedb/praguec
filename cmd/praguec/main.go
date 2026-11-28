@@ -71,7 +71,7 @@ Flags:
                            crate and its attributes) or plain (generic
                            MessagePack only, against prague-serde)
         --views            generate: emit views as well as tables (default
-                           true, false for --emit plain; rust only)
+                           true, false for --emit plain; disabling is rust only)
         --error-format f   gcc (default) or msvs
         --manifest path    generate: write the list of emitted files here
 
