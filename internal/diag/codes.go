@@ -74,6 +74,9 @@ func (c Code) Severity() Severity { return severities[c] }
 // schema, and only which of a consumer's views the C# join should name is
 // undecided, so the attribute is left out rather than the schema refused.
 //
+// IndexOnForeignKey is advisory: the index the member asked for exists, built
+// from its key; only the annotation is idle.
+//
 // MalformedDocComment and OrphanDocComment are advisory for the reason C#'s
 // own compiler gives (ECMA-334 D.3.1): a doc comment that is not well-formed
 // XML, or that documents nothing, is a warning there and the build goes on.
@@ -84,6 +87,7 @@ var severities = map[Code]Severity{
 	MalformedDocComment:     Warning,
 	OrphanDocComment:        Warning,
 	RelationViewAmbiguous:   Warning,
+	IndexOnForeignKey:       Warning,
 }
 
 const (
@@ -330,6 +334,13 @@ const (
 	// is where a table's rows arrive; a view inherits its table's, and a
 	// record, struct, enum or member has none.
 	TopicOutsideTable Code = 337
+	// IndexOnForeignKey is a many `[index]` on a member whose foreign key is
+	// ManyToOne: Prague builds that index from the key, so the annotation
+	// says nothing and nothing is emitted for it.
+	IndexOnForeignKey Code = 338
+	// IndexConflictsWithForeignKey is a unique or range `[index]` on a
+	// member whose foreign key is ManyToOne, which Prague refuses (CACHE041).
+	IndexConflictsWithForeignKey Code = 339
 
 	// AnnotationNotAllowed is an annotation written where the grammar has no
 	// slot for one. An annotation follows what it describes, and there is no

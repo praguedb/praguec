@@ -2362,7 +2362,7 @@ func TestAForeignKeyHoldsItsTargetsKeyType(t *testing.T) {
 // A view joins to its file's view of the target; with two, it names neither.
 func TestAViewsRelationJoinsTheFilesViewOfTheTarget(t *testing.T) {
 	src := relationSchema("Currency quote = 2 [references(CurrencyInfo)];")
-	src["a.prague"] += "view SlimRate of ExchangeRate { id; quote [index]; }\nview SlimCurrency of CurrencyInfo { number; }\n"
+	src["a.prague"] += "view SlimRate of ExchangeRate { id; quote; }\nview SlimCurrency of CurrencyInfo { number; }\n"
 	rel := checkClean(t, src).File("a.prague").Decl("SlimRate").Member("quote").Relations
 	if len(rel) != 1 || rel[0].Via == nil || rel[0].Via.Name != "SlimCurrency" || rel[0].Cardinality != ManyToOne {
 		t.Errorf("relations %+v, want many-to-one via SlimCurrency", rel)
@@ -2950,4 +2950,26 @@ func TestAViewMayKeepItsTablesName(t *testing.T) {
 	}
 	set, _, bag := checkSet(t, map[string]string{"a.prague": "revision 1;\nnamespace A;\nview V of V { id; }\n"})
 	assertCodes(t, set, bag, diag.ViewSourceNotFound)
+}
+
+// An index on a ManyToOne foreign key is Prague's to build: many is
+// redundant (a warning), unique and range cannot coexist with it (an error).
+func TestAnIndexOnAForeignKey(t *testing.T) {
+	base := relationSchema("uint16 quote = 2 [references(CurrencyInfo)];")
+	for _, tc := range []struct {
+		index string
+		code  diag.Code
+	}{
+		{"[index]", diag.IndexOnForeignKey},
+		{"[index(many)]", diag.IndexOnForeignKey},
+		{"[index(range)]", diag.IndexConflictsWithForeignKey},
+	} {
+		src := map[string]string{}
+		for k, v := range base {
+			src[k] = v
+		}
+		src["a.prague"] += "view SlimRate of ExchangeRate { id; quote " + tc.index + "; }\n"
+		set, _, bag := checkSet(t, src)
+		assertCodes(t, set, bag, tc.code)
+	}
 }

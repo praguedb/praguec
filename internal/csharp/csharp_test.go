@@ -94,6 +94,12 @@ func emitSource(t *testing.T, files map[string]string) []Unit {
 
 func schemaOf(t *testing.T, files map[string]string) *check.Schema {
 	t.Helper()
+	return schemaWarned(t, files, 0)
+}
+
+// schemaWarned is schemaOf for fixtures that warn, exactly warnings times.
+func schemaWarned(t *testing.T, files map[string]string, warnings int) *check.Schema {
+	t.Helper()
 	var bag diag.Bag
 	set := make(check.FileSet, len(files))
 	var any *source.File
@@ -103,7 +109,7 @@ func schemaOf(t *testing.T, files map[string]string) *check.Schema {
 		set[path] = check.Unit{Source: f, File: syntax.Parse(f, &bag)}
 	}
 	schema := check.Check(set, &bag)
-	if bag.Len() != 0 {
+	if bag.HasErrors() || bag.Len() != warnings {
 		t.Fatalf("fixtures do not check cleanly:\n%s", diag.RenderAll(any, &bag))
 	}
 	return schema
@@ -1460,11 +1466,11 @@ view SlimRate of Rate { id; }
 	}
 }
 
-// An index on a ManyToOne foreign key is written symmetric, as Prague's
-// generator would upgrade it, so it does not warn CACHE042; an index on a
-// member without one, or on a OneToOne key, stays plain.
-func TestAnIndexedForeignKeyIsSymmetric(t *testing.T) {
-	units := emitSource(t, map[string]string{"rates.prague": `revision 1;
+// An index on a ManyToOne foreign key is not written: Prague builds the key's
+// own symmetric index, and an explicit one beside it warns CACHE042. An index
+// on a member without a key stays.
+func TestAnIndexedForeignKeyLeavesTheIndexToPrague(t *testing.T) {
+	units := Emit(schemaWarned(t, map[string]string{"rates.prague": `revision 1;
 namespace Contracts;
 table CurrencyInfo { key int64 number = 1; }
 table Rate {
@@ -1473,15 +1479,15 @@ table Rate {
   int64 base = 3;
 }
 view SlimRate of Rate { id; quote [index]; base [index]; }
-`})
+`}, 1))
 	var src string
 	for _, u := range units {
 		if u.TypeName == "SlimRate" {
 			src = u.Source
 		}
 	}
-	if !strings.Contains(src, "    [DataCacheIndex(Symmetric = true)]\n    [DataCacheForeignKey<global::Contracts.CurrencyInfo>(DataCacheJoinType.ManyToOne)]\n    public long Quote") {
-		t.Errorf("quote is not a symmetric index:\n%s", src)
+	if !strings.Contains(src, "    [Key(1)]\n    [DataCacheForeignKey<global::Contracts.CurrencyInfo>(DataCacheJoinType.ManyToOne)]\n    public long Quote") {
+		t.Errorf("quote carries an index:\n%s", src)
 	}
 	if !strings.Contains(src, "    [DataCacheIndex]\n    public long Base") {
 		t.Errorf("base changed:\n%s", src)

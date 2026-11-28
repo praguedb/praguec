@@ -48,10 +48,51 @@ func (c *checker) resolveIndexes(w *fileWork, views bool) {
 					c.uniqueMember(w, d, m, a)
 				case syntax.IndexAnnotation:
 					c.indexMember(w, d, m, a)
+					indexOnForeignKey(w, m, a)
 				}
 			}
 		}
 	}
+}
+
+// indexOnForeignKey reports an [index] on a member whose ManyToOne foreign
+// key already has one: Prague builds a symmetric Many index for every such
+// key, the reverse lookup a join walks. A Many index there is redundant and
+// is not emitted; any other kind cannot coexist with the key (Prague's
+// CACHE041), and is refused here rather than in the consumer's build.
+func indexOnForeignKey(w *fileWork, m *Member, a *syntax.Annotation) {
+	if m.Index == IndexNone || !manyToOneKey(m) {
+		return
+	}
+	if m.Index == IndexMany {
+		w.sink.Raise(diag.IndexOnForeignKey, a.Span,
+			"`%s` is redundant on %s: its foreign key is ManyToOne, and Prague builds that key's index itself; nothing is emitted for it",
+			syntax.IndexAnnotation, m.Name)
+		return
+	}
+	w.sink.Raise(diag.IndexConflictsWithForeignKey, a.Span,
+		"%s has a ManyToOne foreign key, whose index Prague builds as a symmetric Many index; a %s index cannot sit beside it (Prague's CACHE041). Drop the index, or make it many",
+		m.Name, indexKindName(m.Index))
+}
+
+// manyToOneKey is whether m holds a ManyToOne foreign key.
+func manyToOneKey(m *Member) bool {
+	for _, r := range m.Relations {
+		if r.Cardinality == ManyToOne {
+			return true
+		}
+	}
+	return false
+}
+
+func indexKindName(k IndexKind) string {
+	switch k {
+	case IndexUnique:
+		return "unique"
+	case IndexRange:
+		return "range"
+	}
+	return "many"
 }
 
 func (c *checker) uniqueMember(w *fileWork, d *Decl, m *Member, a *syntax.Annotation) {

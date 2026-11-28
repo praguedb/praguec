@@ -566,12 +566,10 @@ func writeRelations(b *strings.Builder, m *check.Member) {
 func writeIndex(b *strings.Builder, m *check.Member) {
 	switch m.Index {
 	case check.IndexMany:
-		// A Many index on a ManyToOne foreign key is symmetric: Prague's
-		// generator upgrades it anyway, so the JoinWith sugar can walk the
-		// reverse lookup, and warns about the explicit Symmetric=false
-		// (CACHE042), which TreatWarningsAsErrors fails on.
-		if slices.ContainsFunc(m.Relations, func(r *check.Relation) bool { return r.Cardinality != check.OneToOne }) {
-			b.WriteString("    [DataCacheIndex(Symmetric = true)]\n")
+		// A ManyToOne foreign key brings its own symmetric index, and an
+		// explicit one beside it warns (CACHE042); the checker has said so
+		// (PRAGUEC0338).
+		if slices.ContainsFunc(m.Relations, func(r *check.Relation) bool { return r.Cardinality == check.ManyToOne }) {
 			return
 		}
 		b.WriteString("    [DataCacheIndex]\n")
