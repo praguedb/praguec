@@ -485,7 +485,15 @@ func (p *parser) parseViewSource() (Ident, bool) {
 	if p.at(KindIdent) && p.text(p.peek()) == ofWord {
 		p.next()
 		if p.at(KindIdent) {
-			return p.identOf(p.next()), true
+			// A qualified source, `of Contracts.Show`, is one name, as a
+			// qualified type is.
+			name := p.identOf(p.next())
+			for p.at(KindDot) && p.peekAt(1).Kind == KindIdent {
+				p.next()
+				part := p.identOf(p.next())
+				name = Ident{Text: name.Text + "." + part.Text, Span: name.Span.To(part.Span)}
+			}
+			return name, true
 		}
 	}
 	// The underline is where the source belongs, and that is not the same

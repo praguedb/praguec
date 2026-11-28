@@ -2933,3 +2933,21 @@ view V of T [topic("v")] { id; }`, diag.TopicOutsideTable, "inherits its table's
 		})
 	}
 }
+
+// A consumer may keep its table's name: `view CurrencyInfo of CurrencyInfo`
+// is a view of the imported table its own name shadows, never of itself, and
+// a qualified source says the same thing outright.
+func TestAViewMayKeepItsTablesName(t *testing.T) {
+	for _, head := range []string{"view CurrencyInfo of CurrencyInfo", "view CurrencyInfo of Contracts.CurrencyInfo"} {
+		s := checkClean(t, map[string]string{
+			"contracts.prague": "revision 1;\nnamespace Contracts;\ntable CurrencyInfo { key uint16 number = 1; string name = 2; }\n",
+			"bo.prague":        "revision 1;\nnamespace Bo;\nimport \"contracts.prague\";\n" + head + " { number; }\n",
+		})
+		v := s.File("bo.prague").Decl("CurrencyInfo")
+		if v.Kind != DeclView || v.Of == nil || v.Of.File.Namespace != "Contracts" {
+			t.Errorf("%s: of %+v", head, v.Of)
+		}
+	}
+	set, _, bag := checkSet(t, map[string]string{"a.prague": "revision 1;\nnamespace A;\nview V of V { id; }\n"})
+	assertCodes(t, set, bag, diag.ViewSourceNotFound)
+}

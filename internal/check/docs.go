@@ -43,7 +43,7 @@ func (c *checker) resolveDocs(w *fileWork, views bool) {
 		for _, m := range d.Members {
 			m.Doc = take(m.Span.Start)
 			if m.Doc == "" && m.From != nil {
-				m.Doc = m.From.Doc
+				m.Doc = rebaseCrefs(m.From.Doc, d)
 			}
 		}
 		for _, m := range d.EnumMembers {

@@ -1,6 +1,7 @@
 package check
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/praguedb/praguec/internal/diag"
@@ -104,5 +105,40 @@ table Show {
 	assertCodes(t, set, bag, diag.MalformedDocComment, diag.OrphanDocComment, diag.OrphanDocComment, diag.OrphanDocComment, diag.OrphanDocComment)
 	if bag.HasErrors() {
 		t.Error("a doc comment warning stopped the schema")
+	}
+}
+
+// A doc a view member inherits is moved into the view: the source's own name
+// becomes the view's, a member the view leaves out becomes code text, and
+// another type gets its namespace, so the C# still resolves every cref in a
+// consumer's namespace (CS1574 otherwise).
+func TestAnInheritedDocsCrefsNameWhatTheViewHas(t *testing.T) {
+	s := checkClean(t, map[string]string{
+		"contracts.prague": `revision 1;
+namespace Contracts;
+enum Currency : uint16 { UNKNOWN = 0; }
+table Rate {
+  key int64 id = 1;
+  /// Against <see cref="Base"/>, in <see cref="Currency"/>, on <see cref="Rate"/>.
+  /// See <see cref="Id">the key</see> and <see cref="T:Other"/>.
+  /// <seealso cref="Base"/>
+  Currency quote = 2;
+  Currency base = 3;
+}
+`,
+		"bo.prague": `revision 1;
+namespace Bo;
+import "contracts.prague";
+view Rate of Contracts.Rate { id; quote; }
+`,
+	})
+	got := s.File("bo.prague").Decl("Rate").Member("quote").Doc
+	want := "Against <c>Base</c>, in <see cref=\"Contracts.Currency\"/>, on <see cref=\"Rate\"/>.\n" +
+		"See <see cref=\"Id\">the key</see> and <see cref=\"T:Other\"/>."
+	if got != want {
+		t.Errorf("doc =\n%q\nwant\n%q", got, want)
+	}
+	if src := s.File("contracts.prague").Decl("Rate").Member("quote").Doc; !strings.Contains(src, `cref="Base"`) {
+		t.Errorf("the source's own doc changed: %q", src)
 	}
 }

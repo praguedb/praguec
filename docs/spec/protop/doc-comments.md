@@ -27,6 +27,8 @@ Rustdoc and godoc both take the first line or sentence as the synopsis, the job 
 
 A view member with no doc of its own takes its source member's, since it is the same value. A view does not take its source's doc: it is the consumer's own type.
 
+An inherited doc is moved into the view, whose namespace and members may differ from its source's. A cref to the source declaration names the view; a cref to a member the view leaves out becomes `<c>Name</c>` (a `<seealso>` is dropped, a `<see>` with its own text keeps the text); a cref to another declaration is qualified with its namespace. A cref already qualified or prefixed (`T:`) is left as written, as is a doc the consumer wrote itself.
+
 Two warnings, which do not stop the schema, as they do not stop C#'s compiler:
 
 - `PRAGUEC0408`: the comment uses tags and is not well-formed XML. C# drops it from its doc file; Go and Rust get its text with the tags removed. Escape `<` and `&` as `&lt;` and `&amp;`, and write a generic `cref` as `List{T}`.

@@ -583,6 +583,12 @@ func (c *checker) resolveViewSource(w *fileWork, dw *declWork) {
 		return // the parser reported the view as sourceless, PRAGUEC0203
 	}
 	src, ok := w.file.scope[name.Text]
+	if src == dw.decl {
+		// `view CurrencyInfo of CurrencyInfo`: a consumer keeping the
+		// table's name. A view is never its own source, so the name means
+		// the imported declaration the view's own name shadows.
+		src, ok = importedDecl(w, name.Text)
+	}
 	if !ok {
 		w.sink.Raise(diag.ViewSourceNotFound, name.Span,
 			"unknown view source `%s`; a file sees its own declarations and those of the files it imports, and nothing else",
@@ -596,6 +602,19 @@ func (c *checker) resolveViewSource(w *fileWork, dw *declWork) {
 		return
 	}
 	dw.decl.Of = src
+}
+
+// importedDecl is the declaration an import brings by this name, the first
+// import to bring it winning as it does in the scope.
+func importedDecl(w *fileWork, name string) (*Decl, bool) {
+	for _, f := range w.file.Imports {
+		for _, d := range f.Decls {
+			if d.Name == name {
+				return d, true
+			}
+		}
+	}
+	return nil, false
 }
 
 // expandViews fills in what a view's members take from their source -- tag,
