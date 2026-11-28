@@ -569,11 +569,16 @@ func TestGenerateWritesTheBackendsTextUnchanged(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The first line of a praguec-emitted unit is its first using, which is
-	// what the backend writes first. Anything before it is a decoration the
-	// driver added.
-	if first, _, _ := strings.Cut(string(b), "\n"); !strings.HasPrefix(first, "using ") {
-		t.Errorf("the file starts %q, want the backend's first using line", first)
+	// The first line of a praguec-emitted unit is its nullable directive,
+	// which is what the backend writes first. Anything before it is a
+	// decoration the driver added.
+	if first, _, _ := strings.Cut(string(b), "\n"); first != "#nullable disable" {
+		t.Errorf("the file starts %q, want the backend's #nullable disable", first)
+	}
+	// And the opening text stays clear of Prague.Feed.Cache's trip-wire (#44):
+	// a file whose first 500 characters say "auto-generated" is skipped.
+	if head := string(b[:min(len(b), 500)]); strings.Contains(head, "auto-generated") {
+		t.Errorf("the first 500 bytes say auto-generated:\n%s", head)
 	}
 }
 

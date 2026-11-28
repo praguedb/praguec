@@ -64,10 +64,18 @@ func Emit(s *check.Schema) []Unit {
 	return units
 }
 
-// EmitDecl renders one declaration as a complete C# compilation unit: usings,
-// file-scoped namespace, and the type.
+// EmitDecl renders one declaration as a complete C# compilation unit: the
+// nullable context, usings, file-scoped namespace, and the type.
+//
+// `#nullable disable` first, because the emission writes reference types with
+// no annotations: under a consumer's <Nullable>enable</Nullable> every string
+// member would be CS8618, and with the directive the members mean what they
+// mean in a project without it. It is a directive, not the conventional
+// generated-code header -- Prague.Feed.Cache's generator skips any file whose
+// opening text says "auto-generated" (#44), and this one does not.
 func EmitDecl(d *check.Decl) string {
 	var b strings.Builder
+	b.WriteString("#nullable disable\n\n")
 	us := usings(d)
 	for _, u := range us {
 		b.WriteString("using ")

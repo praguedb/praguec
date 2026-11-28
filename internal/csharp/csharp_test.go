@@ -1041,6 +1041,7 @@ func TestAnAliasCarriedThroughAViewImportsTheTypeItEmits(t *testing.T) {
 			continue
 		}
 		head, _, _ := strings.Cut(u.Source, "namespace ")
+		head = strings.TrimPrefix(head, "#nullable disable\n\n")
 		if got, want := head, "using C;\nusing MessagePack;\n\n"; got != want {
 			t.Errorf("Narrowing imports %q, want %q -- the alias emits SlimInner, so A is an import for a type the file does not name:\n%s", got, want, u.Source)
 		}
@@ -1101,6 +1102,7 @@ func TestAnnotationsNeverProduceAUsing(t *testing.T) {
 			continue
 		}
 		head, _, _ := strings.Cut(u.Source, "namespace ")
+		head = strings.TrimPrefix(head, "#nullable disable\n\n")
 		if got, want := head, "using MessagePack;\n\n"; got != want {
 			t.Errorf("Show usings = %q, want %q; an annotation contributed one", got, want)
 		}

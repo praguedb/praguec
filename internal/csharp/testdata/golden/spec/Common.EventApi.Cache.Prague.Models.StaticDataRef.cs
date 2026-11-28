@@ -1,3 +1,5 @@
+#nullable disable
+
 using MessagePack;
 
 namespace Common.EventApi.Cache.Prague.Models;

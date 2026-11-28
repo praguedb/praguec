@@ -1,3 +1,5 @@
+#nullable disable
+
 namespace Common.EventApi.Cache.Prague.Models;
 
 public enum TicketTypeStatus

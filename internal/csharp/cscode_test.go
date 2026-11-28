@@ -104,6 +104,11 @@ func readCS(name, src string) (*csDecl, error) {
 	// --- header ---
 	for ; i < len(lines); i++ {
 		s := lines[i]
+		// The nullable context is a directive about how to read the file, not
+		// part of the declaration's header, and the corpus writes none.
+		if strings.HasPrefix(s, "#nullable ") {
+			continue
+		}
 		if m := reUsing.FindStringSubmatch(s); m != nil {
 			d.Usings = append(d.Usings, m[1])
 			continue

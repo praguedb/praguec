@@ -1,3 +1,5 @@
+#nullable disable
+
 using MessagePack;
 
 namespace BrandReader.Services.Cache;
