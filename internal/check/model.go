@@ -152,6 +152,11 @@ type Decl struct {
 	// Reserved are the tag ranges `reserved` retires, in source order.
 	Reserved []syntax.ReservedRange
 
+	// Doc is the `///` block written above the declaration, "" where none
+	// was. It is the text as written, which may be C#'s XML doc format; each
+	// backend renders it its own way (see the doc package).
+	Doc string
+
 	// Backing is the integer scalar an enum's `: scalar` named, "" where none
 	// was written. The empty default is int32 everywhere the word is spelled,
 	// so every schema written before widening checks and emits as it did.
@@ -199,6 +204,7 @@ type UnionArm struct {
 	Name   string
 	Number int64
 	Type   *Type
+	Doc    string
 	Span   source.Span
 }
 
@@ -206,6 +212,7 @@ type UnionArm struct {
 type EnumMember struct {
 	Name   string
 	Number uint64
+	Doc    string
 	Span   source.Span
 }
 
@@ -240,6 +247,10 @@ type Member struct {
 	// Name is what the declaration holding this member calls it, which for a
 	// view member is the rename when there is one.
 	Name string
+
+	// Doc is the `///` block written above the member, or, on a view member
+	// that wrote none, its source member's.
+	Doc string
 
 	// Type is resolved. A composite key has none: it is a name over other
 	// members rather than a thing with a type of its own, and its kind is where

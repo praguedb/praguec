@@ -34,6 +34,12 @@ type File struct {
 	Imports   []*Import
 	Decls     []Decl
 	Span      source.Span
+
+	// Docs are the file's `///` blocks, keyed by the start of the token each
+	// one sits directly above, with the `///` and one following space taken off
+	// every line. A declaration, a member, an enum arm or a union arm finds its
+	// doc under its own span's start.
+	Docs map[source.Pos]string
 }
 
 // Ident is a word and where it was written.

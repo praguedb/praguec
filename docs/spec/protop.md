@@ -41,6 +41,7 @@ resolves.
 | 2 | [`service-repository.md`](protop/service-repository.md) | the consuming side: `import`, views, and a service's own table | you are working on views or on what a service repo may declare |
 | 2 | [`import-resolution.md`](protop/import-resolution.md) | where `import "prague.prague";` resolves from — git, by tag | you are working on module resolution, the lock file or distribution |
 | 3 | [`annotations.md`](protop/annotations.md) | one position, one form; the prefix rule and passthrough | you are parsing or emitting `[...]` |
+| 3 | [`doc-comments.md`](protop/doc-comments.md) | `///` docs, C#'s XML doc format, plain text for Go and Rust | you are working on doc comments |
 | 4 | [`declaration-keywords.md`](protop/declaration-keywords.md) | `struct` / `record` / `table` / `view`: identity, emission, referenceability | you need to know what a declaration keyword means |
 | 5 | [`views.md`](protop/views.md) | field subsets, narrowing, narrowing with a rename, indexes, computed members, composite identity, aliases | you are working on views, indexes, `key` or `alias` |
 | 6 | [`relations.md`](protop/relations.md) | `references(T)` and derived cardinality | you are working on relations or name resolution |

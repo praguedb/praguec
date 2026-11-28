@@ -2,6 +2,7 @@ package syntax
 
 import (
 	"strconv"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/praguedb/praguec/internal/diag"
@@ -29,12 +30,19 @@ import (
 // Lexical errors never stop the scan. An unexpected character is reported and
 // skipped, so one stray byte does not hide every mistake after it.
 func Lex(f *source.File, bag *diag.Bag) []Token {
+	toks, _ := lexDocs(f, bag)
+	return toks
+}
+
+// lexDocs is Lex plus the doc comments: each run of `///` lines, keyed by the
+// start of the token right after it, which is the thing it documents.
+func lexDocs(f *source.File, bag *diag.Bag) ([]Token, map[source.Pos]string) {
 	l := lexer{f: f, src: f.Text, bag: bag}
 	// One token per ~4 bytes of source is a deliberate over-estimate: the slice
 	// is short-lived and one allocation beats a dozen regrowths.
 	l.toks = make([]Token, 0, len(f.Text)/4+1)
 	l.run()
-	return l.toks
+	return l.toks, l.docs
 }
 
 type lexer struct {
@@ -43,6 +51,13 @@ type lexer struct {
 	bag  *diag.Bag
 	toks []Token
 	i    int // byte offset of the next unread character
+
+	// doc is the `///` block read since the last token, and docs every block
+	// attached to the token that followed it. A blank line, a plain comment or
+	// a block comment between a `///` block and its token detaches it, so a
+	// doc is only ever the one written directly above.
+	doc  []string
+	docs map[source.Pos]string
 }
 
 func (l *lexer) run() {
@@ -165,13 +180,27 @@ func (l *lexer) unterminatedString(start int) {
 func (l *lexer) skipSpaceAndComments() {
 	for l.i < len(l.src) {
 		switch c := l.src[l.i]; {
-		case c == ' ' || c == '\t' || c == '\r' || c == '\n':
+		case c == '\n':
+			l.i++
+			if l.blankLineAhead() {
+				l.doc = nil
+			}
+		case c == ' ' || c == '\t' || c == '\r':
 			l.i++
 		case c == '/' && l.i+1 < len(l.src) && l.src[l.i+1] == '/':
+			start := l.i
 			for l.i < len(l.src) && l.src[l.i] != '\n' {
 				l.i++
 			}
+			line := l.src[start:l.i]
+			if len(line) >= 3 && line[2] == '/' && (len(line) == 3 || line[3] != '/') {
+				line = strings.TrimSuffix(line[3:], "\r")
+				l.doc = append(l.doc, strings.TrimPrefix(line, " "))
+			} else {
+				l.doc = nil
+			}
 		case c == '/' && l.i+1 < len(l.src) && l.src[l.i+1] == '*':
+			l.doc = nil
 			l.skipBlockComment()
 		default:
 			return
@@ -198,11 +227,40 @@ func (l *lexer) skipBlockComment() {
 		"unterminated block comment")
 }
 
+// blankLineAhead reports whether the line starting at l.i holds nothing but
+// spaces, which is what separates a `///` block from what follows it.
+func (l *lexer) blankLineAhead() bool {
+	for j := l.i; j < len(l.src); j++ {
+		switch l.src[j] {
+		case ' ', '\t', '\r':
+		case '\n':
+			return true
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+// attach hands a pending `///` block to the token starting at start.
+func (l *lexer) attach(start int) {
+	if l.doc == nil {
+		return
+	}
+	if l.docs == nil {
+		l.docs = map[source.Pos]string{}
+	}
+	l.docs[source.Pos(start)] = strings.Join(l.doc, "\n")
+	l.doc = nil
+}
+
 func (l *lexer) emit(kind Kind, start, end int) {
+	l.attach(start)
 	l.toks = append(l.toks, Token{Kind: kind, Span: source.Span{Start: source.Pos(start), End: source.Pos(end)}})
 }
 
 func (l *lexer) emitInt(start, end int) {
+	l.attach(start)
 	span := source.Span{Start: source.Pos(start), End: source.Pos(end)}
 	v, err := strconv.ParseUint(l.src[start:end], 10, 64)
 	if err != nil {

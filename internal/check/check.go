@@ -96,6 +96,12 @@ func Check(files FileSet, bag *diag.Bag) *Schema {
 	for _, w := range c.work {
 		c.resolveIndexes(w, true)
 	}
+	for _, w := range c.work {
+		c.resolveDocs(w, false)
+	}
+	for _, w := range c.work {
+		c.resolveDocs(w, true)
+	}
 
 	schema := &Schema{Files: make([]*File, len(c.work))}
 	for i, w := range c.work {

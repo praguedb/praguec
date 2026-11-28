@@ -1390,3 +1390,37 @@ view ShowCache of Show {
 		}
 	}
 }
+
+// A `///` block reaches C# in its XML doc format: as written when the schema
+// wrote XML, wrapped in <summary> and escaped when it wrote plain text. A view
+// member with no doc of its own takes its source member's.
+func TestDocsEmitAsXMLDocComments(t *testing.T) {
+	units := emitSource(t, map[string]string{"a.prague": `revision 1;
+namespace A;
+/// The state.
+enum Status {
+  /// Not yet.
+  NONE = 0;
+}
+/// <summary>A show.</summary>
+/// <remarks>Keyed by <c>id</c>.</remarks>
+table Show {
+  /// Seats, a < b.
+  int32 seats = 1;
+}
+view SlimShow of Show {
+  seats;
+}
+`})
+	assertContains(t, units,
+		"/// <summary>The state.</summary>\npublic enum Status",
+		"    /// <summary>Not yet.</summary>\n    None = 0,",
+		"/// <summary>A show.</summary>\n/// <remarks>Keyed by <c>id</c>.</remarks>\n[MessagePackObject]\npublic sealed partial class Show",
+		"    /// <summary>Seats, a &lt; b.</summary>\n    [Key(0)]\n    public int Seats",
+	)
+	for _, u := range units {
+		if u.TypeName == "SlimShow" && !strings.Contains(u.Source, "/// <summary>Seats, a &lt; b.</summary>") {
+			t.Errorf("the view member lost its source's doc:\n%s", u.Source)
+		}
+	}
+}

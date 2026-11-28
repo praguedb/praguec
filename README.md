@@ -66,6 +66,11 @@ bytes.
   emission, so it has no views unless `--views` says otherwise. A view is
   only ever read, so it gets a `Decode` and no `Encode` even then.
 
+`///` comments above a declaration, member or arm become docs in every
+backend: C#'s XML doc format as written (plain text gets a `<summary>`),
+plain text in Go and Rust. See
+[docs/spec/protop/doc-comments.md](docs/spec/protop/doc-comments.md).
+
 `--views=false` drops every view, any view-only file, and the `use` lines
 that named them. Disabling views is rust-only for now, as plain is.
 

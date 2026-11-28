@@ -26,6 +26,7 @@ import (
 	"strings"
 
 	"github.com/praguedb/praguec/internal/check"
+	"github.com/praguedb/praguec/internal/doc"
 	"github.com/praguedb/praguec/internal/syntax"
 )
 
@@ -226,7 +227,23 @@ func modifiers(d *check.Decl) string {
 	return "public class"
 }
 
+// writeDoc writes a `///` block above what follows, in C#'s XML doc format:
+// as written when the schema wrote XML, wrapped in <summary> when it wrote
+// plain text.
+func writeDoc(b *strings.Builder, indent, text string) {
+	for _, l := range doc.CSharp(text) {
+		b.WriteString(indent)
+		b.WriteString("///")
+		if l != "" {
+			b.WriteString(" ")
+			b.WriteString(l)
+		}
+		b.WriteString("\n")
+	}
+}
+
 func writeType(b *strings.Builder, d *check.Decl) {
+	writeDoc(b, "", d.Doc)
 	b.WriteString("[MessagePackObject]\n")
 	writeAnnotations(b, "", d.Annotations)
 	b.WriteString(modifiers(d))
@@ -280,6 +297,7 @@ func keepOf(d *check.Decl, m *check.Member) bool {
 }
 
 func writeEnum(b *strings.Builder, d *check.Decl) {
+	writeDoc(b, "", d.Doc)
 	writeAnnotations(b, "", d.Annotations)
 	b.WriteString("public enum ")
 	b.WriteString(d.Name)
@@ -295,6 +313,7 @@ func writeEnum(b *strings.Builder, d *check.Decl) {
 	b.WriteString("\n{\n")
 	keep := check.KeepCase(d.Annotations)
 	for _, m := range d.EnumMembers {
+		writeDoc(b, "    ", m.Doc)
 		b.WriteString("    ")
 		b.WriteString(keepName(keep, m.Name))
 		b.WriteString(" = ")
@@ -311,12 +330,15 @@ func writeEnum(b *strings.Builder, d *check.Decl) {
 func writeUnion(b *strings.Builder, d *check.Decl) {
 	disc := d.Discriminant.Name
 	armName := func(n string) string { return keepName(check.KeepCase(d.Discriminant.Annotations), n) }
+	writeDoc(b, "", d.Doc)
 	writeAnnotations(b, "", d.Annotations)
 	fmt.Fprintf(b, "[MessagePackFormatter(typeof(%sFormatter))]\npublic sealed partial class %s\n{\n", d.Name, d.Name)
 	fmt.Fprintf(b, "    public %s Kind { get; set; }\n", disc)
 	for _, a := range d.Arms {
 		if a.Type != nil {
-			fmt.Fprintf(b, "\n    public %s %s { get; set; }\n", typeName(*a.Type), armName(a.Name))
+			b.WriteString("\n")
+			writeDoc(b, "    ", a.Doc)
+			fmt.Fprintf(b, "    public %s %s { get; set; }\n", typeName(*a.Type), armName(a.Name))
 		}
 	}
 	b.WriteString("\n    /// <summary>The payload of an arm this schema gives no type, as written.</summary>\n")
@@ -375,6 +397,7 @@ func writeUnion(b *strings.Builder, d *check.Decl) {
 const dataCacheKeyAttribute = "[DataCacheKey]\n"
 
 func writeMember(b *strings.Builder, d *check.Decl, m *check.Member) {
+	writeDoc(b, "    ", m.Doc)
 	switch m.Kind {
 	case check.MemberAlias:
 		writeAlias(b, d, m)

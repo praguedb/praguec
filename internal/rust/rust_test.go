@@ -488,3 +488,26 @@ view SlimShow of Show {
 		t.Errorf("the view encodes:\n%s", src)
 	}
 }
+
+// Rust gets a `///` block as plain text: the XML a schema may carry read out.
+func TestDocsEmitAsPlainRustDocs(t *testing.T) {
+	src := emitOne(t, `revision 1;
+namespace A;
+/// The state.
+enum Status {
+  /// Not yet.
+  NONE = 0;
+}
+/// <summary>A show.</summary>
+table Show {
+  /// The id.
+  key int64 id = 1;
+}
+`)
+	assertHas(t, src,
+		"/// The state.\n#[derive(",
+		"    /// Not yet.\n    pub const NONE",
+		"/// A show.\n#[derive(",
+		"    /// The id.\n    pub id: i64,",
+	)
+}

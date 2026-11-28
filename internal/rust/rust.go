@@ -33,6 +33,7 @@ import (
 	"strings"
 
 	"github.com/praguedb/praguec/internal/check"
+	"github.com/praguedb/praguec/internal/doc"
 	"github.com/praguedb/praguec/internal/syntax"
 )
 
@@ -141,6 +142,20 @@ func (e *emitter) file(f *check.File) string {
 
 // ---- enums ------------------------------------------------------------------
 
+// writeDoc writes a `///` block as Rust doc lines: plain text, the XML a
+// schema may carry read out, since rustdoc renders none of it.
+func writeDoc(b *strings.Builder, indent, text string) {
+	for _, l := range doc.Plain(text) {
+		b.WriteString(indent)
+		b.WriteString("///")
+		if l != "" {
+			b.WriteString(" ")
+			b.WriteString(l)
+		}
+		b.WriteString("\n")
+	}
+}
+
 func (e *emitter) writeEnum(b *strings.Builder, d *check.Decl) {
 	n := d.Name
 	// The backing is the corpus's real width -- `enum Currency : ushort`
@@ -150,11 +165,13 @@ func (e *emitter) writeEnum(b *strings.Builder, d *check.Decl) {
 	if backing == "" {
 		backing = "i32"
 	}
+	writeDoc(b, "", d.Doc)
 	writeAttrs(b, "", d.Annotations)
 	b.WriteString("#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]\n")
 	fmt.Fprintf(b, "pub struct %s(pub %s);\n\n", n, backing)
 	fmt.Fprintf(b, "impl %s {\n", n)
 	for _, m := range d.EnumMembers {
+		writeDoc(b, "    ", m.Doc)
 		fmt.Fprintf(b, "    pub const %s: %s = %s(%d);\n", m.Name, n, n, int32(m.Number))
 	}
 	b.WriteString("\n    /// The arm's name, or None for a value this schema does not know.\n")
@@ -201,10 +218,12 @@ func (e *emitter) writeUnion(b *strings.Builder, d *check.Decl) {
 			fallback = "UnknownArm"
 		}
 	}
+	writeDoc(b, "", d.Doc)
 	writeAttrs(b, "", d.Annotations)
 	fmt.Fprintf(b, "#[derive(Debug, Clone, PartialEq%s)]\n", e.eqHash(d))
 	fmt.Fprintf(b, "pub enum %s {\n", n)
 	for _, a := range d.Arms {
+		writeDoc(b, "    ", a.Doc)
 		if a.Type == nil {
 			fmt.Fprintf(b, "    %s,\n", check.Pascal(a.Name))
 		} else {
@@ -286,10 +305,12 @@ func fields(d *check.Decl) []*check.Member {
 }
 
 func (e *emitter) writeType(b *strings.Builder, d *check.Decl) {
+	writeDoc(b, "", d.Doc)
 	writeAttrs(b, "", d.Annotations)
 	fmt.Fprintf(b, "#[derive(Debug, Clone, PartialEq, Default%s)]\n", e.eqHash(d))
 	fmt.Fprintf(b, "pub struct %s {\n", d.Name)
 	for _, m := range fields(d) {
+		writeDoc(b, "    ", m.Doc)
 		writeAttrs(b, "    ", m.Annotations)
 		fmt.Fprintf(b, "    pub %s: %s,\n", Ident(m.Name), TypeName(m.Type))
 	}

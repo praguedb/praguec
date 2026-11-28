@@ -30,6 +30,7 @@ import (
 	"unicode"
 
 	"github.com/praguedb/praguec/internal/check"
+	"github.com/praguedb/praguec/internal/doc"
 	"github.com/praguedb/praguec/internal/syntax"
 )
 
@@ -198,7 +199,7 @@ func keepOf(d *check.Decl, m *check.Member) bool {
 }
 
 func writeEnum(b *strings.Builder, d *check.Decl) {
-	writeDeclAnnotations(b, d.Annotations)
+	writeDeclHead(b, d)
 	// The backing spells the corpus's widths -- `enum Currency : ushort`
 	// emits `type Currency uint16` -- and "" is the default, int32, which is
 	// also every enum written before widening.
@@ -211,6 +212,7 @@ func writeEnum(b *strings.Builder, d *check.Decl) {
 	for _, m := range d.EnumMembers {
 		// A kept arm spells verbatim; the constant is still the type's to
 		// prefix, because Go constants share the package's scope.
+		writeDoc(b, "\t", m.Doc)
 		fmt.Fprintf(b, "\t%s%s %s = %d\n", d.Name, keepName(keep, m.Name), d.Name, m.Number)
 	}
 	b.WriteString(")\n")
@@ -220,7 +222,7 @@ func writeType(b *strings.Builder, d *check.Decl, isKey bool, imports map[string
 	imports[msgpackImport] = true
 	imports["fmt"] = true
 
-	writeDeclAnnotations(b, d.Annotations)
+	writeDeclHead(b, d)
 	fmt.Fprintf(b, "type %s struct {\n", d.Name)
 	for _, m := range d.Members {
 		// A field with no tag is on the struct only when the message writes it.
@@ -234,6 +236,7 @@ func writeType(b *strings.Builder, d *check.Decl, isKey bool, imports map[string
 		if usesWire(m.Type) || isKey && m.Type.Optional {
 			imports[wireImport] = true
 		}
+		writeDoc(b, "\t", m.Doc)
 		fmt.Fprintf(b, "\t%s %s", keepName(keepOf(d, m), m.Name), t)
 		if tag := fieldTag(m.Annotations); tag != "" {
 			b.WriteString(" `" + tag + "`")
@@ -285,13 +288,14 @@ func writeUnion(b *strings.Builder, d *check.Decl, imports map[string]bool) {
 	imports["fmt"] = true
 	disc := d.Discriminant.Name
 	armName := func(n string) string { return keepName(check.KeepCase(d.Discriminant.Annotations), n) }
-	writeDeclAnnotations(b, d.Annotations)
+	writeDeclHead(b, d)
 	fmt.Fprintf(b, "type %s struct {\n\tKind %s\n", d.Name, disc)
 	for _, a := range d.Arms {
 		if a.Type != nil {
 			if usesWire(*a.Type) {
 				imports[wireImport] = true
 			}
+			writeDoc(b, "\t", a.Doc)
 			fmt.Fprintf(b, "\t%s %s\n", armName(a.Name), TypeName(*a.Type))
 		}
 	}
@@ -544,6 +548,39 @@ func fieldTag(anns []*syntax.Annotation) string {
 // attribute position, and `//` inside a bracket is a protop comment, so the
 // comment marker is the backend's to add -- `[go: Deprecated: use Y.]` becomes
 // `// Deprecated: use Y.`.
+// writeDoc writes a `///` block as Go doc-comment lines: plain text, the XML a
+// schema may carry read out, since godoc renders none of it.
+func writeDoc(b *strings.Builder, indent, text string) {
+	for _, l := range doc.Plain(text) {
+		b.WriteString(indent)
+		b.WriteString("//")
+		if l != "" {
+			b.WriteString(" ")
+			b.WriteString(l)
+		}
+		b.WriteString("\n")
+	}
+}
+
+// writeDeclHead is a declaration's doc and then its `[go: ...]` lines, with an
+// empty comment line between when it has both, so godoc keeps them apart.
+func writeDeclHead(b *strings.Builder, d *check.Decl) {
+	writeDoc(b, "", d.Doc)
+	if d.Doc != "" && hasGoAnnotation(d.Annotations) {
+		b.WriteString("//\n")
+	}
+	writeDeclAnnotations(b, d.Annotations)
+}
+
+func hasGoAnnotation(anns []*syntax.Annotation) bool {
+	for _, a := range anns {
+		if a.Prefix != nil && a.Prefix.Text == Prefix {
+			return true
+		}
+	}
+	return false
+}
+
 func writeDeclAnnotations(b *strings.Builder, anns []*syntax.Annotation) {
 	for _, a := range anns {
 		if a.Prefix != nil && a.Prefix.Text == Prefix {

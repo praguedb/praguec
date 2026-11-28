@@ -289,3 +289,20 @@ func TestKeepCaseKeepsTheWrittenSpelling(t *testing.T) {
 		t.Error("keep_case emission still re-cased an arm")
 	}
 }
+
+// Go gets a `///` block as plain text: the XML a schema may carry read out.
+func TestDocsEmitAsPlainGoComments(t *testing.T) {
+	src := emitOne(t, `revision 1;
+namespace A;
+/// <summary>A show at a <see cref="T:A.Venue"/>.</summary>
+/// <remarks>Seats &lt; 10 is <c>low</c>.</remarks>
+table Show {
+  /// The id.
+  key int64 id = 1;
+}
+`)
+	assertHas(t, src,
+		"// A show at a Venue.\n//\n// Seats < 10 is low.\ntype Show struct {",
+		"\t// The id.\n\tId int64",
+	)
+}
