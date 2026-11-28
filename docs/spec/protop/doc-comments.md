@@ -27,7 +27,7 @@ Rustdoc and godoc both take the first line or sentence as the synopsis, the job 
 
 A view member with no doc of its own takes its source member's, since it is the same value. A view does not take its source's doc: it is the consumer's own type.
 
-An inherited doc is moved into the view, whose namespace and members may differ from its source's. A cref to the source declaration names the view; a cref to a member the view leaves out becomes `<c>Name</c>` (a `<seealso>` is dropped, a `<see>` with its own text keeps the text); a cref to another declaration is qualified with its namespace. A cref already qualified or prefixed (`T:`) is left as written, as is a doc the consumer wrote itself.
+An inherited doc is moved into the view, whose namespace and members may differ from its source's. A cref to the source declaration names the view; a cref to a member the view leaves out becomes `<c>Name</c>` (a `<seealso>` is dropped, a `<see>` with its own text keeps the text); a cref to another declaration is qualified with its namespace. A dotted cref (`Contracts.Currency`, `Currency.USD`) is resolved as C# would resolve it in the source's namespace (that namespace, then each enclosing one, then the global one) and written fully qualified. A prefixed cref (`T:`), a generic one, one naming nothing in the schemas, and a doc the consumer wrote itself are left as written.
 
 Two warnings, which do not stop the schema, as they do not stop C#'s compiler:
 

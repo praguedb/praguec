@@ -112,6 +112,39 @@ table Show {
 // becomes the view's, a member the view leaves out becomes code text, and
 // another type gets its namespace, so the C# still resolves every cref in a
 // consumer's namespace (CS1574 otherwise).
+// A partly qualified cref means what it meant in the source's namespace, and
+// the view gets it fully qualified (CS1574 otherwise).
+func TestADottedCrefIsQualifiedFromTheSourcesNamespace(t *testing.T) {
+	s := checkClean(t, map[string]string{
+		"enums.prague": `revision 1;
+namespace B2Tech.CurrencyManager.Contracts;
+enum Currency : uint16 { UNKNOWN = 0; USD = 1; }
+`,
+		"info.prague": `revision 1;
+namespace B2Tech.CurrencyManager;
+import "enums.prague";
+table CurrencyInfo {
+  /// The <see cref="Contracts.Currency"/>, e.g. <see cref="Contracts.Currency.USD"/>; see <see cref="CurrencyInfo.Name"/>
+  /// and <see cref="CurrencyInfo.Rank"/>, not <see cref="System.String"/>.
+  key uint16 number = 1;
+  string name = 2;
+  int32 rank = 3;
+}
+`,
+		"bo.prague": `revision 1;
+namespace Bo.Funds.Caches;
+import "info.prague";
+view CurrencyInfo of B2Tech.CurrencyManager.CurrencyInfo { number; name; }
+`,
+	})
+	got := s.File("bo.prague").Decl("CurrencyInfo").Member("number").Doc
+	want := `The <see cref="B2Tech.CurrencyManager.Contracts.Currency"/>, e.g. <see cref="B2Tech.CurrencyManager.Contracts.Currency.USD"/>; see <see cref="Name"/>` + "\n" +
+		`and <c>Rank</c>, not <see cref="System.String"/>.`
+	if got != want {
+		t.Errorf("doc =\n%s\nwant\n%s", got, want)
+	}
+}
+
 func TestAnInheritedDocsCrefsNameWhatTheViewHas(t *testing.T) {
 	s := checkClean(t, map[string]string{
 		"contracts.prague": `revision 1;

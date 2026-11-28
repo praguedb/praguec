@@ -134,6 +134,10 @@ type checker struct {
 	set    FileSet
 	work   []*fileWork
 	byPath map[string]*fileWork
+
+	// qualified is every declaration by its namespace-qualified name, built
+	// on first use; see qualifiedDecls.
+	qualified map[string]*Decl
 }
 
 // fileWork is a model file beside the tree it came from. The AST is not kept on

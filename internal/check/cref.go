@@ -22,11 +22,16 @@ var reCrefElement = regexp.MustCompile(`<(see|seealso)\s+cref\s*=\s*"([^"]*)"\s*
 //     member of that name, and becomes <c>Name</c> when the view leaves it out;
 //   - a cref to another declaration the source's file sees is qualified with
 //     its namespace;
-//   - anything else -- already qualified, prefixed (`T:`), or unknown -- is
-//     left as written.
+//   - a dotted cref (`Contracts.Currency`, `Currency.USD`) is resolved the way
+//     C# resolves it where the source is generated -- inside the source's
+//     namespace, then each enclosing one, then the global one -- and written
+//     fully qualified, since the view's namespace would resolve it
+//     differently or not at all;
+//   - anything else -- prefixed (`T:`), generic, or naming nothing praguec
+//     declares -- is left as written.
 //
 // Only an XML doc has crefs; a plain one is returned as it is.
-func rebaseCrefs(text string, view *Decl) string {
+func rebaseCrefs(text string, view *Decl, all map[string]*Decl) string {
 	src := view.Of
 	if src == nil || !doc.IsXML(text) || !strings.Contains(text, "cref") {
 		return text
@@ -34,10 +39,23 @@ func rebaseCrefs(text string, view *Decl) string {
 	out := reCrefElement.ReplaceAllStringFunc(text, func(el string) string {
 		m := reCrefElement.FindStringSubmatch(el)
 		tag, ref, inner := m[1], m[2], m[3]
-		if ref == "" || strings.ContainsAny(ref, ".:{") {
+		if ref == "" || strings.ContainsAny(ref, ":{(") {
 			return el
 		}
 		rewrite := func(to string) string { return strings.Replace(el, `"`+ref+`"`, `"`+to+`"`, 1) }
+		if strings.Contains(ref, ".") {
+			d, tail := resolveDotted(ref, src, all)
+			switch {
+			case d == nil:
+				return el
+			case d != src:
+				return rewrite(qualifiedName(d) + tail)
+			case tail == "":
+				return rewrite(view.Name)
+			}
+			el = rewrite(tail[1:]) // a member of the source: the undotted rules below
+			ref = tail[1:]
+		}
 		if ref == src.Name {
 			return rewrite(view.Name)
 		}
@@ -62,6 +80,59 @@ func rebaseCrefs(text string, view *Decl) string {
 	})
 	// A dropped <seealso> can leave its line empty.
 	return strings.TrimRight(out, " \n")
+}
+
+// resolveDotted finds what a dotted cref names from inside src's namespace:
+// a declaration, or a member of one (tail is then ".Member"). Candidates are
+// tried as C# tries them, the innermost namespace first.
+func resolveDotted(ref string, src *Decl, all map[string]*Decl) (d *Decl, tail string) {
+	ns := ""
+	if src.File != nil {
+		ns = src.File.Namespace
+	}
+	for {
+		full := ref
+		if ns != "" {
+			full = ns + "." + ref
+		}
+		if d := all[full]; d != nil {
+			return d, ""
+		}
+		if i := strings.LastIndex(full, "."); i > 0 {
+			if d := all[full[:i]]; d != nil {
+				return d, full[i:]
+			}
+		}
+		if ns == "" {
+			return nil, ""
+		}
+		if i := strings.LastIndex(ns, "."); i >= 0 {
+			ns = ns[:i]
+		} else {
+			ns = ""
+		}
+	}
+}
+
+// qualifiedName is d's name with its file's namespace, as C# spells it.
+func qualifiedName(d *Decl) string {
+	if d.File != nil && d.File.Namespace != "" {
+		return d.File.Namespace + "." + d.Name
+	}
+	return d.Name
+}
+
+// qualifiedDecls indexes every declaration of the set by qualifiedName.
+func (c *checker) qualifiedDecls() map[string]*Decl {
+	if c.qualified == nil {
+		c.qualified = map[string]*Decl{}
+		for _, w := range c.work {
+			for _, dw := range w.decls {
+				c.qualified[qualifiedName(dw.decl)] = dw.decl
+			}
+		}
+	}
+	return c.qualified
 }
 
 // memberSpelled is d's member whose C# name is name: Pascal-cased unless
