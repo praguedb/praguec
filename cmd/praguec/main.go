@@ -60,6 +60,8 @@ Usage:
 Commands:
         generate   parse, check, and write code for the named files
         check      parse and check the named files, writing nothing
+        affected   print the files a change reaches: the changed ones and
+                   everything importing them, transitively
         version    print the praguec version
 
 Flags:
@@ -78,6 +80,12 @@ Flags:
                            true, false for --emit plain; disabling is rust only)
         --error-format f   gcc (default) or msvs
         --manifest path    generate: write the list of emitted files here
+        --since rev        affected: what changed is the git diff from rev to
+                           the working tree, plus untracked files; a range
+                           (origin/main...HEAD) works
+        --changed file     affected: a changed file, repeatable; - reads paths
+                           from stdin, one per line
+        --format f         affected: text (default, one path per line) or json
 
 Exit codes:
         0  no errors
@@ -95,6 +103,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return compile(args[0], args[1:], true, stdout, stderr)
 	case "check":
 		return compile(args[0], args[1:], false, stdout, stderr)
+	case "affected":
+		return affected(args[1:], os.Stdin, stdout, stderr)
 	case "version", "--version":
 		fmt.Fprintln(stdout, "praguec", version)
 		return exitOK

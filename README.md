@@ -71,7 +71,20 @@ live in sibling repos: `prague.go`, `prague.rs` (consumer, Kafka, caches) and
 ```
 praguec generate [--lang l] [--emit m] [--views] [-o dir] <file.prague>...
 praguec check <file.prague>...
+praguec affected (--since rev | --changed file...) [--format json] <file.prague | dir>...
 ```
 
 `-I dir` adds an import root (repeatable, order matters). Exit codes: 0 no
 errors, 1 the schema has errors, 2 the command or filesystem does.
+
+`affected` prints what a change reaches: each changed schema and every file
+that imports one, transitively, so a release job rebuilds and publishes only
+those. What changed comes from git (`--since v1.2.0`, or a range such as
+`origin/main...HEAD`, plus untracked files) or from a list (`--changed`,
+repeatable, `-` for stdin). A deleted schema still reaches its importers.
+Directories are searched for `.prague` files. A schema that fails to parse
+stops it with exit 1, since it could hide an import.
+
+```sh
+praguec affected -I schemas --since "$(git describe --tags --abbrev=0)" schemas
+```

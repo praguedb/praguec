@@ -52,6 +52,9 @@ type Result struct {
 	// reads the rest to make sense of it, which is protoc's split and the one
 	// that keeps `generate one file` from writing the whole repository.
 	Targets []string
+
+	// Roots are the include roots the load resolved against, -I or its default.
+	Roots []string
 }
 
 // Load reads inputs and everything they import, parsing each into bag.
@@ -75,7 +78,7 @@ func Load(inputs, roots []string, bag *diag.Bag) (*Result, error) {
 		nameByKey: make(map[string]string, len(inputs)),
 	}
 
-	res := &Result{Set: l.set}
+	res := &Result{Set: l.set, Roots: rs}
 	for _, in := range inputs {
 		key, err := l.load(in, l.key(in))
 		if err != nil {
@@ -283,12 +286,17 @@ func (l *loader) search(key string) []string {
 // every declaration in it is emitted twice. An input under no root at all keeps
 // its own path as its key, which is a file nothing can import -- true, and not
 // an error: a one-file compile with no imports is a legitimate thing to ask for.
-func (l *loader) key(path string) string {
+func (l *loader) key(path string) string { return Key(l.roots, path) }
+
+// Key is the import string path is known by under roots; see loader.key. It is
+// exported for the file that is not there to load -- a deleted schema still has
+// importers, and they name it by this.
+func Key(roots []string, path string) string {
 	abs, err := filepath.Abs(path)
 	if err != nil {
 		return filepath.ToSlash(filepath.Clean(path))
 	}
-	for _, root := range l.roots {
+	for _, root := range roots {
 		absRoot, err := filepath.Abs(root)
 		if err != nil {
 			continue
