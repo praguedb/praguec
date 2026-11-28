@@ -240,13 +240,19 @@ const (
 	// MSVS is MSBuild's canonical form: `path(line,col): error CODE: text`,
 	// one diagnostic per line and no snippet.
 	MSVS
+	// GitHubActions is a workflow command, `::error file=..,line=..::text`,
+	// which GitHub turns into an annotation on that line of the diff.
+	GitHubActions
 )
 
 // String is the spelling --error-format accepts, which is also buf's: `gcc` and
 // `msvs` are two of the six names buf gives the same choice.
 func (f Format) String() string {
-	if f == MSVS {
+	switch f {
+	case MSVS:
 		return "msvs"
+	case GitHubActions:
+		return "github-actions"
 	}
 	return "gcc"
 }
@@ -259,14 +265,19 @@ func ParseFormat(name string) (Format, bool) {
 		return GCC, true
 	case "msvs":
 		return MSVS, true
+	case "github-actions":
+		return GitHubActions, true
 	}
 	return GCC, false
 }
 
 // RenderAs formats one diagnostic in the given format.
 func RenderAs(format Format, f *source.File, d Diagnostic) string {
-	if format == MSVS {
+	switch format {
+	case MSVS:
 		return renderMSVS(f, d)
+	case GitHubActions:
+		return renderGitHub(f, d)
 	}
 	return Render(f, d)
 }
@@ -320,6 +331,37 @@ func renderMSVS(f *source.File, d Diagnostic) string {
 	pos := f.Position(d.Span.Start)
 	return fmt.Sprintf("%s(%d,%d): %s %s: %s",
 		pos.File, pos.Line, pos.Column, d.Severity, d.Code, oneLine(d.Message))
+}
+
+// renderGitHub writes a GitHub Actions workflow command:
+//
+//	::error file=a.prague,line=3,col=14,endLine=3,endColumn=20,title=PROTOP0300::field tag must be greater than 0
+//
+// GitHub shows it as an annotation on that line of a pull request's diff. The
+// escaping is the runner's: `%`, CR and LF in the message, plus `:` and `,` in
+// a property. A diagnostic with no file is an annotation on the run alone.
+func renderGitHub(f *source.File, d Diagnostic) string {
+	if d.File != nil {
+		f = d.File
+	}
+	title := "title=" + ghProp(d.Code.String())
+	if f == nil {
+		return fmt.Sprintf("::%s %s::%s", d.Severity, title, ghData(d.Message))
+	}
+	start, end := f.Position(d.Span.Start), f.Position(d.Span.End)
+	if end.Line < start.Line || (end.Line == start.Line && end.Column < start.Column) {
+		end = start
+	}
+	return fmt.Sprintf("::%s file=%s,line=%d,col=%d,endLine=%d,endColumn=%d,%s::%s",
+		d.Severity, ghProp(start.File), start.Line, start.Column, end.Line, end.Column, title, ghData(d.Message))
+}
+
+func ghData(s string) string {
+	return strings.NewReplacer("%", "%25", "\r", "%0D", "\n", "%0A").Replace(s)
+}
+
+func ghProp(s string) string {
+	return strings.NewReplacer("%", "%25", "\r", "%0D", "\n", "%0A", ":", "%3A", ",", "%2C").Replace(s)
 }
 
 // toolName is the origin a diagnostic about no particular file reports under.

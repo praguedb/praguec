@@ -1,6 +1,7 @@
 package diag
 
 import (
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -776,7 +777,8 @@ func TestParseFormat(t *testing.T) {
 		{"msvs", MSVS, true},
 		{"text", GCC, false},
 		{"json", GCC, false},
-		{"github-actions", GCC, false},
+		{"github-actions", GitHubActions, true},
+		{"github", GCC, false},
 		{"", GCC, false},
 		{"GCC", GCC, false},
 	} {
@@ -790,7 +792,7 @@ func TestParseFormat(t *testing.T) {
 // The spellings round-trip, because --error-format's value and the name in a
 // message about an unknown one are the same word.
 func TestFormatString(t *testing.T) {
-	for _, name := range []string{"gcc", "msvs"} {
+	for _, name := range []string{"gcc", "msvs", "github-actions"} {
 		f, ok := ParseFormat(name)
 		if !ok {
 			t.Fatalf("ParseFormat(%q) rejected a name it must accept", name)
@@ -895,5 +897,19 @@ func TestWithinLeavesAnAlreadyNamedFileAlone(t *testing.T) {
 	})
 	if b.All()[0].File != inner {
 		t.Errorf("Within overwrote the file the stage named")
+	}
+}
+
+// The GitHub form is a workflow command the runner turns into an annotation:
+// the span becomes line, col, endLine and endColumn, and the message and
+// properties carry the runner's escapes.
+func TestRenderGitHubActionsIsAWorkflowCommand(t *testing.T) {
+	f := source.NewFile("dir,x/a.prague", "revision 1;\nstruct S { int64 a = 0; }\n")
+	var b Bag
+	b.Raise(TagOutOfRange, source.Span{Start: 33, End: 34}, "tag 0: 100%% wrong\nsee spec")
+	got := RenderAs(GitHubActions, f, b.All()[0])
+	want := "::error file=dir%2Cx/a.prague,line=2,col=22,endLine=2,endColumn=23,title=PROTOP" + fmt.Sprintf("%04d", int(TagOutOfRange)) + "::tag 0: 100%25 wrong%0Asee spec"
+	if got != want {
+		t.Errorf("RenderAs(GitHubActions) =\n%q\nwant\n%q", got, want)
 	}
 }

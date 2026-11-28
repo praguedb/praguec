@@ -100,6 +100,50 @@ func TestBreakingAgainstAGitRevision(t *testing.T) {
 	}
 }
 
+func TestBreakingReportsAsJSON(t *testing.T) {
+	root := t.TempDir()
+	base, cur := filepath.Join(root, "base"), filepath.Join(root, "cur")
+	writeSchema(t, base, "show.prague", showV1)
+	writeSchema(t, cur, "show.prague", strings.Replace(strings.Replace(showV1, "int32 seats", "string seats", 1), "string name", "string title", 1))
+	t.Chdir(cur)
+
+	var out, errb bytes.Buffer
+	code := breakingCmd([]string{"--against-dir", base, "--format", "json", "show.prague"}, &out, &errb)
+	want := `{
+  "version": 1,
+  "against": "` + base + `",
+  "wire": true,
+  "breaks": [
+    {
+      "code": "PROTOP1005",
+      "level": "source",
+      "file": "show.prague",
+      "line": 5,
+      "column": 3,
+      "message": "tag 2 of ` + "`Show`" + ` was ` + "`name`" + ` and is ` + "`title`" + `; the wire is unchanged, but consumers compile against the name"
+    },
+    {
+      "code": "PROTOP1003",
+      "level": "wire",
+      "file": "show.prague",
+      "line": 6,
+      "column": 3,
+      "message": "tag 3 of ` + "`Show`" + ` held int32 and holds string; a reader decodes the old bytes as the new type"
+    }
+  ]
+}
+`
+	if code != exitDiags || out.String() != want || errb.Len() != 0 {
+		t.Errorf("exit %d, stderr %q, got:\n%s", code, errb.String(), out.String())
+	}
+
+	writeSchema(t, cur, "show.prague", showV1)
+	out.Reset()
+	if code := breakingCmd([]string{"--against-dir", base, "--format", "json", "show.prague"}, &out, &errb); code != exitOK || !strings.Contains(out.String(), `"breaks": []`) {
+		t.Errorf("no breaks: exit %d, got:\n%s", code, out.String())
+	}
+}
+
 func TestBreakingNeedsExactlyOneBaseline(t *testing.T) {
 	if _, code := runBreaking(t, "show.prague"); code != exitUsage {
 		t.Errorf("none: exit %d", code)

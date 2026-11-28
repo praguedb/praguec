@@ -76,8 +76,8 @@ func TestAViewMayIndexAUniqueMemberAsMany(t *testing.T) {
 func TestIndexRules(t *testing.T) {
 	for _, tc := range []struct {
 		name, table, body string
-		want             diag.Code
-		says             string
+		want              diag.Code
+		says              string
 	}{
 		{"a view cannot promise uniqueness", "", "  code [index(unique)];", diag.MalformedIndex, "mark the field `[unique]` in `Show`"},
 		{"unknown kind", "", "  code [index(fast)];", diag.MalformedIndex, "is not a kind"},

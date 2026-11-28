@@ -3,6 +3,7 @@ package main
 import (
 	"archive/tar"
 	"bytes"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -32,18 +33,23 @@ func breakingCmd(args []string, stdout, stderr io.Writer) int {
 	against := fl.String("against", "", "git revision holding the baseline")
 	againstDir := fl.String("against-dir", "", "directory holding the baseline, laid out as the working directory is")
 	levelFlag := fl.String("level", "source", "what to report: source (everything) or wire (what breaks a running reader)")
-	errFormat := fl.String("error-format", "gcc", "diagnostic format: gcc or msvs")
+	format := fl.String("format", "text", "text (diagnostics on stderr) or json (a report on stdout)")
+	errFormat := fl.String("error-format", "gcc", "diagnostic format: gcc, msvs or github-actions")
 	if err := fl.Parse(args); err != nil {
 		return exitUsage
 	}
 	ef, ok := diag.ParseFormat(*errFormat)
 	if !ok {
-		fmt.Fprintf(stderr, "praguec: unknown --error-format %q; praguec has gcc and msvs\n", *errFormat)
+		fmt.Fprintf(stderr, "praguec: unknown --error-format %q; praguec has gcc, msvs and github-actions\n", *errFormat)
 		return exitUsage
 	}
 	level, ok := breaking.ParseLevel(*levelFlag)
 	if !ok {
 		fmt.Fprintf(stderr, "praguec: unknown --level %q; breaking has source and wire\n", *levelFlag)
+		return exitUsage
+	}
+	if *format != "text" && *format != "json" {
+		fmt.Fprintf(stderr, "praguec: unknown --format %q; breaking has text and json\n", *format)
 		return exitUsage
 	}
 	if (*against == "") == (*againstDir == "") {
@@ -134,11 +140,55 @@ func breakingCmd(args []string, stdout, stderr io.Writer) int {
 
 	var out diag.Bag
 	breaking.Compare(was, cur, level, &out)
+	if *format == "json" {
+		if err := writeBreakingJSON(stdout, label, &out); err != nil {
+			fmt.Fprintln(stderr, "praguec:", err)
+			return exitUsage
+		}
+	} else {
+		report(stderr, ef, res, &out)
+	}
 	if out.Len() == 0 {
 		return exitOK
 	}
-	report(stderr, ef, res, &out)
 	return exitDiags
+}
+
+// breakingReport is --format json: what a release script reads to choose the
+// bump without parsing text. Wire is true when any break is a wire break.
+type breakingReport struct {
+	Version int          `json:"version"`
+	Against string       `json:"against"`
+	Wire    bool         `json:"wire"`
+	Breaks  []breakEntry `json:"breaks"`
+}
+
+type breakEntry struct {
+	Code    string `json:"code"`
+	Level   string `json:"level"`
+	File    string `json:"file"`
+	Line    int    `json:"line"`
+	Column  int    `json:"column"`
+	Message string `json:"message"`
+}
+
+func writeBreakingJSON(w io.Writer, against string, bag *diag.Bag) error {
+	r := breakingReport{Version: 1, Against: against, Breaks: []breakEntry{}}
+	for _, d := range bag.All() {
+		e := breakEntry{Code: d.Code.String(), Level: "source", Message: d.Message}
+		if breaking.IsWire(d.Code) {
+			e.Level = "wire"
+			r.Wire = true
+		}
+		if d.File != nil {
+			p := d.File.Position(d.Span.Start)
+			e.File, e.Line, e.Column = p.File, p.Line, p.Column
+		}
+		r.Breaks = append(r.Breaks, e)
+	}
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	return enc.Encode(r)
 }
 
 // baseline makes the baseline readable as a directory. It returns that

@@ -80,7 +80,7 @@ Flags:
                            MessagePack only, against prague-serde)
         --views            generate: emit views as well as tables (default
                            true, false for --emit plain; disabling is rust only)
-        --error-format f   gcc (default) or msvs
+        --error-format f   gcc (default), msvs or github-actions
         --manifest path    generate: write the list of emitted files here
         --since rev        affected: what changed is the git diff from rev to
                            the working tree, plus untracked files; a range
@@ -91,6 +91,7 @@ Flags:
         --against rev      breaking: the baseline is the same paths at a git
                            revision (a tag, a branch, HEAD~1)
         --against-dir dir  breaking: the baseline is the same paths under dir
+        --format f         breaking: text (default) or json, a report on stdout
         --level l          breaking: source (default, everything) or wire (only
                            what breaks a running reader)
 
@@ -145,7 +146,7 @@ func compile(name string, args []string, write bool, stdout, stderr io.Writer) i
 
 	var roots repeated
 	fs.Var(&roots, "I", "include root, repeatable")
-	format := fs.String("error-format", "gcc", "diagnostic format: gcc or msvs")
+	format := fs.String("error-format", "gcc", "diagnostic format: gcc, msvs or github-actions")
 
 	// `check` writes nothing, so it does not have -o or --manifest at all.
 	// Accepting a flag and then ignoring it is worse than rejecting it: the
@@ -165,7 +166,7 @@ func compile(name string, args []string, write bool, stdout, stderr io.Writer) i
 	}
 	errFormat, ok := diag.ParseFormat(*format)
 	if !ok {
-		fmt.Fprintf(stderr, "praguec: unknown --error-format %q; praguec has gcc and msvs\n", *format)
+		fmt.Fprintf(stderr, "praguec: unknown --error-format %q; praguec has gcc, msvs and github-actions\n", *format)
 		return exitUsage
 	}
 	if write && *lang != "cs" && *lang != "go" && *lang != "rust" {

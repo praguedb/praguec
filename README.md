@@ -72,11 +72,13 @@ live in sibling repos: `prague.go`, `prague.rs` (consumer, Kafka, caches) and
 praguec generate [--lang l] [--emit m] [--views] [-o dir] <file.prague>...
 praguec check <file.prague>...
 praguec affected (--since rev | --changed file...) [--format json] <file.prague | dir>...
-praguec breaking (--against rev | --against-dir dir) [--level wire] <file.prague | dir>...
+praguec breaking (--against rev | --against-dir dir) [--level wire] [--format json] <file.prague | dir>...
 ```
 
-`-I dir` adds an import root (repeatable, order matters). Exit codes: 0 no
-errors, 1 the schema has errors, 2 the command or filesystem does.
+`-I dir` adds an import root (repeatable, order matters). `--error-format`
+is `gcc` (default, for a terminal), `msvs` (MSBuild) or `github-actions`
+(annotations on the pull request's diff). Exit codes: 0 no errors, 1 the
+schema has errors, 2 the command or filesystem does.
 
 `affected` prints what a change reaches: each changed schema and every file
 that imports one, transitively, so a release job rebuilds and publishes only
@@ -118,6 +120,17 @@ Additions never break: new tags, declarations, enum arms and reservations,
 and `T?` narrowed to `T`. Views are not compared, because a view belongs to
 its consumer; a change to a view's source is reported at the source.
 
-```sh
-praguec breaking -I schemas --against "$(git describe --tags --abbrev=0)" schemas
+`--format json` prints a report on stdout for a release script, with each
+break's code, level, position and message, and `"wire": true` when any break
+reaches a running reader.
+
+Exit 1 means something broke. To report breaks without failing, let CI
+ignore the exit code:
+
+```yaml
+- name: Breaking changes
+  continue-on-error: true
+  run: |
+    praguec breaking -I schemas --against "$PREV_TAG" --error-format github-actions schemas
+    praguec breaking -I schemas --against "$PREV_TAG" --format json schemas > breaking.json
 ```

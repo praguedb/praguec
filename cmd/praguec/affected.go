@@ -40,13 +40,13 @@ func affected(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fl.Var(&changed, "changed", "a changed file, repeatable; - reads one path per line from stdin")
 	since := fl.String("since", "", "git revision to diff the working tree against")
 	format := fl.String("format", "text", "output: text (one path per line) or json")
-	errFormat := fl.String("error-format", "gcc", "diagnostic format: gcc or msvs")
+	errFormat := fl.String("error-format", "gcc", "diagnostic format: gcc, msvs or github-actions")
 	if err := fl.Parse(args); err != nil {
 		return exitUsage
 	}
 	ef, ok := diag.ParseFormat(*errFormat)
 	if !ok {
-		fmt.Fprintf(stderr, "praguec: unknown --error-format %q; praguec has gcc and msvs\n", *errFormat)
+		fmt.Fprintf(stderr, "praguec: unknown --error-format %q; praguec has gcc, msvs and github-actions\n", *errFormat)
 		return exitUsage
 	}
 	if *format != "text" && *format != "json" {
