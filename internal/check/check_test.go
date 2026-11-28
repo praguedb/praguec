@@ -231,7 +231,11 @@ func memberString(d *Decl, m *Member) string {
 		fmt.Fprintf(&b, " from %s.%s", d.Of.Name, m.From.Name)
 	}
 	for _, r := range m.Relations {
-		fmt.Fprintf(&b, " [references(%s) %s]", r.Target.Name, r.Cardinality)
+		fmt.Fprintf(&b, " [references(%s) %s", r.Target.Name, r.Cardinality)
+		if r.Via != nil {
+			fmt.Fprintf(&b, " via %s", r.Via.Name)
+		}
+		b.WriteString("]")
 	}
 	return b.String()
 }
@@ -292,7 +296,7 @@ func TestCheckSpecSections(t *testing.T) {
     field timestamp = 5 int64 from Quote.timestamp
   view SlimTicketType of TicketType
     key key id = 1 (event_id, ticket_type_id) from TicketType.key
-    field event_id = 2 int64 from TicketType.event_id
+    field event_id = 2 int64 from TicketType.event_id [references(Show) many-to-one via SlimShow]
     field ticket_type_id = 3 int64 from TicketType.id
     field name = 4 string from TicketType.name
     field status = 7 enum:TicketTypeStatus from TicketType.status
@@ -2296,19 +2300,76 @@ table U {
 
 // A view inherits the relations of the members it lists; section 6 says so, and
 // says that is why no rule is needed forbidding a view from declaring its own.
-// The relation is on the member the view selected, which is what `From` is for.
+// The view member gets its own copy, because two things about it are the
+// view's: the cardinality, derived against the key the view inherited, and the
+// join, which names the view's file's own view of the target.
 func TestAViewInheritsItsSourcesRelations(t *testing.T) {
 	schema := checkClean(t, map[string]string{
 		pragueFixture:   readFixture(t, pragueFixture),
 		consumerFixture: readFixture(t, consumerFixture),
 	})
 	m := schema.File(consumerFixture).Decl("SlimTicketType").Member("event_id")
-	if len(m.Relations) != 0 {
-		t.Errorf("the view declared %d relations of its own, want 0", len(m.Relations))
-	}
 	if len(m.From.Relations) != 1 || m.From.Relations[0].Target.Name != "Show" {
-		t.Errorf("the member it selects carries %v, want one relation to Show", m.From.Relations)
+		t.Fatalf("the member it selects carries %v, want one relation to Show", m.From.Relations)
 	}
+	if len(m.Relations) != 1 || m.Relations[0].Target.Name != "Show" {
+		t.Fatalf("the view member carries %v, want the one it inherits", m.Relations)
+	}
+	if via := m.Relations[0].Via; via == nil || via.Name != "SlimShow" {
+		t.Errorf("the join names %v, want SlimShow, the consumer's view of Show", via)
+	}
+}
+
+func relationSchema(fk string) map[string]string {
+	return map[string]string{"a.prague": `revision 1;
+namespace A;
+enum Currency : uint16 { UNKNOWN = 0; USD = 1; }
+enum Wide { NONE = 0; }
+table CurrencyInfo { key uint16 number = 1; }
+table Pair { key key = 1 (a, b); uint16 a = 2; uint16 b = 3; }
+table ExchangeRate {
+  key int64 id = 1;
+  ` + fk + `
+}
+`}
+}
+
+// A foreign key holds its target's key: the same type, a list of it, or an
+// enum backed by it.
+func TestAForeignKeyHoldsItsTargetsKeyType(t *testing.T) {
+	for _, fk := range []string{
+		"uint16 quote = 2 [references(CurrencyInfo)];",
+		"Currency quote = 2 [references(CurrencyInfo)];",
+		"list<uint16> quotes = 2 [references(CurrencyInfo)];",
+		"list<Currency> quotes = 2 [references(CurrencyInfo)];",
+	} {
+		checkClean(t, relationSchema(fk))
+	}
+	for _, tc := range []struct{ fk, says string }{
+		{"int32 quote = 2 [references(CurrencyInfo)];", "`uint16`, and this is `int32`"},
+		{"Wide quote = 2 [references(CurrencyInfo)];", "`Wide` (int32)"},
+		{"uint16? quote = 2 [references(CurrencyInfo)];", "`uint16`? is another type"},
+		{"uint16 a = 2 [references(Pair)];", "composite"},
+	} {
+		set, _, bag := checkSet(t, relationSchema(tc.fk))
+		assertCodes(t, set, bag, diag.RelationTypeMismatch)
+		if msg := bag.All()[0].Message; !strings.Contains(msg, tc.says) {
+			t.Errorf("%s: message %q does not say %q", tc.fk, msg, tc.says)
+		}
+	}
+}
+
+// A view joins to its file's view of the target; with two, it names neither.
+func TestAViewsRelationJoinsTheFilesViewOfTheTarget(t *testing.T) {
+	src := relationSchema("Currency quote = 2 [references(CurrencyInfo)];")
+	src["a.prague"] += "view SlimRate of ExchangeRate { id; quote [index]; }\nview SlimCurrency of CurrencyInfo { number; }\n"
+	rel := checkClean(t, src).File("a.prague").Decl("SlimRate").Member("quote").Relations
+	if len(rel) != 1 || rel[0].Via == nil || rel[0].Via.Name != "SlimCurrency" || rel[0].Cardinality != ManyToOne {
+		t.Errorf("relations %+v, want many-to-one via SlimCurrency", rel)
+	}
+	src["a.prague"] += "view OtherCurrency of CurrencyInfo { number; }\n"
+	set, _, bag := checkSet(t, src)
+	assertCodes(t, set, bag, diag.RelationViewAmbiguous)
 }
 
 // The checker is handed a map, and a map has no order. A compiler whose output

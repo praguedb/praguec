@@ -21,6 +21,10 @@ Checked against every cached corpus type:
 
 **Sound, not complete.** Every one-to-one it reports is real, because the key enforces it. A many-to-one it reports may be one-to-one in truth with nothing in the schema saying so — an FK outside the key that happens to be unique. The rule is not wrong about anything it can see; it declines to promise. A declared `one_to_one` errs the other way, asserting uniqueness nothing checks, and an unchecked assertion of uniqueness is worse than a missing one because code will trust it. No `unique` keyword until the corpus shows the escaping case.
 
+**A foreign key holds its target's key.** The member's type is the target's key type: the same scalar, a `list<T>` of it (many keys, many-to-one), or an enum backed by it, since an enum holds its backing scalar (`Currency quote` with `enum Currency : uint16` references a `key uint16 number`). An optional foreign key matches only a key whose type is a reference in C# (`string`), because there `long?` and `long` are two types. A target with a composite key cannot be referenced by one member. Anything else is PRAGUEC0335.
+
+**Emission.** C# writes each relation as Prague's foreign key on the member, `[DataCacheForeignKey<global::Ns.T>(DataCacheJoinType.OneToOne | ManyToOne)]`, the join type being the derived cardinality. A view member carries its source member's relation, with the cardinality derived again against the view's key. Its target is the view's own file's view of `T` when the file declares exactly one, because Prague joins caches and a consumer's caches are its views; with none it is `T`; with several the join is undecided, PRAGUEC0336 warns, and the member gets no attribute. Go and Rust emit nothing for relations yet.
+
 ### What is not a relation
 
 `GenreId`, `CountryId`, `TourId`, `HeadlinerId`, `OpenerId` — 25 members across the corpus — name no cached type, and every one of the 15 pairs among them carries a `StaticDataRef` copy. `EventId` and `TicketTypeId`, 11 members, do name a cached type and carry no copy.

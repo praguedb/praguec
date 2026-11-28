@@ -1,6 +1,7 @@
 package check
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"unicode"
@@ -79,8 +80,13 @@ func Check(files FileSet, bag *diag.Bag) *Schema {
 	for _, w := range c.work {
 		c.expandViews(w)
 	}
+	// Relations in two sweeps, like enrichment below: a view member
+	// inherits its source member's, and the source may come later.
 	for _, w := range c.work {
-		c.resolveRelations(w)
+		c.resolveRelations(w, false)
+	}
+	for _, w := range c.work {
+		c.resolveRelations(w, true)
 	}
 	// Enrichment in two sweeps, because a view inherits its source's and the
 	// source may be declared in a file that comes later.
@@ -721,14 +727,58 @@ func (c *checker) checkViewTags(w *fileWork, dw *declWork) {
 //
 // It runs after the views are expanded, so that a relation written on a view
 // member is derived against the key the view inherited.
-func (c *checker) resolveRelations(w *fileWork) {
+//
+// The first sweep resolves the relations a member is written with. The second
+// gives a view member its source member's, section 6's "a view inherits the
+// relations of the members it lists", with the cardinality derived again
+// against the view's own key and the join pointed at the file's view of the
+// target when it has one.
+func (c *checker) resolveRelations(w *fileWork, inherit bool) {
 	for _, dw := range w.decls {
 		for _, m := range dw.decl.Members {
-			for _, a := range m.Annotations {
-				c.resolveRelation(w, dw, m, a)
+			if !inherit {
+				for _, a := range m.Annotations {
+					c.resolveRelation(w, dw, m, a)
+				}
+				continue
+			}
+			if dw.decl.Kind != DeclView || m.From == nil || len(m.Relations) > 0 {
+				continue
+			}
+			for _, r := range m.From.Relations {
+				m.Relations = append(m.Relations, &Relation{
+					Target:      r.Target,
+					Cardinality: cardinality(dw.decl, m),
+					Via:         c.viewOf(w, dw.decl, m, r.Target),
+					Span:        r.Span,
+				})
 			}
 		}
 	}
+}
+
+// viewOf is the one view of target the view's file declares, or nil.
+func (c *checker) viewOf(w *fileWork, view *Decl, m *Member, target *Decl) *Decl {
+	var found []*Decl
+	for _, dw := range w.decls {
+		if dw.decl.Kind == DeclView && dw.decl.Of == target {
+			found = append(found, dw.decl)
+		}
+	}
+	if len(found) > 1 {
+		names := make([]string, len(found))
+		for i, d := range found {
+			names[i] = "`" + d.Name + "`"
+		}
+		w.sink.Raise(diag.RelationViewAmbiguous, m.Span,
+			"`%s.%s` references `%s`, which this file views as %s; the join names none of them, and C# gets no foreign key for it",
+			view.Name, m.Name, target.Name, strings.Join(names, " and "))
+		return nil
+	}
+	if len(found) == 1 {
+		return found[0]
+	}
+	return nil
 }
 
 func (c *checker) resolveRelation(w *fileWork, dw *declWork, m *Member, a *syntax.Annotation) {
@@ -760,11 +810,76 @@ func (c *checker) resolveRelation(w *fileWork, dw *declWork, m *Member, a *synta
 			target, decl.Kind)
 		return
 	}
+	if why := keyMismatch(m.Type, decl); why != "" {
+		w.sink.Raise(diag.RelationTypeMismatch, m.Type.Span,
+			"`%s` references `%s`, %s; a foreign key holds the value its target is keyed by",
+			m.Name, decl.Name, why)
+	}
 	m.Relations = append(m.Relations, &Relation{
 		Target:      decl,
 		Cardinality: cardinality(dw.decl, m),
 		Span:        a.Span,
 	})
+}
+
+// keyMismatch says how a foreign key's type differs from its target's key
+// type, or "" when it does not. A list's element is what is compared, a list
+// holding many keys. Presence counts only where the key's type is a value in
+// C#, because there `long?` and `long` are two types and `string?` and
+// `string` one.
+func keyMismatch(fk Type, target *Decl) string {
+	key := target.Key
+	if key == nil {
+		return "which has no key"
+	}
+	if key.Kind == MemberCompositeKey {
+		return "whose key is composite, and one member holds no composite"
+	}
+	if fk.Kind == TypeCollection && len(fk.Args) == 1 {
+		fk = fk.Args[0]
+	}
+	kt := key.Type
+	if fk.Kind != kt.Kind || fk.Name != kt.Name || fk.Decl != kt.Decl {
+		// An enum holds its backing scalar, so an enum foreign key to a table
+		// keyed by that scalar holds the key: `Currency quote` (`enum
+		// Currency : uint16`) references a `key uint16 number`.
+		if !(fk.Kind == TypeDecl && fk.Decl != nil && fk.Decl.Kind == DeclEnum &&
+			kt.Kind == TypeScalar && enumBacking(fk.Decl) == kt.Name) {
+			return fmt.Sprintf("whose key `%s` is %s, and this is %s", key.Name, keyText(kt), keyText(fk))
+		}
+	}
+	if fk.Optional && !kt.Optional && valueType(kt) {
+		return fmt.Sprintf("whose key `%s` is %s, and %s? is another type", key.Name, keyText(kt), keyText(kt))
+	}
+	return ""
+}
+
+// keyText is a type as a key mismatch names it; an enum says what it holds.
+func keyText(t Type) string {
+	if t.Kind == TypeDecl && t.Decl != nil && t.Decl.Kind == DeclEnum {
+		return "`" + t.Decl.Name + "` (" + enumBacking(t.Decl) + ")"
+	}
+	return "`" + typeText(t) + "`"
+}
+
+// enumBacking is the scalar an enum holds: its `: scalar`, int32 where none.
+func enumBacking(d *Decl) string {
+	if d.Backing != "" {
+		return d.Backing
+	}
+	return "int32"
+}
+
+// valueType reports whether a type is a value in C#: a scalar other than
+// string and bytes, an enum or a struct.
+func valueType(t Type) bool {
+	switch t.Kind {
+	case TypeScalar:
+		return t.Name != "string" && t.Name != "bytes"
+	case TypeDecl:
+		return t.Decl != nil && (t.Decl.Kind == DeclEnum || t.Decl.Kind == DeclStruct)
+	}
+	return false
 }
 
 // cardinality derives how many of the declaring type relate to one of the

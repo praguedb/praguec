@@ -472,6 +472,12 @@ type Relation struct {
 	// Cardinality is derived from the declaring type's key, never declared.
 	Cardinality Cardinality
 
+	// Via is, on a view member, the view of Target that the view's own file
+	// declares, when it declares exactly one: a consumer joins its views to
+	// each other. Nil on a table's member, and when the file has no such
+	// view, in which case the relation joins to Target itself.
+	Via *Decl
+
 	// Span is the annotation the relation was written as, whole. A relation
 	// that resolved is a fact about the annotation rather than about the name
 	// inside it -- what a backend asks is which annotation produced this -- so

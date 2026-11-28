@@ -70,6 +70,10 @@ func (c Code) Severity() Severity { return severities[c] }
 // Go. Advisory because the output compiles and decodes; nothing on the wire
 // is wrong.
 //
+// RelationViewAmbiguous is advisory: the relation is still a fact of the
+// schema, and only which of a consumer's views the C# join should name is
+// undecided, so the attribute is left out rather than the schema refused.
+//
 // MalformedDocComment and OrphanDocComment are advisory for the reason C#'s
 // own compiler gives (ECMA-334 D.3.1): a doc comment that is not well-formed
 // XML, or that documents nothing, is a warning there and the build goes on.
@@ -79,6 +83,7 @@ var severities = map[Code]Severity{
 	KeepCaseSpellingNotKept: Warning,
 	MalformedDocComment:     Warning,
 	OrphanDocComment:        Warning,
+	RelationViewAmbiguous:   Warning,
 }
 
 const (
@@ -308,6 +313,19 @@ const (
 	// IndexTypeUnsupported is `[index(range)]` on a member whose type has no
 	// order -- a bool, bytes, raw, a collection or a struct.
 	IndexTypeUnsupported Code = 334
+	// RelationTypeMismatch is a foreign key whose type is not its target's
+	// key type: `uint16 quote [references(CurrencyInfo)]` beside
+	// `key Currency code`. The key is what the member's value is looked up
+	// by, so the two are one type -- for a list, its element -- and an
+	// optional foreign key is the same type only where the key's type is a
+	// reference in C#. Prague's own generator holds C# to the same rule
+	// (CACHE009); this reports it at the schema rather than in a consumer's
+	// build.
+	RelationTypeMismatch Code = 335
+	// RelationViewAmbiguous is a view member whose relation's target has
+	// more than one view in the view's file, so which of them the join
+	// names is undecided.
+	RelationViewAmbiguous Code = 336
 
 	// AnnotationNotAllowed is an annotation written where the grammar has no
 	// slot for one. An annotation follows what it describes, and there is no

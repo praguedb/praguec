@@ -14,6 +14,7 @@ public sealed partial class SlimTicketType
     public (long EventId, long TicketTypeId) Id => (EventId, TicketTypeId);
 
     [Key(1)]
+    [DataCacheForeignKey<global::BrandReader.Services.Cache.SlimShow>(DataCacheJoinType.ManyToOne)]
     public long EventId { get; set; }
 
     [Key(2)]

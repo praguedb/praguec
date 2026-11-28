@@ -116,13 +116,13 @@ const messagePackNamespace = "MessagePack"
 const pragueNamespace = "Prague.Core"
 
 // usesPragueAttributes reports whether the declaration's emission writes one
-// of Prague's attributes: the key, an index, or an enrichment.
+// of Prague's attributes: the key, an index, a foreign key or an enrichment.
 func usesPragueAttributes(d *check.Decl) bool {
 	if d.Key != nil {
 		return true
 	}
 	for _, m := range d.Members {
-		if m.Index != check.IndexNone || m.Header != nil || m.FromTimestamp {
+		if m.Index != check.IndexNone || m.Header != nil || m.FromTimestamp || len(m.Relations) > 0 {
 			return true
 		}
 	}
@@ -457,6 +457,7 @@ func writeField(b *strings.Builder, d *check.Decl, m *check.Member) {
 	keep := keepOf(d, m)
 	writeEnrichment(b, m, keep)
 	writeIndex(b, m)
+	writeRelations(b, m)
 	writeAnnotations(b, "    ", m.Annotations)
 	b.WriteString("    public ")
 	b.WriteString(TypeName(m.Type))
@@ -527,6 +528,31 @@ func emitsStruct(d *check.Decl) bool {
 		d = d.Of
 	}
 	return d.Kind == check.DeclStruct
+}
+
+// writeRelations emits each `[references(T)]` as Prague's foreign key, the
+// direct form on the member that holds the target's key. The target is the
+// view's file's own view of T when the relation was inherited by a view that
+// has one -- Prague joins caches, and a consumer's caches are its views --
+// and T otherwise. It is written `global::`, because the target is in some
+// namespace this file may not import and its short name may be taken.
+// Cardinality is the checker's, derived from the key.
+func writeRelations(b *strings.Builder, m *check.Member) {
+	for _, r := range m.Relations {
+		t := r.Target
+		if r.Via != nil {
+			t = r.Via
+		}
+		join := "ManyToOne"
+		if r.Cardinality == check.OneToOne {
+			join = "OneToOne"
+		}
+		name := t.Name
+		if t.File != nil && t.File.Namespace != "" {
+			name = t.File.Namespace + "." + name
+		}
+		fmt.Fprintf(b, "    [DataCacheForeignKey<global::%s>(DataCacheJoinType.%s)]\n", name, join)
+	}
 }
 
 // writeIndex emits `[index]` as Prague's attribute. Unqualified, as
