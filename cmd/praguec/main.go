@@ -46,6 +46,11 @@ const (
 	exitOK    = 0
 	exitDiags = 1
 	exitUsage = 2
+	// exitNotCached is --offline meeting a required module that is not in
+	// prague.lock or the cache: nothing is wrong but the timing, and a build
+	// host that must never fetch (an IDE's design-time build) can skip
+	// quietly on it and let the next real build fetch.
+	exitNotCached = 3
 )
 
 // version is stamped by the release build (-ldflags "-X main.version=1.2.3").
@@ -107,6 +112,7 @@ Exit codes:
         0  no errors
         1  the schema has errors; for breaking, something broke
         2  the command or the filesystem does
+        3  --offline needs a remote module not yet locked and cached
 `
 
 func run(args []string, stdout, stderr io.Writer) int {
@@ -229,8 +235,7 @@ func compile(name string, args []string, write bool, stdout, stderr io.Writer) i
 	var bag diag.Bag
 	res, err := loadSchemas(stderr, inputs, roots, *offline, false, &bag)
 	if err != nil {
-		fmt.Fprintln(stderr, "praguec:", err)
-		return exitUsage
+		return loadFailed(stderr, "praguec:", err)
 	}
 
 	schema := check.Check(res.Set, &bag)

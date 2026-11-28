@@ -72,8 +72,7 @@ func breakingCmd(args []string, stdout, stderr io.Writer) int {
 	var bag diag.Bag
 	res, err := loadSchemas(stderr, inputs, roots, *offline, false, &bag)
 	if err != nil {
-		fmt.Fprintln(stderr, "praguec:", err)
-		return exitUsage
+		return loadFailed(stderr, "praguec:", err)
 	}
 	cur := check.Check(res.Set, &bag)
 	if bag.HasErrors() {
@@ -127,8 +126,7 @@ func breakingCmd(args []string, stdout, stderr io.Writer) int {
 		// was at the revision, and writes nothing.
 		baseRes, err = loadSchemas(stderr, oldInputs, oldRoots, *offline, true, &baseBag)
 		if err != nil {
-			fmt.Fprintln(stderr, "praguec: baseline:", err)
-			return exitUsage
+			return loadFailed(stderr, "praguec: baseline:", err)
 		}
 		// A baseline diagnostic names the file as it was: at the revision,
 		// "schemas/a.prague@v1.2.0" rather than a temporary directory; under

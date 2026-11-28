@@ -99,8 +99,7 @@ func affected(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	var bag diag.Bag
 	res, err := loadSchemas(stderr, inputs, roots, *offline, false, &bag)
 	if err != nil {
-		fmt.Fprintln(stderr, "praguec:", err)
-		return exitUsage
+		return loadFailed(stderr, "praguec:", err)
 	}
 	// The graph is only as good as the parse. A missing import is expected here
 	// -- it is what deleting a schema looks like -- but anything else that

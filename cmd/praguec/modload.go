@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -54,4 +55,15 @@ func resolveModules(stderr io.Writer, inputs []string, opt mod.Options) (*mod.Gr
 		fmt.Fprintf(stderr, "praguec: updated %s\n", filepath.Join(f.Dir(), mod.LockName))
 	}
 	return g, nil
+}
+
+// loadFailed reports a load that never reached the schemas, and picks its
+// exit: exitNotCached for an offline resolve missing a module, exitUsage for
+// everything else.
+func loadFailed(stderr io.Writer, prefix string, err error) int {
+	fmt.Fprintln(stderr, prefix, err)
+	if errors.Is(err, mod.ErrNotCached) {
+		return exitNotCached
+	}
+	return exitUsage
 }

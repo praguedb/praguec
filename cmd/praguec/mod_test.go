@@ -156,7 +156,7 @@ func TestARemoteModuleResolvesAtItsTag(t *testing.T) {
 func TestOfflineNeedsTheLockAndTheCache(t *testing.T) {
 	producerRepo(t)
 	dir := consumer(t)
-	if _, stderr, code := runIn(t, dir, "check", "--offline", "caches"); code != exitUsage || !strings.Contains(stderr, "not in prague.lock") {
+	if _, stderr, code := runIn(t, dir, "check", "--offline", "caches"); code != exitNotCached || !strings.Contains(stderr, "not in prague.lock") {
 		t.Errorf("offline without a lock: exit %d\n%s", code, stderr)
 	}
 	if _, stderr, code := runIn(t, dir, "mod", "download"); code != exitOK {

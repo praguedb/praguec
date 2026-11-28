@@ -1,6 +1,7 @@
 package mod
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -151,7 +152,7 @@ func (r *resolver) materialize(req Require) (*Module, error) {
 		dir := moduleDir(r.cache, req.Path, entry.Commit)
 		if _, err := os.Stat(dir); err != nil {
 			if r.opt.Offline {
-				return nil, fmt.Errorf("%s: locked to %s, which is not in the cache, and --offline forbids fetching it", where, short(entry.Commit))
+				return nil, fmt.Errorf("%s: locked to %s, which is not in the cache, and --offline forbids fetching it: %w", where, short(entry.Commit), ErrNotCached)
 			}
 			commit, d, err := fetch(r.cache, req.Path, req.Ref, "")
 			if err == nil && commit != entry.Commit {
@@ -175,7 +176,7 @@ func (r *resolver) materialize(req Require) (*Module, error) {
 		return &Module{Path: req.Path, Ref: req.Ref, Commit: entry.Commit, Dir: dir}, nil
 	}
 	if r.opt.Offline {
-		return nil, fmt.Errorf("%s: not in prague.lock, and --offline forbids resolving it", where)
+		return nil, fmt.Errorf("%s: not in prague.lock, and --offline forbids resolving it: %w", where, ErrNotCached)
 	}
 	commit, dir, err := fetch(r.cache, req.Path, req.Ref, "")
 	if err != nil {
@@ -188,6 +189,11 @@ func (r *resolver) materialize(req Require) (*Module, error) {
 	r.lock.Entries[key] = LockEntry{Commit: commit, Hash: hash}
 	return &Module{Path: req.Path, Ref: req.Ref, Commit: commit, Dir: dir}, nil
 }
+
+// ErrNotCached is what an offline resolve fails with when a module it needs
+// is not in the lock or not in the cache: not a broken schema or a broken
+// command, only work that needs the network first. Test with errors.Is.
+var ErrNotCached = errors.New("module not available offline")
 
 func short(commit string) string {
 	if len(commit) > 12 {

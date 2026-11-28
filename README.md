@@ -174,7 +174,8 @@ only the baseline has is still compared.
 `-I dir` adds an import root (repeatable, order matters). `--error-format`
 is `gcc` (default, for a terminal), `msvs` (MSBuild) or `github-actions`
 (annotations on the pull request's diff). Exit codes: 0 no errors, 1 the
-schema has errors, 2 the command or filesystem does.
+schema has errors, 2 the command or filesystem does, 3 `--offline` needs a
+module that is not in `prague.lock` or the cache yet.
 
 `affected` prints what a change reaches: each changed schema and every file
 that imports one, transitively, so a release job rebuilds and publishes only
