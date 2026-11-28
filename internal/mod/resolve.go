@@ -17,8 +17,9 @@ type Module struct {
 	Commit string
 	// Dir is the module's directory in the cache: where its path's files are.
 	Dir string
-	// Generate is the root prague.mod's generate= for this module, empty
-	// when it says none or the module is only required transitively.
+	// Generate is the root prague.mod's generate= for this module: empty
+	// when its require says nothing, or the module is required only
+	// transitively, and generate then takes the default, used.
 	Generate string
 }
 
