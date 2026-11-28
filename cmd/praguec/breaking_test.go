@@ -45,7 +45,7 @@ func TestBreakingAgainstADirectory(t *testing.T) {
 	t.Chdir(cur)
 
 	stderr, code := runBreaking(t, "--against-dir", base, "show.prague")
-	if code != exitDiags || !strings.Contains(stderr, "PROTOP1003") || !strings.Contains(stderr, "tag 3 of `Show` held int32 and holds string") {
+	if code != exitDiags || !strings.Contains(stderr, "PRAGUEC1003") || !strings.Contains(stderr, "tag 3 of `Show` held int32 and holds string") {
 		t.Errorf("exit %d, stderr:\n%s", code, stderr)
 	}
 
@@ -116,7 +116,7 @@ func TestBreakingReportsAsJSON(t *testing.T) {
   "wire": true,
   "breaks": [
     {
-      "code": "PROTOP1005",
+      "code": "PRAGUEC1005",
       "level": "source",
       "file": "show.prague",
       "line": 5,
@@ -124,7 +124,7 @@ func TestBreakingReportsAsJSON(t *testing.T) {
       "message": "tag 2 of ` + "`Show`" + ` was ` + "`name`" + ` and is ` + "`title`" + `; the wire is unchanged, but consumers compile against the name"
     },
     {
-      "code": "PROTOP1003",
+      "code": "PRAGUEC1003",
       "level": "wire",
       "file": "show.prague",
       "line": 6,

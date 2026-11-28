@@ -15,12 +15,12 @@ These annotations belong to protop, not to a backend, because one annotation has
 
 ## Rules
 
-- **Only on a field of a table or a view.** Only those are cached from a message. A record or struct is decoded inside whatever holds it and never sees the message. A composite key or an alias has no field of its own to write. Elsewhere: PROTOP0319.
-- **`[header]` names the header after the member's PascalCase spelling**, which is the property name Prague's attribute defaults to. `[header("name")]` names it explicitly. The name may not be empty or contain `"` or `\`: PROTOP0405.
-- **A header carries one scalar or one enum**, optional or not. A collection or a declared record is PROTOP0320.
-- **`[from_timestamp]` is on an `int64`**, not optional, and takes no arguments: PROTOP0321, PROTOP0406.
-- **One source per member, one member per header.** A member with two sources, or two members reading the same header, is PROTOP0322.
-- **A view member inherits its source's enrichment**, including the header name: a view that renames the member does not rename the header the producer wrote. A view member cannot add enrichment on top of its source's (PROTOP0322), because the same bytes would then decode to different values in the table and the view.
+- **Only on a field of a table or a view.** Only those are cached from a message. A record or struct is decoded inside whatever holds it and never sees the message. A composite key or an alias has no field of its own to write. Elsewhere: PRAGUEC0319.
+- **`[header]` names the header after the member's PascalCase spelling**, which is the property name Prague's attribute defaults to. `[header("name")]` names it explicitly. The name may not be empty or contain `"` or `\`: PRAGUEC0405.
+- **A header carries one scalar or one enum**, optional or not. A collection or a declared record is PRAGUEC0320.
+- **`[from_timestamp]` is on an `int64`**, not optional, and takes no arguments: PRAGUEC0321, PRAGUEC0406.
+- **One source per member, one member per header.** A member with two sources, or two members reading the same header, is PRAGUEC0322.
+- **A view member inherits its source's enrichment**, including the header name: a view that renames the member does not rename the header the producer wrote. A view member cannot add enrichment on top of its source's (PRAGUEC0322), because the same bytes would then decode to different values in the table and the view.
 
 ## With a tag, or without
 
@@ -36,7 +36,7 @@ Or it may have no tag, when it exists only to hold the header. That is C#'s `[Ig
 int32 schema_version [header("schema-version")];
 ```
 
-A field without a tag that is not enriched has nothing to come from: PROTOP0323.
+A field without a tag that is not enriched has nothing to come from: PRAGUEC0323.
 
 With a tag, the value also carries the member. Enrichment runs after the value decodes and after value filters run, so a value filter sees what the value carried. Then each occurrence of the header that decodes overwrites the member, in order. One that does not decode is skipped, and a message without the header leaves the member as the value had it. This is Prague's enricher's behaviour, and the Go runtime matches it.
 

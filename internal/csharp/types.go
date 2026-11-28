@@ -37,7 +37,7 @@ var csScalars = map[string]string{
 	"bytes":     "byte[]",
 	"timestamp": "DateTime",
 	"date":      "DateOnly",
-	// raw is only ever a union payload (PROTOP0327), written and read by the
+	// raw is only ever a union payload (PRAGUEC0327), written and read by the
 	// union's formatter.
 	"raw": "ReadOnlyMemory<byte>",
 
@@ -65,7 +65,7 @@ var csScalars = map[string]string{
 }
 
 // listCollection is protop's one implemented collection keyword. `map` parses
-// in full and is then PROTOP0900 at the parser, so a schema containing one
+// in full and is then PRAGUEC0900 at the parser, so a schema containing one
 // never reaches a backend -- which is also why there is no Dictionary row: the
 // corpus has zero `Dictionary<K, V>` and could not check one.
 const listCollection = "list"

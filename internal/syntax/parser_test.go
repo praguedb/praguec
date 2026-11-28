@@ -604,7 +604,7 @@ func underlines(s string) *string { return &s }
 // only thing that says how wide it is.
 //
 // Three rows pin nothing, and say why in spanUnpinned. All three are the header
-// pair: PROTOP0100 and PROTOP0104 report through headSpan, which is written as
+// pair: PRAGUEC0100 and PRAGUEC0104 report through headSpan, which is written as
 // the top of the file and renders as an underline of whatever token happens to
 // be first -- so "you are missing your revision" underlines `namespace`, and an
 // empty file degrades to a position with no snippet at all. Whether headSpan is
@@ -614,8 +614,8 @@ func underlines(s string) *string { return &s }
 // than leaving it open -- it turns a defect into a golden the fix then has to
 // argue with -- so the row records the debt instead of hiding it.
 //
-// Three and not seven. The other four were #57's, which moved PROTOP0400 onto
-// the whole annotation and PROTOP0203 onto the gap where the source name goes;
+// Three and not seven. The other four were #57's, which moved PRAGUEC0400 onto
+// the whole annotation and PRAGUEC0203 onto the gap where the source name goes;
 // those rows are real pins now. A row here is unpinned only while an open
 // ticket owns the span, and the citation is what says which.
 //
@@ -1288,7 +1288,7 @@ view V of T {
 		},
 		{
 			// The same mistake with nothing after the `=`, which is the arm
-			// that settles where PROTOP0308 has to point. There is no tag here
+			// that settles where PRAGUEC0308 has to point. There is no tag here
 			// to underline: the report is raised the moment the `=` is seen,
 			// before anything after it is read, and what follows may be
 			// nothing. A span taking in the tag would have no tag to take.
@@ -1331,7 +1331,7 @@ view V {
 			// found in the middle would read `view V from T` as a view of `T`
 			// with the `from` silently thrown away.
 			//
-			// The one arm of PROTOP0203 whose underline is a token rather than
+			// The one arm of PRAGUEC0203 whose underline is a token rather than
 			// a gap, and deliberately: a word WAS written in the source
 			// position and it is the wrong word, so the caret has something to
 			// sit under and sits under it.
@@ -1400,12 +1400,12 @@ view V of T {
 			// Section 3 gives an annotation one position, after what it
 			// describes, and a view body is not an exception to it.
 			//
-			// This row used to pin `wantSpan: "["`: PROTOP0400 was raised with
+			// This row used to pin `wantSpan: "["`: PRAGUEC0400 was raised with
 			// the span of the bracket TOKEN while the accepted path in the same
 			// file used the whole-bracket span that the rejected path computed
 			// and discarded, so a message reading "write this one after ..."
 			// underlined one character of the seven it meant. The rejected path
-			// now uses the same whole span, and the five PROTOP0400 rows in
+			// now uses the same whole span, and the five PRAGUEC0400 rows in
 			// this table pin it -- one construct, one span, whether or not it
 			// was allowed where it was written.
 			name: "annotation before a view member",
@@ -1497,7 +1497,7 @@ struct S {
 			wantSpan: underlines(""),
 		},
 		{
-			// PROTOP0201 is raised at two sites with two different sentences,
+			// PRAGUEC0201 is raised at two sites with two different sentences,
 			// and this is the second. `unknown declaration` answers a word that
 			// names no keyword; this answers a token that is not a word at all,
 			// and tells the user what a declaration may start with instead of
@@ -1513,7 +1513,7 @@ struct S {
 			wantSpan: underlines(";"),
 		},
 		{
-			// PROTOP0402's second site, for the same reason: `unknown
+			// PRAGUEC0402's second site, for the same reason: `unknown
 			// annotation` quotes the word back and lists protop's own set,
 			// which there is no word to do here.
 			name: "an annotation that is not a word at all",
@@ -1602,10 +1602,10 @@ struct S {
 // loadBearingMessages is the codes raised in this package whose message text is
 // worth more than the code number -- #40's census, its parser half. Two of them
 // are raised at two sites with different wording and have a row for each:
-// PROTOP0201 (`expected a declaration` against `unknown declaration`) and
-// PROTOP0402 (`expected an annotation` against `unknown annotation`).
+// PRAGUEC0201 (`expected a declaration` against `unknown declaration`) and
+// PRAGUEC0402 (`expected an annotation` against `unknown annotation`).
 //
-// PROTOP0200 is absent on purpose despite having six sites. Its message is
+// PRAGUEC0200 is absent on purpose despite having six sites. Its message is
 // `expected X, found Y` at every one of them, which is the code name with the
 // two tokens the underline already shows; the census puts it among the 14 that
 // earn no golden, and six rows of it would be six copies of the Kind stringer.
@@ -1635,10 +1635,10 @@ var loadBearingMessages = []diag.Code{
 // after the parser inherits, so a code that does not fail the compile is a file
 // praguec reads, accepts, and generates C# from.
 //
-// Both of these were demoted by hand -- PROTOP0202 at the parser's `key` site,
-// PROTOP0303 at its duplicate-tag one -- and the whole suite stayed green while
+// Both of these were demoted by hand -- PRAGUEC0202 at the parser's `key` site,
+// PRAGUEC0303 at its duplicate-tag one -- and the whole suite stayed green while
 // praguec printed a warning and exited 0 on input it exists to reject. The
-// checker's side of PROTOP0303 was never in that state, because
+// checker's side of PRAGUEC0303 was never in that state, because
 // TestACheckerDiagnosticIsWhatDecidesTheExitCode reads the exit code; the
 // parser's side had nothing.
 //
@@ -1714,7 +1714,7 @@ func TestRenderPointsAtTheOffendingToken(t *testing.T) {
 	if bag.Len() != 1 {
 		t.Fatalf("got %d diagnostics, want 1:\n%s", bag.Len(), diag.RenderAll(f, bag))
 	}
-	want := "x.prague:4:14: error PROTOP0300: field tag must be greater than 0; " +
+	want := "x.prague:4:14: error PRAGUEC0300: field tag must be greater than 0; " +
 		"a MessagePack key is tag - 1, so tag 0 names no slot\n" +
 		"  |\n" +
 		"4 |   int64 id = 0;\n" +
@@ -1730,7 +1730,7 @@ func TestRenderPointsAtTheOffendingToken(t *testing.T) {
 // Every part of that was unpinned. A diagnostic's Message was asserted nowhere
 // in the suite -- the tables collect Code and the renders only ever appeared
 // inside a t.Fatalf format string, printed on failure and never compared -- so
-// PROTOP0308's message, which #36 asks to be the best in the milestone, could
+// PRAGUEC0308's message, which #36 asks to be the best in the milestone, could
 // be replaced by "unexpected token" with everything green. Two of the four
 // could be emptied entirely.
 //
@@ -1757,7 +1757,7 @@ func TestRenderOfTheDiagnosticsThisMilestoneAdds(t *testing.T) {
 			// two places that says so.
 			name: "a tag on a view member",
 			src:  "revision 1;\nnamespace A;\nview V of T {\n  genre_id = 5;\n}\n",
-			want: "x.prague:4:12: error PROTOP0308: a view may not write a tag: `genre_id` is " +
+			want: "x.prague:4:12: error PRAGUEC0308: a view may not write a tag: `genre_id` is " +
 				"pinned to the tag its source gives it, and only the source extends the tag space; " +
 				"a tag added here is never written by the producer, so it would decode to nil " +
 				"forever while squatting a slot the source may later claim\n" +
@@ -1770,7 +1770,7 @@ func TestRenderOfTheDiagnosticsThisMilestoneAdds(t *testing.T) {
 			// the mistake is usually not knowing a view has a source at all.
 			name: "a view that names no source",
 			src:  "revision 1;\nnamespace A;\nview V {\n  name;\n}\n",
-			want: "x.prague:3:7: error PROTOP0203: a view is a subset of one source and declares no " +
+			want: "x.prague:3:7: error PRAGUEC0203: a view is a subset of one source and declares no " +
 				"members of its own; name that source, as in `view V of Show { ... }`\n" +
 				"  |\n" +
 				"3 | view V {\n" +
@@ -1782,7 +1782,7 @@ func TestRenderOfTheDiagnosticsThisMilestoneAdds(t *testing.T) {
 			// delete.
 			name: "a scalar in a narrowing position",
 			src:  "revision 1;\nnamespace A;\nview V of T {\n  int64 x;\n}\n",
-			want: "x.prague:4:3: error PROTOP0309: `int64` is a scalar and a view member narrows to " +
+			want: "x.prague:4:3: error PRAGUEC0309: `int64` is a scalar and a view member narrows to " +
 				"another view; a member keeps the type its source gives it when it is written as " +
 				"its name alone\n" +
 				"  |\n" +
@@ -1795,7 +1795,7 @@ func TestRenderOfTheDiagnosticsThisMilestoneAdds(t *testing.T) {
 			// belongs and why the position is not a matter of taste.
 			name: "an import below a declaration",
 			src:  "revision 1;\nnamespace A;\nstruct S {\n  int64 a = 1;\n}\nimport \"prague.prague\";\n",
-			want: "x.prague:6:1: error PROTOP0106: an `import` belongs with the file's other imports, " +
+			want: "x.prague:6:1: error PRAGUEC0106: an `import` belongs with the file's other imports, " +
 				"above the first declaration; what a file depends on is a property of the whole " +
 				"file and not of the lines below it\n" +
 				"  |\n" +
@@ -1832,7 +1832,7 @@ func TestRenderOfAMisplacedAnnotationUnderlinesTheWholeAnnotation(t *testing.T) 
 	if bag.Len() != 1 {
 		t.Fatalf("got %d diagnostics, want 1:\n%s", bag.Len(), diag.RenderAll(f, bag))
 	}
-	want := "x.prague:3:1: error PROTOP0400: an annotation follows what it describes and there is " +
+	want := "x.prague:3:1: error PRAGUEC0400: an annotation follows what it describes and there is " +
 		"no before-slot; write this one after the declaration's name\n" +
 		"  |\n" +
 		"3 | [cs: DataCacheTopic(\"t\")]\n" +
@@ -1847,7 +1847,7 @@ func TestRenderOfAMisplacedAnnotationUnderlinesTheWholeAnnotation(t *testing.T) 
 //
 // The order is a consequence of the span rather than a preference: the whole
 // annotation is not known until its `]` is found, so the scan runs before the
-// report that underlines it, and the scan is what raises PROTOP0403. It is also
+// report that underlines it, and the scan is what raises PRAGUEC0403. It is also
 // the order a user wants -- the bracket that never closes is what has to be
 // fixed before where it belongs is worth discussing -- which is why it is
 // pinned here rather than left to fall out.
@@ -1882,12 +1882,12 @@ func TestAMisplacedAnnotationThatIsAlsoUnterminatedSaysBoth(t *testing.T) {
 		t.Fatalf("codes = %v, want %v:\n%s", got, want, diag.RenderAll(f, bag))
 	}
 	if underlined := f.Slice(bag.All()[0].Span); underlined != "[" {
-		t.Errorf("PROTOP0403 underlines %q, want the `[` that has to be closed", underlined)
+		t.Errorf("PRAGUEC0403 underlines %q, want the `[` that has to be closed", underlined)
 	}
 	if underlined := f.Slice(bag.All()[1].Span); underlined != "[cs: X = 1;\n}" {
-		t.Errorf("PROTOP0400 underlines %q, want how far the unclosed bracket reached", underlined)
+		t.Errorf("PRAGUEC0400 underlines %q, want how far the unclosed bracket reached", underlined)
 	}
-	wantRender := "x.prague:4:11: error PROTOP0400: an annotation follows what it describes and there is " +
+	wantRender := "x.prague:4:11: error PRAGUEC0400: an annotation follows what it describes and there is " +
 		"no before-slot; write this one after the member's tag\n" +
 		"  |\n" +
 		"4 |   int64 a [cs: X = 1;\n" +
@@ -2674,7 +2674,7 @@ table T
 //
 // The field's own doc comment says "Text is the slice of exactly this span, so
 // the two cannot drift", and internal/check leans on that sentence rather than
-// on a check of its own: PROTOP0317 and PROTOP0318 find the relation target by
+// on a check of its own: PRAGUEC0317 and PRAGUEC0318 find the relation target by
 // scanning Text for a byte offset and then adding that offset to TextSpan.Start.
 // If the two ever described different stretches of the file, the underline
 // would land somewhere in the file with nothing here objecting, and the only
@@ -2994,7 +2994,7 @@ view V of Outer
 // `of` -- with `x` left over and nowhere to put it.
 //
 // It is pinned as a position because that is the only place the two readings
-// differ. Both report one PROTOP0200 and neither parses, so a test that asked
+// differ. Both report one PRAGUEC0200 and neither parses, so a test that asked
 // only "is this an error" would pass under either. The rename reading stops at
 // the fourth word; the narrowing reading stops at the third. Dropping the
 // `asWord` half of the condition and keeping `run == 4` moves this column from
@@ -3345,7 +3345,7 @@ struct S
 	// describes, so a view member is fully read only once its annotations are;
 	// with the tag checked first, the `[` was not an `=`, the member fell
 	// through to the annotations, and the `=` after them was reported as a
-	// missing `;` -- two PROTOP0200 at one column, and the milestone's
+	// missing `;` -- two PRAGUEC0200 at one column, and the milestone's
 	// best-worded diagnostic never said.
 	f, file, bag = parse(t, `revision 1;
 namespace A;

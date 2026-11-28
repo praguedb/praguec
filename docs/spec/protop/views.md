@@ -18,9 +18,9 @@ Protobuf's answer to the same pressure is extension ranges: an owner reserves `e
 
 An index has two owners, and each writes its half where it owns it.
 
-**`[unique]` is the producer's, on the table or record field.** It says no two rows hold the same value. Only the producer writes the data, so only the producer can promise it, and it is written once for every consumer. A view member inherits it from the member it selects. On a view it is `PROTOP0333`.
+**`[unique]` is the producer's, on the table or record field.** It says no two rows hold the same value. Only the producer writes the data, so only the producer can promise it, and it is written once for every consumer. A view member inherits it from the member it selects. On a view it is `PRAGUEC0333`.
 
-**`[index]` is the consumer's, on the view member.** Which members a consumer looks rows up by depends on how it reads, and two consumers of one table read it differently, so the table carries no index (`PROTOP0331`). A bare `[index]` builds a unique index when the source member is `[unique]` and a many index otherwise. `[index(range)]` asks for an ordered index, legal on a number, a string, a time or an enum (`PROTOP0334` on anything else). `[index(many)]` asks for a many index over a unique member. A view cannot write `[index(unique)]`: that would be a consumer promising what the producer did not (`PROTOP0407`). One member takes one index (`PROTOP0332`).
+**`[index]` is the consumer's, on the view member.** Which members a consumer looks rows up by depends on how it reads, and two consumers of one table read it differently, so the table carries no index (`PRAGUEC0331`). A bare `[index]` builds a unique index when the source member is `[unique]` and a many index otherwise. `[index(range)]` asks for an ordered index, legal on a number, a string, a time or an enum (`PRAGUEC0334` on anything else). `[index(many)]` asks for a many index over a unique member. A view cannot write `[index(unique)]`: that would be a consumer promising what the producer did not (`PRAGUEC0407`). One member takes one index (`PRAGUEC0332`).
 
 ```protop
 table Show {

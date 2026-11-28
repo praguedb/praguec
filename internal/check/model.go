@@ -59,7 +59,7 @@ type File struct {
 	Source *source.File
 
 	// Namespace is the file's `namespace A.B.C;`, dotted. Every file has one:
-	// a file without is PROTOP0104 at the parser, and the checker does not run
+	// a file without is PRAGUEC0104 at the parser, and the checker does not run
 	// on a file that failed to parse.
 	Namespace string
 
@@ -263,7 +263,7 @@ type Member struct {
 	//
 	// A view member's tag is its source's. The view never has one of its own:
 	// only the source extends the tag space, which is section 5's whole
-	// argument and the reason a tag written in a view body is PROTOP0308.
+	// argument and the reason a tag written in a view body is PRAGUEC0308.
 	Tag uint64
 
 	// Parts are the members a composite key names, in the order it names them,
@@ -403,11 +403,11 @@ type Type struct {
 	Decl *Decl
 
 	// Args are a collection's arguments, resolved: one for a list, two for a
-	// map. Arity is the parser's check, PROTOP0306.
+	// map. Arity is the parser's check, PRAGUEC0306.
 	Args []Type
 
 	// Precision is the N of `decimal(N)` and 0 on everything else. A decimal
-	// without one is PROTOP0302 at the parser, so a resolved decimal always
+	// without one is PRAGUEC0302 at the parser, so a resolved decimal always
 	// carries a precision.
 	Precision uint64
 
@@ -423,7 +423,7 @@ type Type struct {
 // and tag 26 in the corpus is `list<Quote> quotes`.
 //
 // A map's element is its value. Nothing reaches that yet: `map` is
-// PROTOP0900 at the parser, so a file containing one never gets here.
+// PRAGUEC0900 at the parser, so a file containing one never gets here.
 //
 // Which is also why taking the last argument rather than the first is
 // untestable today. Every collection that arrives here is a `list`, which has
@@ -466,7 +466,7 @@ func (c Cardinality) String() string {
 // Relation is one `[references(T)]` resolved.
 type Relation struct {
 	// Target is the table the relation points at. A record has no identity and
-	// cannot be one, which is PROTOP0318.
+	// cannot be one, which is PRAGUEC0318.
 	Target *Decl
 
 	// Cardinality is derived from the declaring type's key, never declared.

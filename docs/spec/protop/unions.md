@@ -12,7 +12,7 @@ Three scalars join the set:
 
 A `uuid` header is different from a `uuid` member. Prague's `HeadersSerDe` writes a header `Guid` as its 16 `ToByteArray` bytes, and the Go and Rust runtimes read it that way.
 
-`raw` is only allowed as a union arm's payload (PROTOP0327). On a plain member it would be a hole in the contract that nothing checks.
+`raw` is only allowed as a union arm's payload (PRAGUEC0327). On a plain member it would be a hole in the contract that nothing checks.
 
 ## The integer ladder
 
@@ -34,7 +34,7 @@ the emitted types, not a different wire.
 An enum may name its backing: `enum Currency : uint16`. The backing must be
 one of the ladder's eight; the default, where no colon is written, is `int32`,
 and that is what every enum written before widening has. A member whose number
-does not fit the backing is PROTOP0328. On the wire a backed enum is its
+does not fit the backing is PRAGUEC0328. On the wire a backed enum is its
 number, exactly as before -- the backing is a fact about the emitted types and
 the widths they key with (`IDataCacheItem<ushort, ...>`), not about the bytes.
 
@@ -72,8 +72,8 @@ union SettingValue of SettingKind {
 On the wire it is a two-element array, `[kind, payload]`. That is the shape svc-bo-api's hand-written `SettingValue` formatter writes, and the shape a custom MessagePack-CSharp formatter writes for any tagged union. An arm without a payload writes nil in the second slot.
 
 Rules:
-- `of` names an enum: PROTOP0324.
-- Each arm names a member of that enum (PROTOP0325), at most once (PROTOP0326). The enum may have members that are not arms.
+- `of` names an enum: PRAGUEC0324.
+- Each arm names a member of that enum (PRAGUEC0325), at most once (PRAGUEC0326). The enum may have members that are not arms.
 - A union is referenced like a record, optionally (`SettingValue? value = 3;`), in lists, and so on.
 
 Emission:

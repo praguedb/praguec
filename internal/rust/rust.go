@@ -591,7 +591,7 @@ func TypeName(t check.Type) string {
 		if len(t.Args) == 1 {
 			name = "Vec<" + TypeName(t.Args[0]) + ">"
 		} else {
-			name = "()" // map: PROTOP0900, never reaches a backend.
+			name = "()" // map: PRAGUEC0900, never reaches a backend.
 		}
 	case check.TypeScalar:
 		name = rustScalars[t.Name]

@@ -76,7 +76,7 @@ func TestLexDoesNotJoinClosingAngles(t *testing.T) {
 // What the two new token kinds buy beyond the type syntax. Annotation contents
 // are scanned out of the token stream after the whole file is lexed, so a
 // character the lexer rejects is rejected even inside an annotation: before
-// `<` and `>` lexed, a C# attribute carrying a generic cost two PROTOP0003s.
+// `<` and `>` lexed, a C# attribute carrying a generic cost two PRAGUEC0003s.
 func TestLexAnnotationCarryingAGeneric(t *testing.T) {
 	_, toks := lex(t, "[cs: Foo<Bar>]")
 	assertKinds(t, kinds(toks),

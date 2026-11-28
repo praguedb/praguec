@@ -23,9 +23,15 @@ import "fmt"
 // when its milestone lands.
 type Code int
 
-// String renders the code in the stable PROTOP%04d form that appears in
+// String renders the code in the stable PRAGUEC%04d form that appears in
 // messages and in documentation.
-func (c Code) String() string { return fmt.Sprintf("PROTOP%04d", int(c)) }
+//
+// The prefix names the compiler, as CS does csc's and TS tsc's: the codes
+// are praguec's, and protop is the language they are about. It was PROTOP
+// until v0.1.0-rc.5 and changed before 0.1.0, the last point a change was
+// free; the numbers did not move, and docs/research and docs/adr keep the
+// old spelling as the record of their time.
+func (c Code) String() string { return fmt.Sprintf("PRAGUEC%04d", int(c)) }
 
 // Severity says what a diagnostic under this code does to the compile, and it
 // is a property of the code rather than of the place that raises it.
@@ -34,7 +40,7 @@ func (c Code) String() string { return fmt.Sprintf("PROTOP%04d", int(c)) }
 // editor filters on, what a build script greps for, as this file opens by
 // saying. A fact that stops the build where one stage reports it and is
 // advisory where another does is not one fact, and a user filtering on
-// PROTOP0303 has no way to say which of the two they meant. So the severity is
+// PRAGUEC0303 has no way to say which of the two they meant. So the severity is
 // written down once, beside the number: a shipped code keeps its number
 // forever, and it keeps this too.
 //

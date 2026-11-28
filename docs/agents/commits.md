@@ -48,7 +48,7 @@ or the wire bytes change. Below 1.0 a breaking change bumps the minor version.
 
 ```
 feat(rust): --emit plain targets prague-serde instead of the prague crate
-fix(check): PROTOP0328 reports the member, not the enum
+fix(check): PRAGUEC0328 reports the member, not the enum
 feat(syntax)!: enum backings take the uint names, not the C# ones
 
 BREAKING CHANGE: `enum X : ushort` is now `enum X : uint16`.

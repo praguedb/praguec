@@ -426,7 +426,7 @@ enum E { UNKNOWN = 0; }
 //
 // None is reachable from a schema: a backend runs only on a bag with no
 // errors, and each of these states is an error the checker has already
-// reported -- an unresolved view source is PROTOP0205, an unresolved alias
+// reported -- an unresolved view source is PRAGUEC0205, an unresolved alias
 // target and an unresolved type name are diagnosed the same way. They exist so
 // the functions are total rather than to describe a real case, and they are
 // pinned because a branch nobody exercises is a branch nobody notices going
@@ -457,7 +457,7 @@ func TestTheEmittersTotalityGuards(t *testing.T) {
 
 // modifiers is total: a view whose source did not resolve still returns a
 // shape. No schema reaches a backend in that state -- an unresolved view source
-// is PROTOP0205, an error, and bag.HasErrors stops emission -- so no fixture
+// is PRAGUEC0205, an error, and bag.HasErrors stops emission -- so no fixture
 // can produce it and the branch is called directly.
 //
 // A defensive branch nobody exercises is a branch nobody notices going wrong.

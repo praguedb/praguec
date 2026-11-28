@@ -29,7 +29,7 @@ A view member with no doc of its own takes its source member's, since it is the 
 
 Two warnings, which do not stop the schema, as they do not stop C#'s compiler:
 
-- `PROTOP0408`: the comment uses tags and is not well-formed XML. C# drops it from its doc file; Go and Rust get its text with the tags removed. Escape `<` and `&` as `&lt;` and `&amp;`, and write a generic `cref` as `List{T}`.
-- `PROTOP0409`: the comment documents nothing. It sits above a `revision`, a `namespace`, an `import`, a `reserved` line or a closing brace, or something detaches it from what follows.
+- `PRAGUEC0408`: the comment uses tags and is not well-formed XML. C# drops it from its doc file; Go and Rust get its text with the tags removed. Escape `<` and `&` as `&lt;` and `&amp;`, and write a generic `cref` as `List{T}`.
+- `PRAGUEC0409`: the comment documents nothing. It sits above a `revision`, a `namespace`, an `import`, a `reserved` line or a closing brace, or something detaches it from what follows.
 
 Docs mean nothing on the wire, and `praguec breaking` ignores them.

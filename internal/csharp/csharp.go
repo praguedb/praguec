@@ -237,7 +237,7 @@ func modifiers(d *check.Decl) string {
 	if k == check.DeclView {
 		if d.Of == nil {
 			// A view whose source did not resolve never reaches a backend:
-			// PROTOP0205 is an error and bag.HasErrors stops emission. Written
+			// PRAGUEC0205 is an error and bag.HasErrors stops emission. Written
 			// so the function is total rather than to describe a real case.
 			return "public sealed partial class"
 		}

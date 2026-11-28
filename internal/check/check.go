@@ -287,7 +287,7 @@ func (c *checker) declareOne(w *fileWork, d syntax.Decl) *declWork {
 	return dw
 }
 
-// warnKeepCase raises PROTOP0330 for every name under [keep_case] the Go
+// warnKeepCase raises PRAGUEC0330 for every name under [keep_case] the Go
 // emission cannot carry verbatim: a written spelling whose first rune is
 // lower-case. Go spells its default there -- an unexported Go field would be
 // invisible to the decoder, and [keep_case] cannot buy what the language's
@@ -557,7 +557,7 @@ func (c *checker) resolveAlias(w *fileWork, dw *declWork, mw *memberWork, a *syn
 func (c *checker) resolveViewSource(w *fileWork, dw *declWork) {
 	name := dw.view.Source
 	if name.Text == "" {
-		return // the parser reported the view as sourceless, PROTOP0203
+		return // the parser reported the view as sourceless, PRAGUEC0203
 	}
 	src, ok := w.file.scope[name.Text]
 	if !ok {
@@ -793,7 +793,7 @@ func isPart(part, fk *Member) bool {
 }
 
 // isRelation reports whether an unprefixed annotation is protop's `references`.
-// Anything else unprefixed is PROTOP0402 at the parser, where the set is
+// Anything else unprefixed is PRAGUEC0402 at the parser, where the set is
 // checked; this only has to tell the relation apart from the rest of a set that
 // will grow.
 func isRelation(a *syntax.Annotation) bool {
@@ -810,8 +810,8 @@ func isRelation(a *syntax.Annotation) bool {
 // TextSpan, so an offset into the one is an offset into the other, and the two
 // cannot drift apart without the parser changing both.
 //
-// Which is what lets PROTOP0317 and PROTOP0318 underline the name they are
-// about. PROTOP0404 still underlines the whole bracket, and rightly: there the
+// Which is what lets PRAGUEC0317 and PRAGUEC0318 underline the name they are
+// about. PRAGUEC0404 still underlines the whole bracket, and rightly: there the
 // annotation has no target to point at -- that is the mistake.
 func relationTarget(a *syntax.Annotation) (string, source.Span, bool) {
 	text := a.Text

@@ -157,7 +157,7 @@ func assertCodes(t *testing.T, bag *diag.Bag, want ...diag.Code) {
 // of its codes are raised at an import's span, and a span that is wrong --
 // collapsed to nothing, or sitting on the import above the one at fault --
 // paints the caret under the wrong line while every code sequence in this file
-// stays green. Measured: collapsing PROTOP0108's span inside Bag.add failed
+// stays green. Measured: collapsing PRAGUEC0108's span inside Bag.add failed
 // nothing in the repo before this existed.
 //
 // The file comes off the diagnostic and not off the fixture. The loader is the
@@ -311,7 +311,7 @@ func TestTheRootsAreSearchedInTheOrderGiven(t *testing.T) {
 	}
 }
 
-// Two roots providing one import string is PROTOP0108 and not a silent
+// Two roots providing one import string is PRAGUEC0108 and not a silent
 // first-wins. Which root *should* win is #48, human-in-the-loop and open, so
 // the loader reports the ambiguity and ranks nothing; the message names every
 // file it found so that the user can see what they would be choosing between.
@@ -330,7 +330,7 @@ func TestTwoRootsProvidingOneImportIsDiagnosed(t *testing.T) {
 	// The two paths, and then the half of the sentence that is the reason.
 	// Naming the roots alone left everything after the semicolon unheld:
 	// truncating the message there failed nothing in the repo. That tail is
-	// the whole point of PROTOP0108 -- the loader always HAS a file it could
+	// the whole point of PRAGUEC0108 -- the loader always HAS a file it could
 	// take, and what it is reporting is that which root should win is
 	// praguedb/praguec#48 and unsettled. A build whose
 	// meaning rests on an open question should say so, and if that clause
@@ -430,7 +430,7 @@ func TestAnAmbiguousImportIsReportedOnce(t *testing.T) {
 // The key is the import string as written -- check.FileSet's contract, which
 // this package does not get to change -- so the two are different keys by
 // construction, and both have to be in the set or the checker raises
-// PROTOP0107 for a file the loader opened. What must not happen twice is the
+// PRAGUEC0107 for a file the loader opened. What must not happen twice is the
 // *load*: a second read and parse would be two files to the checker, and every
 // declaration in it would be emitted twice under two names.
 func TestOneFileReachedUnderTwoImportStringsIsOneUnitUnderBoth(t *testing.T) {
@@ -486,7 +486,7 @@ func TestOneFileReachedUnderTwoImportStringsIsOneUnitUnderBoth(t *testing.T) {
 //     goes looking for three directories.
 //   - search's seen[abs], which is what keeps `one` and an absolute spelling of
 //     `one` -- which no amount of cleaning makes equal -- from providing one
-//     file twice. Without it this is a spurious PROTOP0108 on a command line
+//     file twice. Without it this is a spurious PRAGUEC0108 on a command line
 //     that named one directory.
 func TestOneRootGivenTwiceIsNotAnAmbiguity(t *testing.T) {
 	dir := plant(t,
@@ -508,7 +508,7 @@ func TestOneRootGivenTwiceIsNotAnAmbiguity(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// The import that is there resolved once: no PROTOP0108.
+	// The import that is there resolved once: no PRAGUEC0108.
 	// Three spellings of one directory are one root, and so one diagnostic.
 	assertCodes(t, &bag, diag.ImportNotFound)
 	// And the import that is not there says it looked in one directory, twice
@@ -718,7 +718,7 @@ func TestADiagnosticNamesTheFileThatWroteTheImport(t *testing.T) {
 //
 // What is underlined is the import statement entire, `;` included, rather than
 // the string inside it. That is deliberate, and it is the other side of the
-// rule PROTOP0204 and PROTOP0317 were narrowed to in #57: a span covers a
+// rule PRAGUEC0204 and PRAGUEC0317 were narrowed to in #57: a span covers a
 // container only when the container is what is wrong. There the fault was one
 // name inside a declaration or an annotation that was otherwise fine, so the
 // caret went under the name. Here the whole statement is what praguec could
@@ -859,7 +859,7 @@ func TestAnInputUnderNoRootKeepsItsOwnPath(t *testing.T) {
 
 // The set the loader builds is the set the checker reads: an import resolves
 // against the map keys, so a loader that keyed them differently would produce
-// PROTOP0107 for a file it had just opened. This is the seam M4 left and M6
+// PRAGUEC0107 for a file it had just opened. This is the seam M4 left and M6
 // fills, and nothing else in either suite crosses it.
 //
 // The invariant is not "the canonical spelling is in the set". It is that
@@ -901,7 +901,7 @@ func TestTheSetTheLoaderBuildsIsTheSetTheCheckerReads(t *testing.T) {
 	// Nothing here says `./b.prague` is a legal import string. Whether a
 	// non-canonical spelling should be rejected outright is a language
 	// question, unruled; what is ruled is that a *resolved* import is in the
-	// set, so that the answer to that question is never "PROTOP0107, for a
+	// set, so that the answer to that question is never "PRAGUEC0107, for a
 	// file that is on disk and already loaded".
 	t.Run("two spellings of one path", func(t *testing.T) {
 		for _, alias := range []string{"./b.prague", "sub/../b.prague"} {

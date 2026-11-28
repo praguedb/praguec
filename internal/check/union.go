@@ -62,7 +62,7 @@ func (c *checker) resolveUnion(w *fileWork, dw *declWork) {
 	}
 }
 
-// rejectRaw raises PROTOP0327 for a `raw` anywhere in t: everywhere but a union
+// rejectRaw raises PRAGUEC0327 for a `raw` anywhere in t: everywhere but a union
 // arm's own payload, which does not come through here.
 func rejectRaw(w *fileWork, t Type) {
 	if t.Kind == TypeScalar && t.Name == "raw" {

@@ -977,7 +977,7 @@ func (p *parser) parseField() *Field {
 
 // annotationsPrecedeTag looks past the annotations at the cursor, the way
 // scanAnnotation counts them, and reports whether a `=` follows -- annotations
-// written before a tag, which is PROTOP0400 -- or whether they never close,
+// written before a tag, which is PRAGUEC0400 -- or whether they never close,
 // which that path reports too. Otherwise they end a field that has no tag.
 func (p *parser) annotationsPrecedeTag() bool {
 	i := 0
@@ -1202,7 +1202,7 @@ func (p *parser) scanAnnotation(open Token) (text, whole source.Span, ok bool) {
 // Which is why the scan runs before the report rather than after it: the whole
 // bracket is not known until its `]` is found. The visible consequence is the
 // order of two diagnostics about one `[`. An annotation that is both misplaced
-// and unterminated now reports PROTOP0403 first, and that is the better order
+// and unterminated now reports PRAGUEC0403 first, and that is the better order
 // anyway -- the bracket that never closes is what has to be fixed before the
 // question of where it belongs is worth asking, and it is also why the
 // misplaced report underlines everything the scan swallowed.

@@ -480,7 +480,7 @@ func TypeName(t check.Type) string {
 		if len(t.Args) == 1 {
 			return "[]" + TypeName(t.Args[0])
 		}
-		name = "any" // map: PROTOP0900, never reaches a backend.
+		name = "any" // map: PRAGUEC0900, never reaches a backend.
 	case check.TypeScalar:
 		name = goScalars[t.Name]
 		if name == "" {

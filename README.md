@@ -94,8 +94,8 @@ plain text escaped and wrapped in `<summary>`. Rust gets Markdown (`<c>` a
 code span, `<code>` a `text` block, a `cref` an intra-doc link). Go gets
 plain text in godoc's syntax. In both, the summary comes first, because
 rustdoc and godoc read the first line or sentence as the synopsis. A doc
-that is not well-formed XML (PROTOP0408) or that documents nothing
-(PROTOP0409) warns and does not stop the build. See
+that is not well-formed XML (PRAGUEC0408) or that documents nothing
+(PRAGUEC0409) warns and does not stop the build. See
 [docs/spec/protop/doc-comments.md](docs/spec/protop/doc-comments.md).
 
 `--views=false` drops every view, any view-only file, and the `use` lines
@@ -145,19 +145,19 @@ compile.
 
 | Code | Change | Level |
 |---|---|---|
-| PROTOP1000 | declaration removed | source |
-| PROTOP1001 | declaration changed kind (table to record, ...) | wire |
-| PROTOP1002 | field removed (the message says to reserve the tag) | source |
-| PROTOP1003 | type at a tag changed | wire |
-| PROTOP1004 | `T` widened to `T?` | wire |
-| PROTOP1005 | field renamed | source |
-| PROTOP1006 | field moved to another tag | wire |
-| PROTOP1007 | reserved tag no longer reserved | wire |
-| PROTOP1008 | key changed | wire |
-| PROTOP1009 / 1010 / 1011 | enum arm removed / renumbered / renamed | wire / wire / source |
-| PROTOP1012 | enum backing changed | wire |
-| PROTOP1013 / 1014 / 1015 | union arm removed / arm type changed / discriminant changed | wire |
-| PROTOP1016 | `header` or `from_timestamp` source changed | wire |
+| PRAGUEC1000 | declaration removed | source |
+| PRAGUEC1001 | declaration changed kind (table to record, ...) | wire |
+| PRAGUEC1002 | field removed (the message says to reserve the tag) | source |
+| PRAGUEC1003 | type at a tag changed | wire |
+| PRAGUEC1004 | `T` widened to `T?` | wire |
+| PRAGUEC1005 | field renamed | source |
+| PRAGUEC1006 | field moved to another tag | wire |
+| PRAGUEC1007 | reserved tag no longer reserved | wire |
+| PRAGUEC1008 | key changed | wire |
+| PRAGUEC1009 / 1010 / 1011 | enum arm removed / renumbered / renamed | wire / wire / source |
+| PRAGUEC1012 | enum backing changed | wire |
+| PRAGUEC1013 / 1014 / 1015 | union arm removed / arm type changed / discriminant changed | wire |
+| PRAGUEC1016 | `header` or `from_timestamp` source changed | wire |
 
 Additions never break: new tags, declarations, enum arms and reservations,
 and `T?` narrowed to `T`. Views are not compared, because a view belongs to

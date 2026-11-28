@@ -378,7 +378,7 @@ func TestTheManifestMatchesTheShapeItsDocumentationShows(t *testing.T) {
 // compares runCLI's answer against those same constants, so the oracle only
 // ever asked the implementation whether it agreed with itself. Setting
 // exitDiags to 0 left all seven packages green while `praguec check` printed
-// PROTOP0300 and exited 0, which is a CI job that passes on every schema
+// PRAGUEC0300 and exited 0, which is a CI job that passes on every schema
 // praguec rejects.
 //
 // So the numbers are literals here, for the reason diag's wantCodeNumbers
@@ -476,11 +476,11 @@ func TestTheSameFileIsCleanOnceItsRootIsGiven(t *testing.T) {
 func TestACheckerDiagnosticIsWhatDecidesTheExitCode(t *testing.T) {
 	for _, tc := range []struct{ name, code, text string }{
 		{
-			"a type that resolves to nothing", "PROTOP0311",
+			"a type that resolves to nothing", "PRAGUEC0311",
 			"revision 1;\nnamespace A;\nstruct S {\n  Nope id = 1;\n}\n",
 		},
 		{
-			"a view selecting one member twice", "PROTOP0303",
+			"a view selecting one member twice", "PRAGUEC0303",
 			"revision 1;\nnamespace A;\ntable T {\n  key int64 id = 1;\n  string s = 2;\n}\nview V of T {\n  s as a;\n  s as b;\n}\n",
 		},
 	} {
@@ -626,7 +626,7 @@ func TestTheErrorFormatFlagPicksTheRenderer(t *testing.T) {
 	broken := writeTemp(t, "broken.prague", "revision 1;\nnamespace A;\nstruct S {\n  int64 id = 0;\n}\n")
 
 	def := stderrOf(t, "check", broken)
-	if !strings.Contains(def, "broken.prague:4:14: error PROTOP0300: ") {
+	if !strings.Contains(def, "broken.prague:4:14: error PRAGUEC0300: ") {
 		t.Errorf("the default format is not the caret form:\n%s", def)
 	}
 	if !strings.Contains(def, "^") {
@@ -634,7 +634,7 @@ func TestTheErrorFormatFlagPicksTheRenderer(t *testing.T) {
 	}
 
 	msvs := stderrOf(t, "check", "--error-format=msvs", broken)
-	if !strings.Contains(msvs, "broken.prague(4,14): error PROTOP0300: ") {
+	if !strings.Contains(msvs, "broken.prague(4,14): error PRAGUEC0300: ") {
 		t.Errorf("--error-format=msvs is not MSBuild's form:\n%s", msvs)
 	}
 	if strings.Contains(msvs, "^") {
@@ -642,7 +642,7 @@ func TestTheErrorFormatFlagPicksTheRenderer(t *testing.T) {
 	}
 
 	// And the flag is the only difference: the same code, in the same place.
-	if strings.Contains(def, "PROTOP0300") != strings.Contains(msvs, "PROTOP0300") {
+	if strings.Contains(def, "PRAGUEC0300") != strings.Contains(msvs, "PRAGUEC0300") {
 		t.Error("the two formats do not report the same diagnostic")
 	}
 }

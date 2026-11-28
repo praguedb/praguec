@@ -15,7 +15,7 @@
 > unions in any form other than §9's `[kind, payload]` (`IBaseLiveData`'s 19
 > arms), a temporal type (the corpus and this
 > document both carry instants as `int64`), and what a `map` means. §1 spells the map syntax and reserves it —
-> praguec parses one in full and reports `PROTOP0900` against it — but its key
+> praguec parses one in full and reports `PRAGUEC0900` against it — but its key
 > types, its wire form, and whether an absent map and an empty one are the same
 > thing are all open. The scalar set's widening is settled: §9 carries the
 > full integer ladder, and `enum : scalar` backings beside it; whether further

@@ -25,96 +25,96 @@ var wantCodeNumbers = []struct {
 	code Code
 	want string
 }{
-	{"UnterminatedBlockComment", UnterminatedBlockComment, "PROTOP0001"},
-	{"UnterminatedString", UnterminatedString, "PROTOP0002"},
-	{"UnexpectedCharacter", UnexpectedCharacter, "PROTOP0003"},
-	{"IntegerOutOfRange", IntegerOutOfRange, "PROTOP0004"},
+	{"UnterminatedBlockComment", UnterminatedBlockComment, "PRAGUEC0001"},
+	{"UnterminatedString", UnterminatedString, "PRAGUEC0002"},
+	{"UnexpectedCharacter", UnexpectedCharacter, "PRAGUEC0003"},
+	{"IntegerOutOfRange", IntegerOutOfRange, "PRAGUEC0004"},
 
-	{"MissingRevision", MissingRevision, "PROTOP0100"},
-	{"RevisionNotFirst", RevisionNotFirst, "PROTOP0101"},
-	{"UnsupportedRevision", UnsupportedRevision, "PROTOP0102"},
-	{"DuplicateRevision", DuplicateRevision, "PROTOP0103"},
-	{"MissingNamespace", MissingNamespace, "PROTOP0104"},
-	{"DuplicateNamespace", DuplicateNamespace, "PROTOP0105"},
-	{"ImportNotInHeader", ImportNotInHeader, "PROTOP0106"},
-	{"ImportNotFound", ImportNotFound, "PROTOP0107"},
-	{"ImportAmbiguous", ImportAmbiguous, "PROTOP0108"},
+	{"MissingRevision", MissingRevision, "PRAGUEC0100"},
+	{"RevisionNotFirst", RevisionNotFirst, "PRAGUEC0101"},
+	{"UnsupportedRevision", UnsupportedRevision, "PRAGUEC0102"},
+	{"DuplicateRevision", DuplicateRevision, "PRAGUEC0103"},
+	{"MissingNamespace", MissingNamespace, "PRAGUEC0104"},
+	{"DuplicateNamespace", DuplicateNamespace, "PRAGUEC0105"},
+	{"ImportNotInHeader", ImportNotInHeader, "PRAGUEC0106"},
+	{"ImportNotFound", ImportNotFound, "PRAGUEC0107"},
+	{"ImportAmbiguous", ImportAmbiguous, "PRAGUEC0108"},
 
-	{"UnexpectedToken", UnexpectedToken, "PROTOP0200"},
-	{"UnknownDeclaration", UnknownDeclaration, "PROTOP0201"},
-	{"KeyNotAllowed", KeyNotAllowed, "PROTOP0202"},
-	{"ViewSourceMissing", ViewSourceMissing, "PROTOP0203"},
-	{"DuplicateDeclaration", DuplicateDeclaration, "PROTOP0204"},
-	{"ViewSourceNotFound", ViewSourceNotFound, "PROTOP0205"},
-	{"ViewSourceNotSelectable", ViewSourceNotSelectable, "PROTOP0206"},
-	{"BuiltinTypeDeclared", BuiltinTypeDeclared, "PROTOP0207"},
-	{"EnumBackingNotInteger", EnumBackingNotInteger, "PROTOP0208"},
+	{"UnexpectedToken", UnexpectedToken, "PRAGUEC0200"},
+	{"UnknownDeclaration", UnknownDeclaration, "PRAGUEC0201"},
+	{"KeyNotAllowed", KeyNotAllowed, "PRAGUEC0202"},
+	{"ViewSourceMissing", ViewSourceMissing, "PRAGUEC0203"},
+	{"DuplicateDeclaration", DuplicateDeclaration, "PRAGUEC0204"},
+	{"ViewSourceNotFound", ViewSourceNotFound, "PRAGUEC0205"},
+	{"ViewSourceNotSelectable", ViewSourceNotSelectable, "PRAGUEC0206"},
+	{"BuiltinTypeDeclared", BuiltinTypeDeclared, "PRAGUEC0207"},
+	{"EnumBackingNotInteger", EnumBackingNotInteger, "PRAGUEC0208"},
 
-	{"TagOutOfRange", TagOutOfRange, "PROTOP0300"},
-	{"PrecisionNotAllowed", PrecisionNotAllowed, "PROTOP0301"},
-	{"PrecisionRequired", PrecisionRequired, "PROTOP0302"},
-	{"DuplicateTag", DuplicateTag, "PROTOP0303"},
-	{"TagIsReserved", TagIsReserved, "PROTOP0304"},
-	{"ReservedRangeReversed", ReservedRangeReversed, "PROTOP0305"},
-	{"TypeArgumentCountWrong", TypeArgumentCountWrong, "PROTOP0306"},
-	{"TypeArgumentsNotAllowed", TypeArgumentsNotAllowed, "PROTOP0307"},
-	{"TagInViewMember", TagInViewMember, "PROTOP0308"},
-	{"ScalarInViewMember", ScalarInViewMember, "PROTOP0309"},
-	{"DuplicateMember", DuplicateMember, "PROTOP0310"},
-	{"UnknownType", UnknownType, "PROTOP0311"},
-	{"NoSuchMember", NoSuchMember, "PROTOP0312"},
-	{"NarrowingNotAView", NarrowingNotAView, "PROTOP0313"},
-	{"NarrowingSourceMismatch", NarrowingSourceMismatch, "PROTOP0314"},
-	{"AliasTargetNotFound", AliasTargetNotFound, "PROTOP0315"},
-	{"CompositeKeyPartNotFound", CompositeKeyPartNotFound, "PROTOP0316"},
-	{"RelationTargetNotFound", RelationTargetNotFound, "PROTOP0317"},
-	{"RelationTargetNotATable", RelationTargetNotATable, "PROTOP0318"},
-	{"EnrichmentOutsideTable", EnrichmentOutsideTable, "PROTOP0319"},
-	{"HeaderTypeUnsupported", HeaderTypeUnsupported, "PROTOP0320"},
-	{"TimestampTypeUnsupported", TimestampTypeUnsupported, "PROTOP0321"},
-	{"ConflictingEnrichment", ConflictingEnrichment, "PROTOP0322"},
-	{"FieldWithoutTag", FieldWithoutTag, "PROTOP0323"},
-	{"UnionOfNotAnEnum", UnionOfNotAnEnum, "PROTOP0324"},
-	{"NoSuchArm", NoSuchArm, "PROTOP0325"},
-	{"DuplicateArm", DuplicateArm, "PROTOP0326"},
-	{"RawOutsideUnion", RawOutsideUnion, "PROTOP0327"},
-	{"EnumMemberOutOfRange", EnumMemberOutOfRange, "PROTOP0328"},
-	{"KeepCaseSpellingNotKept", KeepCaseSpellingNotKept, "PROTOP0330"},
-	{"UnionDiscriminantTooWide", UnionDiscriminantTooWide, "PROTOP0329"},
-	{"IndexOutsideView", IndexOutsideView, "PROTOP0331"},
-	{"DuplicateIndex", DuplicateIndex, "PROTOP0332"},
-	{"UniqueOutsideSource", UniqueOutsideSource, "PROTOP0333"},
-	{"IndexTypeUnsupported", IndexTypeUnsupported, "PROTOP0334"},
+	{"TagOutOfRange", TagOutOfRange, "PRAGUEC0300"},
+	{"PrecisionNotAllowed", PrecisionNotAllowed, "PRAGUEC0301"},
+	{"PrecisionRequired", PrecisionRequired, "PRAGUEC0302"},
+	{"DuplicateTag", DuplicateTag, "PRAGUEC0303"},
+	{"TagIsReserved", TagIsReserved, "PRAGUEC0304"},
+	{"ReservedRangeReversed", ReservedRangeReversed, "PRAGUEC0305"},
+	{"TypeArgumentCountWrong", TypeArgumentCountWrong, "PRAGUEC0306"},
+	{"TypeArgumentsNotAllowed", TypeArgumentsNotAllowed, "PRAGUEC0307"},
+	{"TagInViewMember", TagInViewMember, "PRAGUEC0308"},
+	{"ScalarInViewMember", ScalarInViewMember, "PRAGUEC0309"},
+	{"DuplicateMember", DuplicateMember, "PRAGUEC0310"},
+	{"UnknownType", UnknownType, "PRAGUEC0311"},
+	{"NoSuchMember", NoSuchMember, "PRAGUEC0312"},
+	{"NarrowingNotAView", NarrowingNotAView, "PRAGUEC0313"},
+	{"NarrowingSourceMismatch", NarrowingSourceMismatch, "PRAGUEC0314"},
+	{"AliasTargetNotFound", AliasTargetNotFound, "PRAGUEC0315"},
+	{"CompositeKeyPartNotFound", CompositeKeyPartNotFound, "PRAGUEC0316"},
+	{"RelationTargetNotFound", RelationTargetNotFound, "PRAGUEC0317"},
+	{"RelationTargetNotATable", RelationTargetNotATable, "PRAGUEC0318"},
+	{"EnrichmentOutsideTable", EnrichmentOutsideTable, "PRAGUEC0319"},
+	{"HeaderTypeUnsupported", HeaderTypeUnsupported, "PRAGUEC0320"},
+	{"TimestampTypeUnsupported", TimestampTypeUnsupported, "PRAGUEC0321"},
+	{"ConflictingEnrichment", ConflictingEnrichment, "PRAGUEC0322"},
+	{"FieldWithoutTag", FieldWithoutTag, "PRAGUEC0323"},
+	{"UnionOfNotAnEnum", UnionOfNotAnEnum, "PRAGUEC0324"},
+	{"NoSuchArm", NoSuchArm, "PRAGUEC0325"},
+	{"DuplicateArm", DuplicateArm, "PRAGUEC0326"},
+	{"RawOutsideUnion", RawOutsideUnion, "PRAGUEC0327"},
+	{"EnumMemberOutOfRange", EnumMemberOutOfRange, "PRAGUEC0328"},
+	{"KeepCaseSpellingNotKept", KeepCaseSpellingNotKept, "PRAGUEC0330"},
+	{"UnionDiscriminantTooWide", UnionDiscriminantTooWide, "PRAGUEC0329"},
+	{"IndexOutsideView", IndexOutsideView, "PRAGUEC0331"},
+	{"DuplicateIndex", DuplicateIndex, "PRAGUEC0332"},
+	{"UniqueOutsideSource", UniqueOutsideSource, "PRAGUEC0333"},
+	{"IndexTypeUnsupported", IndexTypeUnsupported, "PRAGUEC0334"},
 
-	{"AnnotationNotAllowed", AnnotationNotAllowed, "PROTOP0400"},
-	{"UnknownAnnotationPrefix", UnknownAnnotationPrefix, "PROTOP0401"},
-	{"UnknownAnnotation", UnknownAnnotation, "PROTOP0402"},
-	{"UnterminatedAnnotation", UnterminatedAnnotation, "PROTOP0403"},
-	{"MalformedRelation", MalformedRelation, "PROTOP0404"},
-	{"MalformedHeader", MalformedHeader, "PROTOP0405"},
-	{"MalformedFromTimestamp", MalformedFromTimestamp, "PROTOP0406"},
-	{"MalformedIndex", MalformedIndex, "PROTOP0407"},
-	{"MalformedDocComment", MalformedDocComment, "PROTOP0408"},
-	{"OrphanDocComment", OrphanDocComment, "PROTOP0409"},
-	{"DeclarationRemoved", DeclarationRemoved, "PROTOP1000"},
-	{"DeclarationKindChanged", DeclarationKindChanged, "PROTOP1001"},
-	{"FieldRemoved", FieldRemoved, "PROTOP1002"},
-	{"FieldTypeChanged", FieldTypeChanged, "PROTOP1003"},
-	{"FieldPresenceWidened", FieldPresenceWidened, "PROTOP1004"},
-	{"FieldRenamed", FieldRenamed, "PROTOP1005"},
-	{"FieldTagChanged", FieldTagChanged, "PROTOP1006"},
-	{"ReservationRemoved", ReservationRemoved, "PROTOP1007"},
-	{"KeyChanged", KeyChanged, "PROTOP1008"},
-	{"EnumMemberRemoved", EnumMemberRemoved, "PROTOP1009"},
-	{"EnumMemberRenumbered", EnumMemberRenumbered, "PROTOP1010"},
-	{"EnumMemberRenamed", EnumMemberRenamed, "PROTOP1011"},
-	{"EnumBackingChanged", EnumBackingChanged, "PROTOP1012"},
-	{"UnionArmRemoved", UnionArmRemoved, "PROTOP1013"},
-	{"UnionArmTypeChanged", UnionArmTypeChanged, "PROTOP1014"},
-	{"UnionDiscriminantChanged", UnionDiscriminantChanged, "PROTOP1015"},
-	{"EnrichmentChanged", EnrichmentChanged, "PROTOP1016"},
+	{"AnnotationNotAllowed", AnnotationNotAllowed, "PRAGUEC0400"},
+	{"UnknownAnnotationPrefix", UnknownAnnotationPrefix, "PRAGUEC0401"},
+	{"UnknownAnnotation", UnknownAnnotation, "PRAGUEC0402"},
+	{"UnterminatedAnnotation", UnterminatedAnnotation, "PRAGUEC0403"},
+	{"MalformedRelation", MalformedRelation, "PRAGUEC0404"},
+	{"MalformedHeader", MalformedHeader, "PRAGUEC0405"},
+	{"MalformedFromTimestamp", MalformedFromTimestamp, "PRAGUEC0406"},
+	{"MalformedIndex", MalformedIndex, "PRAGUEC0407"},
+	{"MalformedDocComment", MalformedDocComment, "PRAGUEC0408"},
+	{"OrphanDocComment", OrphanDocComment, "PRAGUEC0409"},
+	{"DeclarationRemoved", DeclarationRemoved, "PRAGUEC1000"},
+	{"DeclarationKindChanged", DeclarationKindChanged, "PRAGUEC1001"},
+	{"FieldRemoved", FieldRemoved, "PRAGUEC1002"},
+	{"FieldTypeChanged", FieldTypeChanged, "PRAGUEC1003"},
+	{"FieldPresenceWidened", FieldPresenceWidened, "PRAGUEC1004"},
+	{"FieldRenamed", FieldRenamed, "PRAGUEC1005"},
+	{"FieldTagChanged", FieldTagChanged, "PRAGUEC1006"},
+	{"ReservationRemoved", ReservationRemoved, "PRAGUEC1007"},
+	{"KeyChanged", KeyChanged, "PRAGUEC1008"},
+	{"EnumMemberRemoved", EnumMemberRemoved, "PRAGUEC1009"},
+	{"EnumMemberRenumbered", EnumMemberRenumbered, "PRAGUEC1010"},
+	{"EnumMemberRenamed", EnumMemberRenamed, "PRAGUEC1011"},
+	{"EnumBackingChanged", EnumBackingChanged, "PRAGUEC1012"},
+	{"UnionArmRemoved", UnionArmRemoved, "PRAGUEC1013"},
+	{"UnionArmTypeChanged", UnionArmTypeChanged, "PRAGUEC1014"},
+	{"UnionDiscriminantChanged", UnionDiscriminantChanged, "PRAGUEC1015"},
+	{"EnrichmentChanged", EnrichmentChanged, "PRAGUEC1016"},
 
-	{"NotYetImplemented", NotYetImplemented, "PROTOP0900"},
+	{"NotYetImplemented", NotYetImplemented, "PRAGUEC0900"},
 }
 
 // A code keeps its number, and a number names one fact. Both halves matter: a
@@ -364,7 +364,7 @@ var wantCodeSeverities = []struct {
 //
 // The collision check is the whole of what holds the table's CODE column, and
 // it needs to be, because the want column cannot hold it. Over in the number
-// table each row carries a literal -- "PROTOP0304" -- so pointing a row's code
+// table each row carries a literal -- "PRAGUEC0304" -- so pointing a row's code
 // at the wrong constant is caught by the row itself. Here every row's
 // answer is the same word, Error, so the want column carries no identity at
 // all: swap a row's code for another code and the row still passes. Two edits
@@ -487,11 +487,11 @@ func TestRaiseTakesTheSeverityFromTheCode(t *testing.T) {
 }
 
 func TestCodeString(t *testing.T) {
-	if got := UnterminatedBlockComment.String(); got != "PROTOP0001" {
-		t.Errorf("got %q, want PROTOP0001", got)
+	if got := UnterminatedBlockComment.String(); got != "PRAGUEC0001" {
+		t.Errorf("got %q, want PRAGUEC0001", got)
 	}
-	if got := NotYetImplemented.String(); got != "PROTOP0900" {
-		t.Errorf("got %q, want PROTOP0900", got)
+	if got := NotYetImplemented.String(); got != "PRAGUEC0900" {
+		t.Errorf("got %q, want PRAGUEC0900", got)
 	}
 }
 
@@ -500,7 +500,7 @@ func TestRenderUnderlinesTheSpan(t *testing.T) {
 	var b Bag
 	b.Raise(TagOutOfRange, source.Span{Start: 40, End: 41}, "field tag must be greater than 0")
 
-	want := "prague.prague:3:14: error PROTOP0300: field tag must be greater than 0\n" +
+	want := "prague.prague:3:14: error PRAGUEC0300: field tag must be greater than 0\n" +
 		"  |\n" +
 		"3 |   int64 id = 0;\n" +
 		"  |              ^"
@@ -514,7 +514,7 @@ func TestRenderClampsAMultiLineSpanToItsFirstLine(t *testing.T) {
 	var b Bag
 	b.Raise(UnterminatedBlockComment, source.Span{Start: 0, End: source.Pos(len(f.Text))}, "unterminated block comment")
 
-	want := "x.prague:1:1: error PROTOP0001: unterminated block comment\n" +
+	want := "x.prague:1:1: error PRAGUEC0001: unterminated block comment\n" +
 		"  |\n" +
 		"1 | /* forever\n" +
 		"  | ^^^^^^^^^^"
@@ -528,7 +528,7 @@ func TestRenderOfAnEmptyLineIsTheHeadlineAlone(t *testing.T) {
 	var b Bag
 	b.Raise(MissingRevision, source.SpanAt(0), "a protop file must open with `revision 1;`")
 
-	want := "x.prague:1:1: error PROTOP0100: a protop file must open with `revision 1;`"
+	want := "x.prague:1:1: error PRAGUEC0100: a protop file must open with `revision 1;`"
 	if got := Render(f, b.All()[0]); got != want {
 		t.Errorf("Render = %q, want %q", got, want)
 	}
@@ -549,7 +549,7 @@ func TestRenderSaysWhichSeverityItIs(t *testing.T) {
 	var b Bag
 	b.add(Warning, NotYetImplemented, source.Span{Start: 0, End: 3}, "`map` is not read yet")
 
-	want := "x.prague:1:1: warning PROTOP0900: `map` is not read yet\n" +
+	want := "x.prague:1:1: warning PRAGUEC0900: `map` is not read yet\n" +
 		"  |\n" +
 		"1 | map<string, int64> m = 1;\n" +
 		"  | ^^^"
@@ -638,7 +638,7 @@ func TestADiagnosticCanNameTheFileItsSpanIsIn(t *testing.T) {
 	b.In(consumer).Raise(ImportNotFound, source.Span{Start: 7, End: 20}, "no file %q in the set", "nope.prague")
 
 	got := Render(prague, b.All()[0])
-	want := "consumer.prague:1:8: error PROTOP0107: no file \"nope.prague\" in the set\n" +
+	want := "consumer.prague:1:8: error PRAGUEC0107: no file \"nope.prague\" in the set\n" +
 		"  |\n" +
 		"1 | import \"nope.prague\";\n" +
 		"  |        ^^^^^^^^^^^^^"
@@ -681,14 +681,14 @@ func TestRenderMSVSIsTheShapeMSBuildParses(t *testing.T) {
 	b.Raise(TagOutOfRange, source.Span{Start: 36, End: 37}, "field tag must be greater than 0")
 
 	got := RenderAs(MSVS, f, b.All()[0])
-	want := "prague.prague(3,14): error PROTOP0300: field tag must be greater than 0"
+	want := "prague.prague(3,14): error PRAGUEC0300: field tag must be greater than 0"
 	if got != want {
 		t.Errorf("RenderAs(MSVS) = %q\nwant %q", got, want)
 	}
 
 	// The same diagnostic in the same place, in the default form, so that the
 	// two are held apart by something other than which function was called.
-	if gcc := RenderAs(GCC, f, b.All()[0]); !strings.HasPrefix(gcc, "prague.prague:3:14: error PROTOP0300: ") {
+	if gcc := RenderAs(GCC, f, b.All()[0]); !strings.HasPrefix(gcc, "prague.prague:3:14: error PRAGUEC0300: ") {
 		t.Errorf("RenderAs(GCC) = %q, want the colon form", gcc)
 	}
 }
@@ -703,7 +703,7 @@ func TestRenderMSVSOfADiagnosticWithNoFile(t *testing.T) {
 	b.Raise(ImportNotFound, source.SpanAt(0), "no file named %q was found", "gone.prague")
 
 	got := RenderAs(MSVS, nil, b.All()[0])
-	want := `praguec : error PROTOP0107: no file named "gone.prague" was found`
+	want := `praguec : error PRAGUEC0107: no file named "gone.prague" was found`
 	if got != want {
 		t.Errorf("RenderAs(MSVS) = %q\nwant %q", got, want)
 	}
@@ -717,7 +717,7 @@ func TestRenderGCCOfADiagnosticWithNoFile(t *testing.T) {
 	b.Raise(ImportNotFound, source.SpanAt(0), "no file named %q was found", "gone.prague")
 
 	got := Render(nil, b.All()[0])
-	want := `praguec: error PROTOP0107: no file named "gone.prague" was found`
+	want := `praguec: error PRAGUEC0107: no file named "gone.prague" was found`
 	if got != want {
 		t.Errorf("Render = %q\nwant %q", got, want)
 	}
@@ -733,7 +733,7 @@ func TestRenderMSVSFlattensAMultiLineMessage(t *testing.T) {
 	b.Raise(UnknownType, source.SpanAt(0), "one\ntwo\r\nthree\rfour")
 
 	got := RenderAs(MSVS, f, b.All()[0])
-	want := "a.prague(1,1): error PROTOP0311: one two three four"
+	want := "a.prague(1,1): error PRAGUEC0311: one two three four"
 	if got != want {
 		t.Errorf("RenderAs(MSVS) = %q\nwant %q", got, want)
 	}
@@ -748,7 +748,7 @@ func TestRenderMSVSSaysWhichSeverityItIs(t *testing.T) {
 	b.add(Warning, NotYetImplemented, source.SpanAt(0), "not yet")
 
 	got := RenderAs(MSVS, f, b.All()[0])
-	want := "a.prague(1,1): warning PROTOP0900: not yet"
+	want := "a.prague(1,1): warning PRAGUEC0900: not yet"
 	if got != want {
 		t.Errorf("RenderAs(MSVS) = %q\nwant %q", got, want)
 	}
@@ -765,7 +765,7 @@ func TestRenderMSVSHonoursTheFileTheDiagnosticNames(t *testing.T) {
 	b.In(consumer).Raise(ImportNotFound, source.Span{Start: 7, End: 20}, "no file %q in the set", "nope.prague")
 
 	got := RenderAs(MSVS, prague, b.All()[0])
-	want := "consumer.prague(1,8): error PROTOP0107: no file \"nope.prague\" in the set"
+	want := "consumer.prague(1,8): error PRAGUEC0107: no file \"nope.prague\" in the set"
 	if got != want {
 		t.Errorf("RenderAs(MSVS) = %q\nwant %q", got, want)
 	}
@@ -914,7 +914,7 @@ func TestRenderGitHubActionsIsAWorkflowCommand(t *testing.T) {
 	var b Bag
 	b.Raise(TagOutOfRange, source.Span{Start: 33, End: 34}, "tag 0: 100%% wrong\nsee spec")
 	got := RenderAs(GitHubActions, f, b.All()[0])
-	want := "::error file=dir%2Cx/a.prague,line=2,col=22,endLine=2,endColumn=23,title=PROTOP" + fmt.Sprintf("%04d", int(TagOutOfRange)) + "::tag 0: 100%25 wrong%0Asee spec"
+	want := "::error file=dir%2Cx/a.prague,line=2,col=22,endLine=2,endColumn=23,title=PRAGUEC" + fmt.Sprintf("%04d", int(TagOutOfRange)) + "::tag 0: 100%25 wrong%0Asee spec"
 	if got != want {
 		t.Errorf("RenderAs(GitHubActions) =\n%q\nwant\n%q", got, want)
 	}

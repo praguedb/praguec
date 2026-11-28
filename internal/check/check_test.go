@@ -31,7 +31,7 @@ var (
 	specSection1 = filepath.Join("..", "..", "docs", "spec", "protop", "shared-repository.md")
 	specSection2 = filepath.Join("..", "..", "docs", "spec", "protop", "service-repository.md")
 	// Section 4 lends this package no fixture either. It is the authority for
-	// PROTOP0207 -- see TestSection4StatesTheBuiltinNameRuleWithoutCopyingTheSet.
+	// PRAGUEC0207 -- see TestSection4StatesTheBuiltinNameRuleWithoutCopyingTheSet.
 	specSection4 = filepath.Join("..", "..", "docs", "spec", "protop", "declaration-keywords.md")
 	// Section 5 lends this package no fixture, only rules. One of them is
 	// pinned, the same way and for the same reason a fixture is -- see
@@ -487,10 +487,10 @@ func TestDuplicateDeclarationsAreDiagnosed(t *testing.T) {
 //
 // What the rule does NOT do, written down here because ad53268's commit message
 // and the first version of this comment both claimed otherwise: it does not
-// replace the PROTOP0306 that #39 was reported through. A file that also writes
+// replace the PRAGUEC0306 that #39 was reported through. A file that also writes
 // the downstream `list refs = 2;` does not parse -- a bare `list` is the
 // parser's arity diagnostic -- and Check returns nil on a bag that already has
-// errors, so for THAT file no PROTOP0207 is reached at all. The input the
+// errors, so for THAT file no PRAGUEC0207 is reached at all. The input the
 // ticket was filed about is not the input this rule reports on.
 // TestADownstreamParseErrorKeepsTheBuiltinRuleFromRunning pins that, and
 // whether the gate should hold for the 0200 group is a question of its own and
@@ -549,10 +549,10 @@ table T {
 // a stated fact rather than an unmentioned surprise.
 //
 // Two unnameable declarations and a downstream `list refs = 2;`: the bare `list`
-// is PROTOP0306 at the PARSER, Check returns nil when the bag already has
+// is PRAGUEC0306 at the PARSER, Check returns nil when the bag already has
 // errors, and so the two declarations above it are told nothing. The user is
 // shown the use site and not the declarations -- which is the complaint #39 was
-// filed about, and is NOT what PROTOP0207 fixed.
+// filed about, and is NOT what PRAGUEC0207 fixed.
 //
 // Pinned, not repaired. Whether a parse error should suppress checker
 // diagnostics is a question about the whole 0200 group, and
@@ -579,7 +579,7 @@ record Holder {
 		t.Error("Check returned a model for a file that did not parse")
 	}
 	// Exactly one diagnostic, and it is the parser's, at the use site. NOT the
-	// two PROTOP0207s at 3:1 and 6:1 that the same file without line 10 gets --
+	// two PRAGUEC0207s at 3:1 and 6:1 that the same file without line 10 gets --
 	// the assertion is the absence, so the codes are held as a sequence and not
 	// as a membership test.
 	assertCodes(t, set, &bag, diag.TypeArgumentCountWrong)
@@ -877,7 +877,7 @@ view V of string {
 `,
 	})
 	// One diagnostic, about the declaration. Dropping the declaration instead
-	// would add a PROTOP0205 about the view, which is a line the user got right.
+	// would add a PRAGUEC0205 about the view, which is a line the user got right.
 	assertCodes(t, set, bag, diag.BuiltinTypeDeclared)
 
 	d := schema.File("a.prague").Decl("string")
@@ -894,8 +894,8 @@ view V of string {
 //
 // Both, because they are two facts with two fixes -- the same reason
 // DuplicateMember is held apart from DuplicateTag. Renaming one of the pair
-// answers PROTOP0204 and leaves the other one unnameable; renaming both is what
-// PROTOP0207 asks for, and a user shown only the duplicate would think the
+// answers PRAGUEC0204 and leaves the other one unnameable; renaming both is what
+// PRAGUEC0207 asks for, and a user shown only the duplicate would think the
 // first rename had finished the job.
 //
 // Twice, because each declaration independently takes a name the schema was
@@ -905,9 +905,9 @@ view V of string {
 // with.
 //
 // The two diagnostics about the second declaration land in different columns,
-// and that is the point rather than an accident. PROTOP0207 is about the
+// and that is the point rather than an accident. PRAGUEC0207 is about the
 // declaration -- this whole thing is unreachable, because nothing can spell its
-// way to it -- so it underlines the whole thing. PROTOP0204 is about the name
+// way to it -- so it underlines the whole thing. PRAGUEC0204 is about the name
 // alone, because renaming that one word is the entire fix.
 //
 // Which is why all three are held by EXTENT and not by where they start. A
@@ -935,7 +935,7 @@ record list {
 	assertAt(t, set, bag, 2, "a.prague:6:8", "list")
 }
 
-// PROTOP0204's underline is the name for all five declaration keywords.
+// PRAGUEC0204's underline is the name for all five declaration keywords.
 //
 // One row per keyword because the span comes from five separate assignments --
 // check.declareOne type-switches over the five AST types and each arm builds
@@ -1003,7 +1003,7 @@ func TestADeclarationMayShadowAnImportedName(t *testing.T) {
 // which is deliberate and is why it is written out: the member is what is
 // duplicated, the first one is named by position inside the message, and a
 // member is one line so the caret does not run away down the file. That is the
-// difference from PROTOP0204 above, whose span is three lines.
+// difference from PRAGUEC0204 above, whose span is three lines.
 func TestDuplicateMembersAreDiagnosed(t *testing.T) {
 	set, _, bag := checkSet(t, map[string]string{
 		"a.prague": "revision 1;\nnamespace A;\ntable T {\n  key int64 id = 1;\n  int64 id = 2;\n}\n",
@@ -1045,7 +1045,7 @@ func TestACollectionResolvesItsArguments(t *testing.T) {
 }
 
 // `decimal(N)` carries its precision into the model. A precision on anything
-// else is PROTOP0301 at the parser and never gets here.
+// else is PRAGUEC0301 at the parser and never gets here.
 func TestDecimalCarriesItsPrecision(t *testing.T) {
 	schema := checkClean(t, map[string]string{
 		"a.prague": "revision 1;\nnamespace A;\nstruct S {\n  decimal(4)? x = 1;\n}\n",
@@ -1174,7 +1174,7 @@ func TestAViewMemberMustNameAMemberOfItsSource(t *testing.T) {
 // the same edit: diag's table says what the code means, and this says the
 // meaning survives the trip from Raise to the gate.
 //
-// PROTOP0312 leads because codes.go calls it the diagnostic the whole design
+// PRAGUEC0312 leads because codes.go calls it the diagnostic the whole design
 // exists to produce. It was demotable in two edits -- the table and its oracle
 // -- with all seven packages staying green, which is the hole this closes.
 func TestACheckerDiagnosticFailsTheCompile(t *testing.T) {
@@ -1296,7 +1296,7 @@ func TestARenameIsTheViewsAlone(t *testing.T) {
 	}
 }
 
-// A narrowing asks for another view. A scalar in that position is PROTOP0309 at
+// A narrowing asks for another view. A scalar in that position is PRAGUEC0309 at
 // the parser -- the one case a single file can answer -- and everything else is
 // answered here.
 func TestANarrowingMustNameAView(t *testing.T) {
@@ -1366,7 +1366,7 @@ func TestANarrowingReachesThroughACollection(t *testing.T) {
 	}
 }
 
-// A view of a view is not written -- PROTOP0206 says so -- but a narrowing to a
+// A view of a view is not written -- PRAGUEC0206 says so -- but a narrowing to a
 // view of a view is, and the tags stay the original's either way. `SlimTicketType`
 // holds `SlimQuote` at TicketType's tag 26, and `SlimQuote`'s own members are at
 // `Quote`'s tags 1 and 5. Neither view invented a number.
@@ -1610,7 +1610,7 @@ view V of Outer {
 }
 
 // A narrowing that was rejected leaves the member's type alone. The two halves
-// of PROTOP0314 are the message and the retyping that does not happen, and only
+// of PRAGUEC0314 are the message and the retyping that does not happen, and only
 // the first of them is visible to anything that gates on HasErrors -- praguec
 // does, so the driver's tests cannot see this and the CLI never would. A
 // narrowing that reported the mismatch and then applied it anyway would hand
@@ -2062,14 +2062,14 @@ func TestTheCheckersMessagesSayWhatTheCodeCannot(t *testing.T) {
 // loadBearingMessages is the codes raised in this package whose message text is
 // worth more than the code number -- #40's census, its checker half.
 //
-// PROTOP0107 is on it for the wording raised HERE, which is not the loader's.
+// PRAGUEC0107 is on it for the wording raised HERE, which is not the loader's.
 // The loader says which include roots it searched; this one says the file was
 // never given to the compiler at all, because the checker is handed a set and
 // has no roots to name. The site is dead from the driver's point of view --
 // load raises 0107 first and Check returns early on HasErrors -- and it is
 // tested rather than deleted, so its sentence is held like any other.
 //
-// PROTOP0303 is on it for the same reason: the parser's wording is about two
+// PRAGUEC0303 is on it for the same reason: the parser's wording is about two
 // members of a declaration, and this one is about two view members selecting
 // one source member, which is the only way a view can collide.
 var loadBearingMessages = []diag.Code{
@@ -2158,10 +2158,10 @@ table T {
 	// Each arm underlines what its own diagnostic is about, and the three do not
 	// agree -- which is the reason all three are pinned by extent.
 	//
-	// PROTOP0317 and PROTOP0318 are about the NAME. `[references(R)]` is a
+	// PRAGUEC0317 and PRAGUEC0318 are about the NAME. `[references(R)]` is a
 	// well-formed relation naming the wrong sort of thing, and the fix is to
 	// write a different word between the parentheses, so the caret goes under
-	// that word. PROTOP0404 is about the annotation: `[references]` names
+	// that word. PRAGUEC0404 is about the annotation: `[references]` names
 	// nothing at all, there is no word to point at, and what is malformed is
 	// the shape of the whole bracket. That one underlining the whole thing is
 	// correct and is pinned here so it stays that way.
@@ -2409,7 +2409,7 @@ func TestCheckDoesNotRunOnATreeThatDidNotParse(t *testing.T) {
 	}
 }
 
-// `map` is PROTOP0900 at the parser and stays there. It is not the checker's to
+// `map` is PRAGUEC0900 at the parser and stays there. It is not the checker's to
 // lift, and the contract above is what keeps a file holding one from ever
 // reaching a stage that would have to decide what a map's key may be.
 func TestAMapIsStillNotYetImplemented(t *testing.T) {
@@ -2417,7 +2417,7 @@ func TestAMapIsStillNotYetImplemented(t *testing.T) {
 	var bag diag.Bag
 	set := FileSet{"a.prague": {Source: f, File: syntax.Parse(f, &bag)}}
 	if got := bag.All(); len(got) != 1 || got[0].Code != diag.NotYetImplemented {
-		t.Fatalf("the parser said %v, want one PROTOP0900", got)
+		t.Fatalf("the parser said %v, want one PRAGUEC0900", got)
 	}
 	if Check(set, &bag) != nil {
 		t.Error("Check returned a model for a file the parser has not finished reading")
@@ -2522,7 +2522,7 @@ func assertAt(t *testing.T, set FileSet, bag *diag.Bag, i int, wantPos, wantText
 // declaration that was wrong -- and the extent is then three lines of which the
 // render shows one, so a golden for it would pin more of the rendering rule
 // than of the diagnostic. Use assertAt where the extent is the point, as
-// PROTOP0204 now does: its underline is one word, and that is the fact.
+// PRAGUEC0204 now does: its underline is one word, and that is the fact.
 func assertSpanStartsAt(t *testing.T, bag *diag.Bag, i int, want string) {
 	t.Helper()
 	d := bag.All()[i]
@@ -2779,7 +2779,7 @@ func TestKeepCaseWarnsWhenGoCannotCarryTheSpelling(t *testing.T) {
 	// Advisory: the same schema must not carry an error from the warning path.
 	for _, d := range bag.All() {
 		if d.Code == diag.KeepCaseSpellingNotKept && d.Severity != diag.Warning {
-			t.Errorf("PROTOP0330 raised at %s", d.Severity)
+			t.Errorf("PRAGUEC0330 raised at %s", d.Severity)
 		}
 	}
 }

@@ -145,7 +145,7 @@ func (l *loader) load(path, key string) (string, error) {
 			// package's to change -- and both of them resolved, here, to this
 			// file. So both of them have to be in the set: the set is the
 			// whole of the checker's index, and a resolved import missing
-			// from it is PROTOP0107 raised against a file the loader has
+			// from it is PRAGUEC0107 raised against a file the loader has
 			// already opened and parsed.
 			//
 			// One unit under two keys, and not a second load: the file is
@@ -258,7 +258,7 @@ func (l *loader) search(key string) []string {
 		//
 		// Lexical is the whole of it: this compares filepath.Abs, which does not
 		// touch the filesystem, so `-I real -I link` where link is a symlink to
-		// real is two paths here and raises a spurious PROTOP0108. Known, and
+		// real is two paths here and raises a spurious PRAGUEC0108. Known, and
 		// left as it is. EvalSymlinks would resolve it, but it is a stat per
 		// root per import that can fail, on a machine where a root may be a
 		// network mount, and it would make which root "wins" depend on what the
