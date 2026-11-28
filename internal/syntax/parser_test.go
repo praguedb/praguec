@@ -2106,7 +2106,7 @@ struct S
 // are read rather than passed through -- and a set that can be widened or
 // narrowed with the suite green is not closed in any sense that matters.
 var (
-	wantScalarTypes       = []string{"bool", "bytes", "date", "decimal", "double", "int32", "int64", "raw", "string", "timestamp", "uuid"}
+	wantScalarTypes       = []string{"bool", "bytes", "date", "decimal", "double", "int16", "int32", "int64", "int8", "raw", "string", "timestamp", "uint16", "uint32", "uint64", "uint8", "uuid"}
 	wantBackends          = []string{"cs", "go", "rust"}
 	wantProtopAnnotations = []string{"from_timestamp", "header", "references"}
 	wantCollectionTypes   = map[string]int{"list": 1, "map": 2}
@@ -2194,7 +2194,7 @@ func TestTheBuiltinNamePredicateIsTheTwoClosedSets(t *testing.T) {
 	// A name that merely resembles one of protop's is not built in. Without
 	// this the predicate could answer true to everything and the walk above
 	// would still pass.
-	for _, name := range []string{"List", "lists", "Map", "int16", "float", "Quote", "Venue", ""} {
+	for _, name := range []string{"List", "lists", "Map", "int128", "float", "Quote", "Venue", ""} {
 		if IsBuiltinTypeName(name) {
 			t.Errorf("IsBuiltinTypeName(%q) is true; only the two closed sets are built in", name)
 		}
@@ -4143,4 +4143,22 @@ struct S
   int64 x = 1
   int64 y = 2
 `)
+}
+
+func TestAnEnumNamesItsBacking(t *testing.T) {
+	_, file := parseClean(t, "revision 1;\nnamespace A;\nenum C : uint16 {\n  UNKNOWN = 0;\n}\n")
+	e := file.Decls[0].(*Enum)
+	if e.Backing.Text != "uint16" {
+		t.Fatalf("enum backing %q, want uint16", e.Backing.Text)
+	}
+	// No colon is every enum written before widening.
+	_, file = parseClean(t, "revision 1;\nnamespace A;\nenum E {\n  UNKNOWN = 0;\n}\n")
+	if got := file.Decls[0].(*Enum).Backing.Text; got != "" {
+		t.Fatalf("unbacked enum backing %q, want \"\"", got)
+	}
+	// The backing must be one of the integer scalars.
+	_, _, bag := parse(t, "revision 1;\nnamespace A;\nenum C : string {\n  A = 1;\n}\n")
+	if bag.Len() != 1 || bag.All()[0].Code != diag.EnumBackingNotInteger {
+		t.Fatalf("string backing raised %v, want one EnumBackingNotInteger", bag.All())
+	}
 }

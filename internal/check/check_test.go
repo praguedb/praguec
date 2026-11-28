@@ -2738,3 +2738,19 @@ func TestAViewCannotEnrichOnTopOfItsSource(t *testing.T) {
 	set, _, bag := checkSet(t, files)
 	assertCodes(t, set, bag, diag.ConflictingEnrichment)
 }
+
+func TestAnEnumMemberMustFitItsBacking(t *testing.T) {
+	checkClean(t, map[string]string{
+		"a.prague": "revision 1;\nnamespace A;\nenum C : uint16 {\n  BIG = 65535;\n}\n",
+	})
+	set, _, bag := checkSet(t, map[string]string{
+		"a.prague": "revision 1;\nnamespace A;\nenum C : uint16 {\n  BIG = 70000;\n}\n",
+	})
+	assertCodes(t, set, bag, diag.EnumMemberOutOfRange)
+
+	// The union frame's arm is an int32 whatever the backing says.
+	set, _, bag = checkSet(t, map[string]string{
+		"a.prague": "revision 1;\nnamespace A;\nenum K : uint64 {\n  WIDE = 5000000000;\n}\nunion V of K {\n  WIDE;\n}\n",
+	})
+	assertCodes(t, set, bag, diag.UnionDiscriminantTooWide)
+}

@@ -14,6 +14,30 @@ A `uuid` header is different from a `uuid` member. Prague's `HeadersSerDe` write
 
 `raw` is only allowed as a union arm's payload (PROTOP0327). On a plain member it would be a hole in the contract that nothing checks.
 
+## The integer ladder
+
+Widened from the currency/tenancy transcription (#32): the corpus carries
+`ushort` and `uint` members and keys them. MessagePack encodes an integer by
+magnitude, not nominal width, so these spell the same wire bytes the
+int32/int64 substitutions did -- what the widening buys is the honest width in
+the emitted types, not a different wire.
+
+| protop | C# | Go | Rust | On the wire |
+|---|---|---|---|---|
+| `int8` | `sbyte` | `int8` | `i8` | any MessagePack integer; one that overflows the width is an error, not a truncation |
+| `int16` | `short` | `int16` | `i16` | any MessagePack integer of the value |
+| `uint8` | `byte` | `uint8` | `u8` | any MessagePack integer of the value; a negative form is an error |
+| `uint16` | `ushort` | `uint16` | `u16` | any MessagePack integer of the value |
+| `uint32` | `uint` | `uint32` | `u32` | any MessagePack integer of the value |
+| `uint64` | `ulong` | `uint64` | `u64` | any MessagePack integer of the value, past `i64.MAX` included |
+
+An enum may name its backing: `enum Currency : uint16`. The backing must be
+one of the ladder's eight; the default, where no colon is written, is `int32`,
+and that is what every enum written before widening has. A member whose number
+does not fit the backing is PROTOP0328. On the wire a backed enum is its
+number, exactly as before -- the backing is a fact about the emitted types and
+the widths they key with (`IDataCacheItem<ushort, ...>`), not about the bytes.
+
 ## Time: `timestamp`, `date`
 
 | protop | C# | Go | Rust | On the wire |

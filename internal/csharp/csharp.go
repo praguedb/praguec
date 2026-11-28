@@ -241,10 +241,32 @@ func writeType(b *strings.Builder, d *check.Decl) {
 // comma is held against anything. Whether an enum is open or closed on the wire
 // is #23 and is untouched here: protop's arms carry numbers, and a number is
 // what is written.
+// backingType is an enum backing as C# spells it after `enum X :`. "" is the
+// default, int, which is C#'s own default too -- so the emission omits it,
+// the same way it omits nothing else it does not mean.
+func backingType(backing string) string {
+	if backing == "" {
+		return "int"
+	}
+	if t, ok := csScalars[backing]; ok {
+		return t
+	}
+	return backing
+}
+
 func writeEnum(b *strings.Builder, d *check.Decl) {
 	writeAnnotations(b, "", d.Annotations)
 	b.WriteString("public enum ")
 	b.WriteString(d.Name)
+	// The backing spells the corpus's real widths -- `enum Currency : ushort`
+	// emits `public enum Currency : ushort` -- so the shared enum's consumers
+	// see the width the C# contracts actually carry. An enum written before
+	// widening names none, and an enum with none emits none: C#'s own default
+	// is int, which is protop's default backing too.
+	if backing := backingType(d.Backing); backing != "int" {
+		b.WriteString(" : ")
+		b.WriteString(backing)
+	}
 	b.WriteString("\n{\n")
 	for _, m := range d.EnumMembers {
 		b.WriteString("    ")

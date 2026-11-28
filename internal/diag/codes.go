@@ -133,6 +133,12 @@ const (
 	// the schema's to take, and there is no other declaration to rename.
 	BuiltinTypeDeclared Code = 207
 
+	// EnumBackingNotInteger is `enum X : string` -- or any other colon
+	// followed by a name that is not one of protop's integer scalars. An
+	// enum's members are numbers on the wire, and only the integer scalars
+	// give those numbers a width for the emission to spell.
+	EnumBackingNotInteger Code = 208
+
 	// TagOutOfRange is a field tag outside the legal range. A tag is 1-based
 	// because a MessagePack key is tag - 1, so tag 0 names no slot.
 	TagOutOfRange Code = 300
@@ -247,6 +253,16 @@ const (
 	// is MessagePack passed through undecoded, which C# can only do from a
 	// formatter, and a union is the one declaration praguec writes one for.
 	RawOutsideUnion Code = 327
+	// EnumMemberOutOfRange is a member whose number does not fit the enum's
+	// backing scalar -- `= 70000` under a `: ushort`. The number is a value on
+	// the wire, and a value the backing cannot hold is a value no producer
+	// can write and no reader can decode.
+	EnumMemberOutOfRange Code = 328
+	// UnionDiscriminantTooWide is a union whose discriminant enum's backing is
+	// wider than int32. The union frame writes its arm as an int32 whatever
+	// the enum says -- `[kind, payload]` is fixed wire shape -- so a backing
+	// the int32 cannot hold has members no frame could ever carry.
+	UnionDiscriminantTooWide Code = 329
 
 	// AnnotationNotAllowed is an annotation written where the grammar has no
 	// slot for one. An annotation follows what it describes, and there is no

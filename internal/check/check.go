@@ -149,6 +149,40 @@ func (c *checker) declare(path string, u Unit) {
 	}
 }
 
+// enumBackingRange is the inclusive range of member values a backing holds.
+// Members are unsigned on the AST -- the parser reads `= N`, not `= -N` -- so
+// every range starts at 0, and a signed backing is half-width in practice.
+// "" is the default backing, int32.
+func enumBackingRange(backing string) (uint64, uint64) {
+	switch backing {
+	case "int8":
+		return 0, 127
+	case "int16":
+		return 0, 32767
+	case "int64":
+		return 0, 1<<63 - 1
+	case "uint8":
+		return 0, 255
+	case "uint16":
+		return 0, 65535
+	case "uint32":
+		return 0, 1<<32 - 1
+	case "uint64":
+		return 0, 1<<64 - 1
+	default:
+		return 0, 1<<31 - 1 // int32, "" included
+	}
+}
+
+// backingName is what a diagnostic calls the backing: the written name, or
+// the default when none was.
+func backingName(backing string) string {
+	if backing == "" {
+		return "int32"
+	}
+	return backing
+}
+
 func (c *checker) declareOne(w *fileWork, d syntax.Decl) *declWork {
 	dw := &declWork{decl: &Decl{File: w.file, byName: map[string]*Member{}}}
 	switch d := d.(type) {
@@ -176,7 +210,15 @@ func (c *checker) declareOne(w *fileWork, d syntax.Decl) *declWork {
 	case *syntax.Enum:
 		dw.decl.Kind, dw.decl.Name, dw.decl.Span = DeclEnum, d.Name.Text, d.Span
 		dw.decl.NameSpan = d.Name.Span
+		if d.Backing.Text != "" {
+			dw.decl.Backing = d.Backing.Text
+		}
+		_, hi := enumBackingRange(dw.decl.Backing)
 		for _, m := range d.Members {
+			if m.Number.Value > hi {
+				w.sink.Raise(diag.EnumMemberOutOfRange, m.Number.Span,
+					"`%s` member `%s` = %d does not fit %s", d.Name.Text, m.Name.Text, m.Number.Value, backingName(dw.decl.Backing))
+			}
 			dw.decl.EnumMembers = append(dw.decl.EnumMembers, &EnumMember{Name: m.Name.Text, Number: m.Number.Value, Span: m.Span})
 		}
 	default:

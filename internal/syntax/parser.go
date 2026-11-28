@@ -16,13 +16,29 @@ const protopRevision = 1
 // scaledScalar is the one scalar type that carries a precision: decimal(4).
 const scaledScalar = "decimal"
 
+// integerScalarTypes is the integer half of the scalar set, held apart from
+// scalarTypes because it has a second reader: an enum's backing type must be
+// one of these (`enum Currency : ushort`), and a rule about integers has no
+// business naming them one by one where the scalar set is read.
+var integerScalarTypes = map[string]bool{
+	"int8":   true,
+	"int16":  true,
+	"int32":  true,
+	"int64":  true,
+	"uint8":  true,
+	"uint16": true,
+	"uint32": true,
+	"uint64": true,
+}
+
 // scalarTypes is the closed set of protop's scalar type keywords, hard-coded
 // from a census of every fenced protop block in docs/spec/protop.md -- which
-// returned six -- plus `uuid`, which Prague's production caches key by.
+// returned six -- plus `uuid`, which Prague's production caches key by, and
+// the full integer ladder, widened from the currency/tenancy transcription
+// where the corpus carries ushort and uint members and keys.
 //
-// Whether the set is closed at all is one of the four things the spec
-// deliberately leaves open, tracked as praguedb/praguec#32.
-// Widening protop's scalars is one edit here.
+// Widening the scalar set is one edit here, and the integers live one edit
+// deeper, in integerScalarTypes above.
 var scalarTypes = map[string]bool{
 	"int64":  true,
 	"int32":  true,
@@ -41,6 +57,12 @@ var scalarTypes = map[string]bool{
 	"timestamp":  true,
 	"date":       true,
 	scaledScalar: true,
+}
+
+func init() {
+	for name := range integerScalarTypes {
+		scalarTypes[name] = true
+	}
 }
 
 // collectionTypes is protop's closed set of generic types, each mapped to the
@@ -72,6 +94,11 @@ var notYetCollections = map[string]bool{
 // #32's single edit: two copies is two edits, and the second one is the one
 // that gets forgotten.
 func IsScalar(name string) bool { return scalarTypes[name] }
+
+// IsIntegerScalar reports whether name is one of protop's integer scalars:
+// the eight widths an enum's backing type may take. The set is read here and
+// nowhere else, for the same reason as IsScalar.
+func IsIntegerScalar(name string) bool { return integerScalarTypes[name] }
 
 // ScalarTakesPrecision reports whether name is the one scalar that carries a
 // precision, `decimal(4)`.
@@ -1399,6 +1426,25 @@ func (p *parser) parseEnum() *Enum {
 	}
 	e.Name = name
 	e.Span = e.Span.To(name.Span)
+
+	// `enum Currency : ushort` names the integer the members' numbers must
+	// fit and the emission spells. No colon is every enum written before
+	// widening: the backing is then int32, which is also what an empty
+	// Backing means downstream.
+	if p.at(KindColon) {
+		p.next() // the colon
+		backing, ok := p.expectIdent()
+		if !ok {
+			p.recoverDecl()
+			return e
+		}
+		if !IsIntegerScalar(backing.Text) {
+			p.bag.Raise(diag.EnumBackingNotInteger, backing.Span,
+				"an enum's backing must be an integer scalar, and `%s` is not one", backing.Text)
+		}
+		e.Backing = backing
+		e.Span = e.Span.To(backing.Span)
+	}
 
 	if _, ok := p.expect(KindLBrace); !ok {
 		p.recoverDecl()

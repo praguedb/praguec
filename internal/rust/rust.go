@@ -143,9 +143,16 @@ func (e *emitter) file(f *check.File) string {
 
 func (e *emitter) writeEnum(b *strings.Builder, d *check.Decl) {
 	n := d.Name
+	// The backing is the corpus's real width -- `enum Currency : ushort`
+	// emits a newtype over u16 -- and "" is the default, int32, which is
+	// also every enum written before widening.
+	backing := rustScalars[d.Backing]
+	if backing == "" {
+		backing = "i32"
+	}
 	writeAttrs(b, "", d.Annotations)
 	b.WriteString("#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]\n")
-	fmt.Fprintf(b, "pub struct %s(pub i32);\n\n", n)
+	fmt.Fprintf(b, "pub struct %s(pub %s);\n\n", n, backing)
 	fmt.Fprintf(b, "impl %s {\n", n)
 	for _, m := range d.EnumMembers {
 		fmt.Fprintf(b, "    pub const %s: %s = %s(%d);\n", m.Name, n, n, int32(m.Number))
@@ -170,18 +177,18 @@ func (e *emitter) writeEnum(b *strings.Builder, d *check.Decl) {
 
 	fmt.Fprintf(b, "impl Decode for %s {\n", n)
 	b.WriteString("    fn decode(r: &mut Reader<'_>) -> Result<Self, wire::Error> {\n")
-	fmt.Fprintf(b, "        i32::decode(r).map(%s)\n    }\n}\n\n", n)
+	fmt.Fprintf(b, "        %s::decode(r).map(%s)\n    }\n}\n\n", backing, n)
 
 	if e.plain {
 		fmt.Fprintf(b, "impl Encode for %s {\n", n)
 		b.WriteString("    fn encode(&self, w: &mut Writer) {\n")
-		fmt.Fprintf(b, "        i32::encode(&self.0, w)\n    }\n}\n")
+		fmt.Fprintf(b, "        %s::encode(&self.0, w)\n    }\n}\n", backing)
 		return
 	}
 
 	fmt.Fprintf(b, "impl wire::HeaderValue for %s {\n", n)
 	b.WriteString("    fn from_header(b: &[u8]) -> Result<Self, wire::Error> {\n")
-	fmt.Fprintf(b, "        <i32 as wire::HeaderValue>::from_header(b).map(%s)\n    }\n}\n", n)
+	fmt.Fprintf(b, "        <%s as wire::HeaderValue>::from_header(b).map(%s)\n    }\n}\n", backing, n)
 }
 
 // ---- unions -----------------------------------------------------------------
@@ -220,6 +227,17 @@ func (e *emitter) writeUnion(b *strings.Builder, d *check.Decl) {
 	b.WriteString("    fn decode(r: &mut Reader<'_>) -> Result<Self, wire::Error> {\n")
 	b.WriteString("        if r.try_nil()? {\n            return Ok(Self::default());\n        }\n")
 	fmt.Fprintf(b, "        let (kind, n) = wire::union_begin(r, %q)?;\n", n)
+	// The frame's kind is an i32 whatever the backing says. A narrower
+	// backing converts with a checked cast -- an arm outside it is the
+	// fallback's job only when the backing can hold the number at all -- and
+	// the check layer has already rejected members past the i32 the frame
+	// writes.
+	if backing := rustScalars[d.Discriminant.Backing]; backing != "" && backing != "i32" {
+		fmt.Fprintf(b, "        let kind = match %s::try_from(kind) {\n", backing)
+		fmt.Fprintf(b, "            Ok(kind) => %s(kind),\n", disc)
+		fmt.Fprintf(b, "            Err(_) => return Err(wire::Error::new(format!(\"%s: arm {} does not fit %s\", kind))),\n", n, backing)
+		fmt.Fprintf(b, "        };\n")
+	}
 	fmt.Fprintf(b, "        let v = match %s(kind) {\n", disc)
 	for _, a := range d.Arms {
 		if a.Type == nil {
@@ -567,6 +585,12 @@ func TypeName(t check.Type) string {
 var rustScalars = map[string]string{
 	"int64":  "i64",
 	"int32":  "i32",
+	"int16":  "i16",
+	"int8":   "i8",
+	"uint64": "u64",
+	"uint32": "u32",
+	"uint16": "u16",
+	"uint8":  "u8",
 	"string": "String",
 	"double": "f64",
 	"bool":   "bool",

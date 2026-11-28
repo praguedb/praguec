@@ -149,6 +149,11 @@ type Decl struct {
 	// Of is the declaration a view is a view of, and nil on everything else.
 	Of *Decl
 
+	// Backing is the integer scalar an enum's `: scalar` named, "" where none
+	// was written. The empty default is int32 everywhere the word is spelled,
+	// so every schema written before widening checks and emits as it did.
+	Backing string
+
 	// EnumMembers are an enum's arms in source order, and nil on everything
 	// else. An arm's number is a value on the wire rather than a position in an
 	// array, which is why 0 is legal here and is not a tag.

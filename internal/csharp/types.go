@@ -24,6 +24,12 @@ import (
 var csScalars = map[string]string{
 	"int64":     "long",
 	"int32":     "int",
+	"int16":     "short",
+	"int8":      "sbyte",
+	"uint64":    "ulong",
+	"uint32":    "uint",
+	"uint16":    "ushort",
+	"uint8":     "byte",
 	"string":    "string",
 	"double":    "double",
 	"bool":      "bool",

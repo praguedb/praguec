@@ -170,7 +170,14 @@ func stdFirst(paths []string) []string {
 // enum as its underlying integer, which is what int32 decodes.
 func writeEnum(b *strings.Builder, d *check.Decl) {
 	writeDeclAnnotations(b, d.Annotations)
-	fmt.Fprintf(b, "type %s int32\n\nconst (\n", d.Name)
+	// The backing spells the corpus's widths -- `enum Currency : ushort`
+	// emits `type Currency uint16` -- and "" is the default, int32, which is
+	// also every enum written before widening.
+	backing := goScalars[d.Backing]
+	if backing == "" {
+		backing = "int32"
+	}
+	fmt.Fprintf(b, "type %s %s\n\nconst (\n", d.Name, backing)
 	for _, m := range d.EnumMembers {
 		fmt.Fprintf(b, "\t%s%s %s = %d\n", d.Name, Pascal(m.Name), d.Name, m.Number)
 	}
@@ -454,6 +461,12 @@ func TypeName(t check.Type) string {
 var goScalars = map[string]string{
 	"int64":  "int64",
 	"int32":  "int32",
+	"int16":  "int16",
+	"int8":   "int8",
+	"uint64": "uint64",
+	"uint32": "uint32",
+	"uint16": "uint16",
+	"uint8":  "uint8",
 	"string": "string",
 	"double": "float64",
 	"bool":   "bool",

@@ -192,7 +192,12 @@ type ViewMember struct {
 
 // Enum is `enum EventStatus { ... }`.
 type Enum struct {
-	Name    Ident
+	Name Ident
+	// Backing is the integer scalar after the colon in `enum Currency :
+	// ushort`. Its Ident is zero when the enum names none, which is every
+	// enum written before widening; the backing is then int32 everywhere the
+	// word is spelled.
+	Backing Ident
 	Members []*EnumMember
 	Span    source.Span
 }

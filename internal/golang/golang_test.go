@@ -240,3 +240,36 @@ table Tick {
 		`"github.com/praguedb/prague.go/wire"`,
 	)
 }
+
+// #32's widening: the ladder spells Go's widths, and an enum's backing is
+// the `type X W` after it.
+func TestTheLadderAndAnEnumBackingEmit(t *testing.T) {
+	units, err := Emit(schemaOf(t, map[string]string{"a.prague": `revision 1;
+namespace A;
+enum C : uint16 {
+  UNKNOWN = 0;
+}
+table T {
+  key int64 id = 1;
+  uint16 n = 2;
+  uint32 p = 3;
+  int8 s = 4;
+  uint64 w = 5;
+}
+`}), "a", func(*check.File) bool { return true })
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := units[0].Source
+	for _, want := range []string{
+		"type C uint16",
+		"N  uint16",
+		"P  uint32",
+		"S  int8",
+		"W  uint64",
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("emission lacks %q", want)
+		}
+	}
+}

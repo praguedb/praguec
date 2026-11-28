@@ -424,3 +424,48 @@ func TestTheExamplesEmit(t *testing.T) {
 		t.Fatalf("%d units for %d files", len(units), len(files))
 	}
 }
+
+// #32's widening: the ladder spells Rust's widths, and an enum's backing is
+// the newtype's inner type -- decode, encode and the header delegate follow
+// it, and a union over a narrower enum converts its i32 kind with a checked
+// cast.
+func TestTheLadderAndAnEnumBackingEmit(t *testing.T) {
+	src := emitOne(t, `revision 1;
+namespace A;
+enum C : uint16 {
+  UNKNOWN = 0;
+}
+union V of C {
+  UNKNOWN;
+}
+table T {
+  key int64 id = 1;
+  uint16 n = 2;
+  int8 s = 3;
+  uint64 w = 4;
+}
+`)
+	assertHas(t, src,
+		"pub struct C(pub u16);",
+		"u16::decode(r).map(C)",
+		"pub n: u16,",
+		"pub s: i8,",
+		"pub w: u64,",
+		"let kind = match u16::try_from(kind) {",
+		"V: arm {} does not fit u16",
+	)
+}
+
+func TestPlainModeFollowsTheLadder(t *testing.T) {
+	src := emitPlainOne(t, `revision 1;
+namespace A;
+enum C : uint16 {
+  UNKNOWN = 0;
+}
+table T {
+  key int64 id = 1;
+  uint16 n = 2;
+}
+`)
+	assertHas(t, src, "pub struct C(pub u16);", "u16::encode(&self.0, w)", "pub n: u16,")
+}

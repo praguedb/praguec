@@ -14,11 +14,12 @@
 > does not settle. Each is a tracker ticket, not an oversight:
 > unions in any form other than §9's `[kind, payload]` (`IBaseLiveData`'s 19
 > arms), a temporal type (the corpus and this
-> document both carry instants as `int64`), the closed set of scalar type
-> keywords beyond §9's additions, and what a `map` means. §1 spells the map syntax and reserves it —
+> document both carry instants as `int64`), and what a `map` means. §1 spells the map syntax and reserves it —
 > praguec parses one in full and reports `PROTOP0900` against it — but its key
 > types, its wire form, and whether an absent map and an empty one are the same
-> thing are all open.
+> thing are all open. The scalar set's widening is settled: §9 carries the
+> full integer ladder, and `enum : scalar` backings beside it; whether further
+> non-integer scalars belong is still open.
 
 **The rule everything else falls out of: tables are written, views are read.**
 

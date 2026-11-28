@@ -47,6 +47,7 @@ var wantCodeNumbers = []struct {
 	{"ViewSourceNotFound", ViewSourceNotFound, "PROTOP0205"},
 	{"ViewSourceNotSelectable", ViewSourceNotSelectable, "PROTOP0206"},
 	{"BuiltinTypeDeclared", BuiltinTypeDeclared, "PROTOP0207"},
+	{"EnumBackingNotInteger", EnumBackingNotInteger, "PROTOP0208"},
 
 	{"TagOutOfRange", TagOutOfRange, "PROTOP0300"},
 	{"PrecisionNotAllowed", PrecisionNotAllowed, "PROTOP0301"},
@@ -76,6 +77,8 @@ var wantCodeNumbers = []struct {
 	{"NoSuchArm", NoSuchArm, "PROTOP0325"},
 	{"DuplicateArm", DuplicateArm, "PROTOP0326"},
 	{"RawOutsideUnion", RawOutsideUnion, "PROTOP0327"},
+	{"EnumMemberOutOfRange", EnumMemberOutOfRange, "PROTOP0328"},
+	{"UnionDiscriminantTooWide", UnionDiscriminantTooWide, "PROTOP0329"},
 
 	{"AnnotationNotAllowed", AnnotationNotAllowed, "PROTOP0400"},
 	{"UnknownAnnotationPrefix", UnknownAnnotationPrefix, "PROTOP0401"},
@@ -260,6 +263,7 @@ var wantCodeSeverities = []struct {
 	{"ViewSourceNotFound", ViewSourceNotFound, Error},
 	{"ViewSourceNotSelectable", ViewSourceNotSelectable, Error},
 	{"BuiltinTypeDeclared", BuiltinTypeDeclared, Error},
+	{"EnumBackingNotInteger", EnumBackingNotInteger, Error},
 
 	{"TagOutOfRange", TagOutOfRange, Error},
 	{"PrecisionNotAllowed", PrecisionNotAllowed, Error},
@@ -289,6 +293,8 @@ var wantCodeSeverities = []struct {
 	{"NoSuchArm", NoSuchArm, Error},
 	{"DuplicateArm", DuplicateArm, Error},
 	{"RawOutsideUnion", RawOutsideUnion, Error},
+	{"EnumMemberOutOfRange", EnumMemberOutOfRange, Error},
+	{"UnionDiscriminantTooWide", UnionDiscriminantTooWide, Error},
 
 	{"AnnotationNotAllowed", AnnotationNotAllowed, Error},
 	{"UnknownAnnotationPrefix", UnknownAnnotationPrefix, Error},

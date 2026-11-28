@@ -693,6 +693,13 @@ func TestEveryReservedTagIsListedMissing(t *testing.T) {
 // green. This map is the other half: a name here is a declaration the corpus
 // cannot check and that has a written reason for existing.
 var exampleSupport = map[string]string{
+	// The currency/tenancy transcription's widening cases (#32): they exist to
+	// pin the uint16/uint32 spellings and `enum : uint16`, and the C# corpus
+	// carries no currency-manager contract for them to be held against. The
+	// emission they exercise is asserted in csharp_test.go directly.
+	"Currency":     "currency.prague; the #32 widening's enum : uint16 case",
+	"CurrencyInfo": "currency.prague; the #32 widening's uint16 key case",
+	"ExchangeRate": "currency.prague; the #32 widening's uint32 key case",
 	// SOURCE.md lists the enum declarations among the types deliberately not
 	// copied, so the corpus carries every use of these names and not one of
 	// their definitions. They are declared with no arms for that reason: the

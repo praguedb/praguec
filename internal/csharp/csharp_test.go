@@ -479,6 +479,12 @@ func TestScalarRowsAreClosed(t *testing.T) {
 	want := map[string]string{
 		"int64":     "long",
 		"int32":     "int",
+		"int16":     "short",
+		"int8":      "sbyte",
+		"uint64":    "ulong",
+		"uint32":    "uint",
+		"uint16":    "ushort",
+		"uint8":     "byte",
 		"string":    "string",
 		"double":    "double",
 		"bool":      "bool",
@@ -1285,5 +1291,50 @@ func TestAUnionIsAPairBehindItsOwnFormatter(t *testing.T) {
 	}
 	if strings.Contains(src, "case Kind.Later") {
 		t.Error("a kind that is not an arm got a case of its own")
+	}
+}
+
+// #32's widening: the backing is the C# width after `enum X :`, and the new
+// integer scalars spell their C# widths.
+func TestAnEnumEmitsItsBacking(t *testing.T) {
+	src := emitSource(t, map[string]string{
+		"a.prague": "revision 1;\nnamespace A;\nenum C : uint16 {\n  UNKNOWN = 0;\n}\n",
+	})
+	assertContains(t, src, "public enum C : ushort")
+}
+
+func TestTheLadderSpellsItsWidths(t *testing.T) {
+	src := emitSource(t, map[string]string{"a.prague": `revision 1;
+namespace A;
+table T {
+  key int64 id = 1;
+  int8 a = 2;
+  int16 b = 3;
+  uint8 c = 4;
+  uint16 d = 5;
+  uint32 e = 6;
+  uint64 f = 7;
+}
+`})
+	assertContains(t, src,
+		"public sbyte A { get; set; }",
+		"public short B { get; set; }",
+		"public byte C { get; set; }",
+		"public ushort D { get; set; }",
+		"public uint E { get; set; }",
+		"public ulong F { get; set; }",
+	)
+}
+
+func assertContains(t *testing.T, units []Unit, wants ...string) {
+	t.Helper()
+	var b strings.Builder
+	for _, u := range units {
+		b.WriteString(u.Source)
+	}
+	for _, w := range wants {
+		if !strings.Contains(b.String(), w) {
+			t.Errorf("emission lacks %q", w)
+		}
 	}
 }

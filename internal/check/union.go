@@ -24,6 +24,17 @@ func (c *checker) resolveUnion(w *fileWork, dw *declWork) {
 	}
 	d.Discriminant = disc
 
+	// The union frame's wire shape is [kind, payload], and kind is an int32
+	// whatever the enum's backing says, because that is what the runtimes'
+	// union_begin reads. An arm whose number int32 cannot hold is one no
+	// frame could ever carry, whatever narrower uses the enum might have.
+	for _, m := range disc.EnumMembers {
+		if m.Number > 1<<31-1 {
+			w.sink.Raise(diag.UnionDiscriminantTooWide, m.Span,
+				"`%s` member `%s` = %d does not fit the union frame's int32 arm", disc.Name, m.Name, m.Number)
+		}
+	}
+
 	seen := map[string]bool{}
 	for _, a := range u.Arms {
 		var number int64

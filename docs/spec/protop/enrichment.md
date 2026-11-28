@@ -41,7 +41,8 @@ A field without a tag that is not enriched has nothing to come from: PROTOP0323.
 With a tag, the value also carries the member. Enrichment runs after the value decodes and after value filters run, so a value filter sees what the value carried. Then each occurrence of the header that decodes overwrites the member, in order. One that does not decode is skipped, and a message without the header leaves the member as the value had it. This is Prague's enricher's behaviour, and the Go runtime matches it.
 
 Header values are read as Prague's `HeadersSerDe` writes them:
-- `int32` and `int64` as raw little-endian bytes (exactly 4 or 8) or as exact MessagePack. No MessagePack integer is 4 or 8 bytes long, so the two cannot be confused.
+- `int32`, `int64`, `uint32` and `uint64` as raw little-endian bytes (exactly 4 or 8) or as exact MessagePack. No MessagePack integer is 4 or 8 bytes long, so the two cannot be confused.
+- `uint16` as exact MessagePack only, with no raw form: the uint8 MessagePack form is exactly 2 bytes, so a raw little-endian rule would be ambiguous at this width.
 - `string` as raw UTF-8.
 - Everything else as MessagePack.
 
