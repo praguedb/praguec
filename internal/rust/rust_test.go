@@ -37,7 +37,7 @@ func schemaOf(t *testing.T, files map[string]string) *check.Schema {
 
 func emitOne(t *testing.T, src string) string {
 	t.Helper()
-	units, err := Emit(schemaOf(t, map[string]string{"a.prague": src}), func(*check.File) bool { return true })
+	units, err := Emit(schemaOf(t, map[string]string{"a.prague": src}), func(*check.File) bool { return true }, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -263,11 +263,73 @@ table Tick {
 	)
 }
 
+// Plain mode emits against prague_serde and gives every type an Encode; it
+// emits none of the prague crate's machinery, because plain mode has no Kafka
+// message and no cache to key.
+func TestPlainModeEmitsEncodesAndNoMachinery(t *testing.T) {
+	src := emitPlainOne(t, shop)
+	assertHas(t, src,
+		"use prague_serde::wire::{self, Decode, Encode, Reader, Writer};",
+		// The decoder is the same by index; the encoder writes every slot,
+		// a reserved one as nil.
+		`4 => x.price = Decode::decode(r).map_err(|e| e.at("Offer", i))?,`,
+		"impl Encode for Offer {\n    fn encode(&self, w: &mut Writer) {\n        w.write_array_len(9);",
+		"        w.write_nil(); // slot 4 is reserved\n        self.price.encode(w);",
+		// Enums and unions encode too.
+		"impl Encode for Status {\n    fn encode(&self, w: &mut Writer) {\n        i32::encode(&self.0, w)",
+		"impl Encode for Price {\n    fn encode(&self, w: &mut Writer) {\n        w.write_array_len(1);\n        self.amount.encode(w);",
+	)
+	for _, gone := range []string{"Keyed", "cache_key", "Enrichment", "fn enrich", "HeaderValue", "use prague::"} {
+		if strings.Contains(src, gone) {
+			t.Errorf("plain emission carries %q", gone)
+		}
+	}
+}
+
+func TestPlainModeEncodesAUnionArmByArm(t *testing.T) {
+	src := emitPlainOne(t, `revision 1;
+namespace A;
+enum Kind {
+  NONE = 0;
+  NUMBER = 1;
+}
+union Value of Kind {
+  NONE;
+  NUMBER int64;
+}
+`)
+	assertHas(t, src,
+		"wire::union_write(w, Kind::NONE.0);\n                w.write_nil();",
+		"wire::union_write(w, Kind::NUMBER.0);\n                v.encode(w);",
+		"Self::Unknown(kind, payload) => {\n                wire::union_write(w, kind.0);\n                payload.encode(w);",
+	)
+}
+
+// The prague mode is the plain mode's control: default emission is unchanged.
+func TestDefaultModeStaysPrague(t *testing.T) {
+	assertHas(t, emitOne(t, shop), "use prague::wire::{self, Decode, Reader};", "use prague::Keyed;")
+	if strings.Contains(emitOne(t, shop), "prague_serde") {
+		t.Error("default emission reached prague_serde")
+	}
+}
+
+func emitPlainOne(t *testing.T, src string) string {
+	t.Helper()
+	units, err := Emit(schemaOf(t, map[string]string{"a.prague": src}), func(*check.File) bool { return true }, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(units) != 1 || units[0].Name != "a.rs" {
+		t.Fatalf("units: %+v", units)
+	}
+	return units[0].Source
+}
+
 func TestAnImportIsASiblingModule(t *testing.T) {
 	units, err := Emit(schemaOf(t, map[string]string{
 		"base-types.prague": "revision 1;\nnamespace Base;\nrecord Money { int64 cents = 1; }\n",
 		"shop.prague":       "revision 1;\nnamespace Shop;\nimport \"base-types.prague\";\ntable Item { key int64 id = 1; Money price = 2; }\n",
-	}), func(*check.File) bool { return true })
+	}), func(*check.File) bool { return true }, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -296,7 +358,7 @@ func TestTheExamplesEmit(t *testing.T) {
 		}
 		files[e.Name()] = string(b)
 	}
-	units, err := Emit(schemaOf(t, files), func(*check.File) bool { return true })
+	units, err := Emit(schemaOf(t, files), func(*check.File) bool { return true }, false)
 	if err != nil {
 		t.Fatal(err)
 	}

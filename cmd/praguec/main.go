@@ -49,7 +49,7 @@ const (
 
 func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
 
-const usage = `praguec compiles protop schemas to C# or Go.
+const usage = `praguec compiles protop schemas to C#, Go or Rust.
 
 Usage:
         praguec <command> [flags] <file.prague>...
@@ -67,6 +67,9 @@ Flags:
         --go-package name  generate --lang go: the Go package name (default:
                            the last segment of the first file's namespace,
                            lower-cased)
+        --emit mode        generate --lang rust: prague (default, the prague
+                           crate and its attributes) or plain (generic
+                           MessagePack only, against prague-serde)
         --error-format f   gcc (default) or msvs
         --manifest path    generate: write the list of emitted files here
 
@@ -119,12 +122,13 @@ func compile(name string, args []string, write bool, stdout, stderr io.Writer) i
 	// `check` writes nothing, so it does not have -o or --manifest at all.
 	// Accepting a flag and then ignoring it is worse than rejecting it: the
 	// user who writes `praguec check -o out` believes something was written.
-	outDir, manifestPath, lang, goPkg := new(string), new(string), new(string), new(string)
+	outDir, manifestPath, lang, goPkg, emitMode := new(string), new(string), new(string), new(string), new(string)
 	if write {
 		outDir = fs.String("o", ".", "output directory")
 		manifestPath = fs.String("manifest", "", "write the list of emitted files here")
 		lang = fs.String("lang", "cs", "target language: cs, go or rust")
 		goPkg = fs.String("go-package", "", "Go package name for --lang go")
+		emitMode = fs.String("emit", "prague", "emission mode: prague (the Prague runtime and its attributes) or plain (generic MessagePack only, --lang rust)")
 	}
 
 	if err := fs.Parse(args); err != nil {
@@ -137,6 +141,14 @@ func compile(name string, args []string, write bool, stdout, stderr io.Writer) i
 	}
 	if write && *lang != "cs" && *lang != "go" && *lang != "rust" {
 		fmt.Fprintf(stderr, "praguec: unknown --lang %q; praguec has cs, go and rust\n", *lang)
+		return exitUsage
+	}
+	if write && *emitMode != "prague" && *emitMode != "plain" {
+		fmt.Fprintf(stderr, "praguec: unknown --emit %q; praguec has prague and plain\n", *emitMode)
+		return exitUsage
+	}
+	if write && *emitMode == "plain" && *lang != "rust" {
+		fmt.Fprintf(stderr, "praguec: --emit plain is rust only; cs and go still emit prague\n")
 		return exitUsage
 	}
 	inputs := fs.Args()
@@ -170,7 +182,7 @@ func compile(name string, args []string, write bool, stdout, stderr io.Writer) i
 	case "go":
 		written, err = emitGo(*outDir, *goPkg, schema, res.Targets)
 	case "rust":
-		written, err = emitRust(*outDir, schema, res.Targets)
+		written, err = emitRust(*outDir, schema, res.Targets, *emitMode == "plain")
 	default:
 		written, err = emit(*outDir, schema, res.Targets)
 	}
@@ -298,13 +310,15 @@ func emitGo(dir, pkg string, schema *check.Schema, targets []string) ([]string, 
 // emitRust writes one .rs module file per target file, flat under -o. The
 // files are sibling modules: the crate declares them (`mod catalog;`) and a
 // file reaches what it imports through `super::<module>`, so, as with Go, an
-// imported file must be named too for the output to compile.
-func emitRust(dir string, schema *check.Schema, targets []string) ([]string, error) {
+// imported file must be named too for the output to compile. Plain emits the
+// generic-MessagePack shapes against prague_serde; the default emits the
+// prague crate's.
+func emitRust(dir string, schema *check.Schema, targets []string, plain bool) ([]string, error) {
 	want := make(map[string]bool, len(targets))
 	for _, t := range targets {
 		want[t] = true
 	}
-	units, err := rust.Emit(schema, func(f *check.File) bool { return want[f.Path] })
+	units, err := rust.Emit(schema, func(f *check.File) bool { return want[f.Path] }, plain)
 	if err != nil {
 		return nil, err
 	}
