@@ -307,7 +307,11 @@ table Outer {
 	})
 	for _, u := range units {
 		got := usingsOf(u.Source)
-		if want := []string{"MessagePack"}; strings.Join(got, ",") != strings.Join(want, ",") {
+		want := []string{"MessagePack"}
+		if u.TypeName == "Outer" {
+			want = append(want, "Prague.Core") // its [DataCacheKey]
+		}
+		if strings.Join(got, ",") != strings.Join(want, ",") {
 			t.Errorf("%s emits usings %v, want %v -- A is the namespace it is declared in", u.TypeName, got, want)
 		}
 	}
@@ -1041,8 +1045,8 @@ func TestAnAliasCarriedThroughAViewImportsTheTypeItEmits(t *testing.T) {
 			continue
 		}
 		head, _, _ := strings.Cut(u.Source, "namespace ")
-		head = strings.TrimPrefix(head, "#nullable disable\n\n")
-		if got, want := head, "using C;\nusing MessagePack;\n\n"; got != want {
+		head = strings.TrimPrefix(head, "#nullable enable\n\n")
+		if got, want := head, "using C;\nusing MessagePack;\nusing Prague.Core;\n\n"; got != want {
 			t.Errorf("Narrowing imports %q, want %q -- the alias emits SlimInner, so A is an import for a type the file does not name:\n%s", got, want, u.Source)
 		}
 		return
@@ -1102,8 +1106,10 @@ func TestAnnotationsNeverProduceAUsing(t *testing.T) {
 			continue
 		}
 		head, _, _ := strings.Cut(u.Source, "namespace ")
-		head = strings.TrimPrefix(head, "#nullable disable\n\n")
-		if got, want := head, "using MessagePack;\n\n"; got != want {
+		head = strings.TrimPrefix(head, "#nullable enable\n\n")
+		// Prague.Core is the emission's own, for the [DataCacheKey] praguec
+		// writes, not an annotation's.
+		if got, want := head, "using MessagePack;\nusing Prague.Core;\n\n"; got != want {
 			t.Errorf("Show usings = %q, want %q; an annotation contributed one", got, want)
 		}
 		return
@@ -1423,4 +1429,18 @@ view SlimShow of Show {
 			t.Errorf("the view member lost its source's doc:\n%s", u.Source)
 		}
 	}
+}
+
+// A one-part composite key is a ValueTuple<T>: `(ushort Number)` is not a
+// tuple in C# but a parenthesised type, CS8124. The wire is the same
+// one-element array.
+func TestAOnePartCompositeKeyIsAValueTuple(t *testing.T) {
+	units := emitSource(t, map[string]string{"a.prague": `revision 1;
+namespace A;
+table CurrencyInfo {
+  key key = 1 (number);
+  uint16 number = 2;
+}
+`})
+	assertContains(t, units, "    [DataCacheKey]\n    public ValueTuple<ushort> Key => new(Number);\n")
 }

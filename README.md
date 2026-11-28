@@ -54,7 +54,14 @@ bytes.
 `praguec generate --lang l` writes code for `cs`, `go` or `rust`:
 
 - **cs** writes the producer's types: MessagePack-CSharp attributes, the
-  enrich machinery that folds Kafka headers into values. A view's `[index]`
+  enrich machinery that folds Kafka headers into values. Each file is
+  `#nullable enable`, so `string` is non-null and `string?` nullable, as the
+  schema says. A non-optional reference member starts at the value nil
+  decodes to: `= ""` for a string, `= []` for a list or bytes, `= new()` for
+  a record, table or union (struct members get none, as C# requires). A
+  union's reference-typed arms are nullable, since only the active one holds
+  a value. `using Prague.Core;` is added wherever praguec writes one of
+  Prague's attributes, so a consumer needs no project-wide `<Using>`. A view's `[index]`
   members get Prague's `[DataCacheIndex]` (unique where the source field is
   `[unique]`, range for `[index(range)]`); the other backends ignore indexes
   for now.

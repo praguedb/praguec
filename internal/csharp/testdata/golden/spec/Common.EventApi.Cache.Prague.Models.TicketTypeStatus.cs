@@ -1,4 +1,4 @@
-#nullable disable
+#nullable enable
 
 namespace Common.EventApi.Cache.Prague.Models;
 

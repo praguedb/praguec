@@ -1,7 +1,8 @@
-#nullable disable
+#nullable enable
 
 using Common.EventApi.Cache.Prague.Models;
 using MessagePack;
+using Prague.Core;
 
 namespace BrandReader.Services.Cache;
 
@@ -28,5 +29,5 @@ public sealed partial class SlimShow
     public Venue? Venue { get; set; }
 
     [Key(54)]
-    public StaticDataRef Genre { get; set; }
+    public StaticDataRef Genre { get; set; } = new();
 }

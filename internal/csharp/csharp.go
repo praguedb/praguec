@@ -68,15 +68,17 @@ func Emit(s *check.Schema) []Unit {
 // EmitDecl renders one declaration as a complete C# compilation unit: the
 // nullable context, usings, file-scoped namespace, and the type.
 //
-// `#nullable disable` first, because the emission writes reference types with
-// no annotations: under a consumer's <Nullable>enable</Nullable> every string
-// member would be CS8618, and with the directive the members mean what they
-// mean in a project without it. It is a directive, not the conventional
-// generated-code header -- Prague.Feed.Cache's generator skips any file whose
-// opening text says "auto-generated" (#44), and this one does not.
+// `#nullable enable` first, because the schema already says which members can
+// be null -- `string` against `string?` -- and the directive is what makes the
+// compiler hold a consumer to it, whatever the consuming project's own
+// setting. Under it a non-optional reference member is initialised to its
+// default (see initializer), so nothing is CS8618, and nil on the wire decodes
+// to the same default. It is a directive, not the conventional generated-code
+// header -- Prague.Feed.Cache's generator skips any file whose opening text
+// says "auto-generated" (#44), and this one does not.
 func EmitDecl(d *check.Decl) string {
 	var b strings.Builder
-	b.WriteString("#nullable disable\n\n")
+	b.WriteString("#nullable enable\n\n")
 	us := usings(d)
 	for _, u := range us {
 		b.WriteString("using ")
@@ -105,6 +107,27 @@ func EmitDecl(d *check.Decl) string {
 // carries `[Key(N)]`, so the using follows from the emission rather than from
 // anything the schema says.
 const messagePackNamespace = "MessagePack"
+
+// pragueNamespace is where Prague's attributes live -- DataCacheKey,
+// DataCacheIndex and DataCacheIndexType, DataCacheHeader,
+// DataCacheFromTimestamp. praguec writes those itself, rather than copying them
+// from a `[cs: ...]`, so it knows when a file needs the using, and a consumer
+// needs no project-wide <Using> to compile what it generates.
+const pragueNamespace = "Prague.Core"
+
+// usesPragueAttributes reports whether the declaration's emission writes one
+// of Prague's attributes: the key, an index, or an enrichment.
+func usesPragueAttributes(d *check.Decl) bool {
+	if d.Key != nil {
+		return true
+	}
+	for _, m := range d.Members {
+		if m.Index != check.IndexNone || m.Header != nil || m.FromTimestamp {
+			return true
+		}
+	}
+	return false
+}
 
 // Prefix is the annotation prefix this backend reads. An annotation for
 // another backend -- `[go: json:"x"]` -- is that backend's and is not copied.
@@ -149,6 +172,10 @@ func usings(d *check.Decl) []string {
 		out = nil
 	}
 	seen[messagePackNamespace] = true
+	if usesPragueAttributes(d) && !seen[pragueNamespace] {
+		seen[pragueNamespace] = true
+		out = append(out, pragueNamespace)
+	}
 	for _, m := range d.Members {
 		for _, ns := range typeNamespaces(emittedType(d, m)) {
 			if seen[ns] {
@@ -338,7 +365,13 @@ func writeUnion(b *strings.Builder, d *check.Decl) {
 		if a.Type != nil {
 			b.WriteString("\n")
 			writeDoc(b, "    ", a.Doc)
-			fmt.Fprintf(b, "    public %s %s { get; set; }\n", typeName(*a.Type), armName(a.Name))
+			// Only the arm the kind names holds a payload, so a reference-typed
+			// arm is nullable: the others are null.
+			t := typeName(*a.Type)
+			if isReference(*a.Type) && !a.Type.Optional {
+				t += "?"
+			}
+			fmt.Fprintf(b, "    public %s %s { get; set; }\n", t, armName(a.Name))
 		}
 	}
 	b.WriteString("\n    /// <summary>The payload of an arm this schema gives no type, as written.</summary>\n")
@@ -429,7 +462,71 @@ func writeField(b *strings.Builder, d *check.Decl, m *check.Member) {
 	b.WriteString(TypeName(m.Type))
 	b.WriteString(" ")
 	b.WriteString(keepName(keep, m.Name))
-	b.WriteString(" { get; set; }\n")
+	b.WriteString(" { get; set; }")
+	if init := initializer(d, m.Type); init != "" {
+		b.WriteString(" = ")
+		b.WriteString(init)
+		b.WriteString(";")
+	}
+	b.WriteString("\n")
+}
+
+// initializer is the default a non-optional reference member starts at under
+// `#nullable enable`: the value nil decodes to, which is what a producer
+// writes for an empty one -- "" for a string, empty for a list or bytes, a
+// fresh instance for a record, table or union. "" where none is needed: an
+// optional member is null, a value type has its own default.
+//
+// A struct gets none. C# rejects an initialiser on a struct that declares no
+// constructor (CS8983), and does not ask for one: a struct's members are not
+// CS8618, because its default constructor cannot be made to set them.
+func initializer(d *check.Decl, t check.Type) string {
+	if t.Optional || emitsStruct(d) {
+		return ""
+	}
+	switch {
+	case t.Kind == check.TypeCollection:
+		return "[]"
+	case t.Kind == check.TypeScalar && t.Name == "string":
+		return `""`
+	case t.Kind == check.TypeScalar && t.Name == "bytes":
+		return "[]"
+	case t.Kind == check.TypeDecl && isClass(t.Decl):
+		return "new()"
+	}
+	return ""
+}
+
+// isReference reports whether a type is a C# reference type, which is what
+// `?` means something on under `#nullable enable`.
+func isReference(t check.Type) bool {
+	switch t.Kind {
+	case check.TypeCollection:
+		return true
+	case check.TypeScalar:
+		return t.Name == "string" || t.Name == "bytes"
+	case check.TypeDecl:
+		return isClass(t.Decl)
+	}
+	return false
+}
+
+// isClass reports whether a declaration emits a C# class: everything but an
+// enum and a struct, with a view taking its source's shape.
+func isClass(d *check.Decl) bool {
+	if d == nil {
+		return false
+	}
+	return d.Kind != check.DeclEnum && !emitsStruct(d)
+}
+
+// emitsStruct reports whether a declaration emits a C# struct: a struct, or a
+// view of one.
+func emitsStruct(d *check.Decl) bool {
+	if d.Kind == check.DeclView && d.Of != nil {
+		d = d.Of
+	}
+	return d.Kind == check.DeclStruct
 }
 
 // writeIndex emits `[index]` as Prague's attribute. Unqualified, as
@@ -465,6 +562,15 @@ func writeCompositeKey(b *strings.Builder, d *check.Decl, m *check.Member) {
 		b.WriteString(dataCacheKeyAttribute)
 	}
 	writeAnnotations(b, "    ", m.Annotations)
+	if len(m.Parts) == 1 {
+		// C# has no one-element tuple literal: `(ushort Number)` is a
+		// parenthesised type, CS8124. ValueTuple<T> is the one-element tuple,
+		// and MessagePack writes it as the same one-element array.
+		p := m.Parts[0]
+		fmt.Fprintf(b, "    public ValueTuple<%s> %s => new(%s);\n",
+			TypeName(p.Type), keepName(keepOf(d, m), m.Name), keepName(keepOf(d, p), p.Name))
+		return
+	}
 	b.WriteString("    public (")
 	for i, p := range m.Parts {
 		if i > 0 {

@@ -1,6 +1,7 @@
-#nullable disable
+#nullable enable
 
 using MessagePack;
+using Prague.Core;
 
 namespace Common.EventApi.Cache.Prague.Models;
 
@@ -27,7 +28,7 @@ public sealed partial class TicketType
     }
 
     [Key(3)]
-    public string Name { get; set; }
+    public string Name { get; set; } = "";
 
     [Key(6)]
     public TicketTypeStatus Status { get; set; }
@@ -47,5 +48,5 @@ public sealed partial class TicketType
     public long Timestamp { get; set; }
 
     [Key(25)]
-    public List<Quote> Quotes { get; set; }
+    public List<Quote> Quotes { get; set; } = [];
 }

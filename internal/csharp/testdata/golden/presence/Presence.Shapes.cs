@@ -1,4 +1,4 @@
-#nullable disable
+#nullable enable
 
 using MessagePack;
 
@@ -14,19 +14,19 @@ public class Shapes
     public bool? MaybeFlag { get; set; }
 
     [Key(2)]
-    public List<Quote> Quotes { get; set; }
+    public List<Quote> Quotes { get; set; } = [];
 
     [Key(3)]
     public List<Quote>? MaybeQuotes { get; set; }
 
     [Key(4)]
-    public List<Quote?> QuoteMaybes { get; set; }
+    public List<Quote?> QuoteMaybes { get; set; } = [];
 
     [Key(5)]
     public List<Quote?>? Both { get; set; }
 
     [Key(6)]
-    public List<string> Groups { get; set; }
+    public List<string> Groups { get; set; } = [];
 
     [Key(7)]
     public decimal Money { get; set; }

@@ -1,7 +1,8 @@
-#nullable disable
+#nullable enable
 
 using Common.EventApi.Cache.Prague.Models;
 using MessagePack;
+using Prague.Core;
 
 namespace BrandReader.Services.Cache;
 
@@ -19,7 +20,7 @@ public sealed partial class SlimTicketType
     public long TicketTypeId { get; set; }
 
     [Key(3)]
-    public string Name { get; set; }
+    public string Name { get; set; } = "";
 
     [Key(6)]
     public TicketTypeStatus Status { get; set; }
@@ -37,5 +38,5 @@ public sealed partial class SlimTicketType
     public long Timestamp { get; set; }
 
     [Key(25)]
-    public List<SlimQuote> Quotes { get; set; }
+    public List<SlimQuote> Quotes { get; set; } = [];
 }

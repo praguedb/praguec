@@ -1,4 +1,4 @@
-#nullable disable
+#nullable enable
 
 using MessagePack;
 
@@ -12,7 +12,7 @@ public class StaticDataRef
     public long Id { get; set; }
 
     [Key(1)]
-    public string Name { get; set; }
+    public string Name { get; set; } = "";
 
     [Key(2)]
     public string? ProviderSourceKey { get; set; }

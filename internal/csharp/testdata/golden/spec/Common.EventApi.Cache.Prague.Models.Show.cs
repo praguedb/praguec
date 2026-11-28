@@ -1,6 +1,7 @@
-#nullable disable
+#nullable enable
 
 using MessagePack;
+using Prague.Core;
 
 namespace Common.EventApi.Cache.Prague.Models;
 
@@ -47,16 +48,16 @@ public sealed partial class Show
     public decimal? LiveLimitManualSingle { get; set; }
 
     [Key(46)]
-    public List<StaticDataRef> Performers { get; set; }
+    public List<StaticDataRef> Performers { get; set; } = [];
 
     [Key(54)]
-    public StaticDataRef Genre { get; set; }
+    public StaticDataRef Genre { get; set; } = new();
 
     [Key(55)]
-    public StaticDataRef Country { get; set; }
+    public StaticDataRef Country { get; set; } = new();
 
     [Key(56)]
-    public StaticDataRef Tour { get; set; }
+    public StaticDataRef Tour { get; set; } = new();
 
     [Key(57)]
     public StaticDataRef? Headliner { get; set; }

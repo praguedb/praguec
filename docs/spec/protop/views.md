@@ -38,7 +38,7 @@ view ShowCache of Show {
 }
 ```
 
-The C# backend emits Prague's `[DataCacheIndex]`, with `DataCacheIndexType.Unique` or `Range` where the kind says so, on the view's property. Go and Rust emit nothing for indexes yet.
+The C# backend emits Prague's `[DataCacheIndex]`, with `DataCacheIndexType.Unique` or `Range` where the kind says so, on the view's property, and the file's `using Prague.Core;` with it. Go and Rust emit nothing for indexes yet.
 
 ### Computed members
 

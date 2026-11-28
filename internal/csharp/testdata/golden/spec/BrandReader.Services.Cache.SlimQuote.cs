@@ -1,4 +1,4 @@
-#nullable disable
+#nullable enable
 
 using MessagePack;
 
@@ -8,7 +8,7 @@ namespace BrandReader.Services.Cache;
 public class SlimQuote
 {
     [Key(0)]
-    public string Name { get; set; }
+    public string Name { get; set; } = "";
 
     [Key(4)]
     public long Timestamp { get; set; }

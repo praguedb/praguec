@@ -1,4 +1,4 @@
-#nullable disable
+#nullable enable
 
 using MessagePack;
 
@@ -8,7 +8,7 @@ namespace Common.EventApi.Cache.Prague.Models;
 public class Quote
 {
     [Key(0)]
-    public string Name { get; set; }
+    public string Name { get; set; } = "";
 
     [Key(8)]
     public double QuotesActual { get; set; }
