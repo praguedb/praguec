@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -111,7 +112,7 @@ func TestBreakingReportsAsJSON(t *testing.T) {
 	code := breakingCmd([]string{"--against-dir", base, "--format", "json", "show.prague"}, &out, &errb)
 	want := `{
   "version": 1,
-  "against": "` + base + `",
+  "against": ` + jsonString(t, base) + `,
   "wire": true,
   "breaks": [
     {
@@ -151,4 +152,13 @@ func TestBreakingNeedsExactlyOneBaseline(t *testing.T) {
 	if _, code := runBreaking(t, "--against", "HEAD", "--against-dir", ".", "show.prague"); code != exitUsage {
 		t.Errorf("both: exit %d", code)
 	}
+}
+
+func jsonString(t *testing.T, s string) string {
+	t.Helper()
+	b, err := json.Marshal(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
 }
