@@ -14,7 +14,7 @@ universal binary. Until 0.1.0 is out, the releases are pre-releases
 (`v0.1.0-rc.N`).
 
 ```sh
-unzip praguec-0.1.0-rc.3-linux-x86_64.zip -d "$HOME/.local"   # bin/praguec
+unzip praguec-0.1.0-rc.4-linux-x86_64.zip -d "$HOME/.local"   # bin/praguec
 praguec version
 ```
 
@@ -66,10 +66,29 @@ bytes.
   emission, so it has no views unless `--views` says otherwise. A view is
   only ever read, so it gets a `Decode` and no `Encode` even then.
 
-Doc comments are C#'s (`///` or `/** */`, in its XML doc format) and reach
-every backend: C# as written (plain text gets a `<summary>`), Rust as
-Markdown, Go as plain text in godoc's syntax, with the summary first in both
-because rustdoc and godoc read it as the synopsis. See
+### Doc comments
+
+Comments split the way Rust's do: `//` and `/* */` are plain comments and
+go nowhere; `///` and `/** */` directly above a declaration, member, enum arm
+or union arm are its doc, and reach every backend.
+
+```protop
+// a note for whoever edits the schema
+/// <summary>A show on sale at a <see cref="Venue"/>.</summary>
+/// <remarks>Cached by <c>id</c>.</remarks>
+table Show {
+  /// Seats left.
+  int32 seats = 2;
+}
+```
+
+The text is C#'s XML doc format or plain text. C# gets it as written, with
+plain text escaped and wrapped in `<summary>`. Rust gets Markdown (`<c>` a
+code span, `<code>` a `text` block, a `cref` an intra-doc link). Go gets
+plain text in godoc's syntax. In both, the summary comes first, because
+rustdoc and godoc read the first line or sentence as the synopsis. A doc
+that is not well-formed XML (PROTOP0408) or that documents nothing
+(PROTOP0409) warns and does not stop the build. See
 [docs/spec/protop/doc-comments.md](docs/spec/protop/doc-comments.md).
 
 `--views=false` drops every view, any view-only file, and the `use` lines
