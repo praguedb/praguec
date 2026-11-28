@@ -1,0 +1,141 @@
+# Release praguec: semver tag, changelog, GitHub release, a zip per platform.
+#
+# Manual only (Actions > release > Run workflow). The version is computed, not typed:
+# .github/scripts/next-version.sh reads the tags and the commits since the last stable
+# one (auto: feat -> minor, `!`/BREAKING CHANGE -> major, else patch; 0.x keeps breaking
+# changes on minor). `prerelease` cuts vX.Y.Z-rc.N instead, published as a GitHub
+# pre-release that never becomes Latest. `dry-run` does everything but push the tag and
+# publish, and keeps the archives as a workflow artifact.
+#
+# Order: version -> tests on linux, macOS and Windows -> tag pushed -> GoReleaser builds
+# every platform, writes the changelog and publishes -> provenance attested per archive.
+# The tag is pushed only after the tests pass on all three OSes.
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Version part to increment; auto reads the commit messages"
+        type: choice
+        default: auto
+        options: [auto, patch, minor, major]
+      prerelease:
+        description: "Release candidate (vX.Y.Z-rc.N)"
+        type: boolean
+        default: false
+      dry-run:
+        description: "Build and show the release without tagging or publishing"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+      tag: ${{ steps.next.outputs.tag }}
+      previous: ${{ steps.next.outputs.previous }}
+    steps:
+      # Stable releases come from the default branch; release candidates may come from any.
+      - name: Stable releases only from the default branch
+        if: ${{ !inputs.prerelease && !inputs.dry-run && github.ref_name != github.event.repository.default_branch }}
+        run: |
+          echo "::error::a stable release runs on ${{ github.event.repository.default_branch }}, not ${{ github.ref_name }}; tick prerelease for an rc"
+          exit 1
+
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # tags and history: the version and the changelog come from them
+
+      - name: Next version
+        id: next
+        env:
+          BUMP: ${{ inputs.bump }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          .github/scripts/next-version.sh "$BUMP" "$PRERELEASE" | tee -a "$GITHUB_OUTPUT"
+          echo "### Releasing $(grep '^tag=' "$GITHUB_OUTPUT" | tail -n1 | cut -d= -f2)" >> "$GITHUB_STEP_SUMMARY"
+
+  test:
+    needs: version
+    strategy:
+      fail-fast: true
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      - run: go test ./...
+
+  release:
+    needs: [version, test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write     # push the tag, create the release
+      id-token: write     # sign the provenance
+      attestations: write # store it
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      TAG: ${{ needs.version.outputs.tag }}
+      # GoReleaser's changelog runs from here to the release tag.
+      GORELEASER_CURRENT_TAG: ${{ needs.version.outputs.tag }}
+      GORELEASER_PREVIOUS_TAG: ${{ needs.version.outputs.previous }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      - name: Tag
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" -m "praguec $VERSION"
+
+      - name: Push the tag
+        if: ${{ !inputs.dry-run }}
+        run: git push origin "refs/tags/$TAG"
+
+      - uses: goreleaser/goreleaser-action@v6
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: release --clean ${{ inputs.dry-run && '--skip=publish,announce' || '' }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Changelog to the summary
+        run: |
+          if [ -f dist/CHANGELOG.md ]; then cat dist/CHANGELOG.md >> "$GITHUB_STEP_SUMMARY"; fi
+          { echo; echo '```'; ls -1 dist/*.zip dist/*.sha256; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/attest-build-provenance@v2
+        if: ${{ !inputs.dry-run }}
+        with:
+          subject-path: |
+            dist/*.zip
+            dist/*.sha256
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ inputs.dry-run }}
+        with:
+          name: praguec-${{ needs.version.outputs.version }}
+          path: |
+            dist/*.zip
+            dist/*.sha256
+            dist/CHANGELOG.md

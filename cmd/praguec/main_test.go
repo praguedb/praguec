@@ -898,3 +898,19 @@ func absExamples(t *testing.T) string {
 	}
 	return p
 }
+
+// The release build stamps version through -ldflags; whatever it holds is what
+// `praguec version` prints, so the archive name and the binary cannot disagree.
+func TestVersionPrintsTheStampedVersion(t *testing.T) {
+	defer func(v string) { version = v }(version)
+	version = "1.2.3-rc.1"
+	for _, arg := range []string{"version", "--version"} {
+		var out bytes.Buffer
+		if got := run([]string{arg}, &out, io.Discard); got != exitOK {
+			t.Fatalf("%s: exit %d", arg, got)
+		}
+		if out.String() != "praguec 1.2.3-rc.1\n" {
+			t.Errorf("%s: %q", arg, out.String())
+		}
+	}
+}

@@ -1,0 +1,99 @@
+# GoReleaser config for praguec. The release workflow (.github/workflows/release.yml)
+# computes the version and pushes the tag; this file only says what a release holds.
+#
+# Archives follow protoc's release layout so praguec installs the way protoc does:
+# one zip per platform, praguec-<version>-<os>-<arch>.zip, binary under bin/, with
+# protoc's platform spellings (linux-x86_64, osx-aarch_64, win64, ...). Unzip it
+# into /usr/local (or anywhere on PATH's parent) and bin/praguec lands in place.
+version: 2
+
+project_name: praguec
+
+before:
+  hooks:
+    - go mod verify
+
+builds:
+  - id: praguec
+    main: ./cmd/praguec
+    binary: bin/praguec
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+    # Reproducible: the commit's time, not the build's.
+    mod_timestamp: "{{ .CommitTimestamp }}"
+    goos: [linux, darwin, windows]
+    # 64-bit only: x86_64 and aarch_64.
+    goarch: [amd64, arm64]
+
+# protoc ships osx-x86_64, osx-aarch_64 and osx-universal_binary; so does praguec.
+universal_binaries:
+  - id: praguec
+    replace: false
+    name_template: bin/praguec
+
+archives:
+  - formats: [zip]
+    name_template: >-
+      {{ .ProjectName }}-{{ .Version }}-
+      {{- if eq .Os "windows" -}}
+        {{- if eq .Arch "amd64" }}win64{{ else }}win-aarch_64{{ end -}}
+      {{- else -}}
+        {{- if eq .Os "darwin" }}osx{{ else }}{{ .Os }}{{ end }}-
+        {{- if eq .Arch "amd64" }}x86_64
+        {{- else if eq .Arch "arm64" }}aarch_64
+        {{- else if eq .Arch "all" }}universal_binary
+        {{- else }}{{ .Arch }}{{ end -}}
+      {{- end }}
+    files:
+      - README.md
+
+checksum:
+  name_template: "{{ .ProjectName }}-{{ .Version }}.sha256"
+  algorithm: sha256
+
+changelog:
+  use: github
+  sort: asc
+  filters:
+    exclude:
+      - "^Merge "
+      - '^(docs|test|chore|ci)(\(.*\))?:'
+  groups:
+    - title: Breaking changes
+      regexp: '^[a-z]+(\(.*\))?!:'
+      order: 0
+    - title: Features
+      regexp: '^feat(\(.*\))?:'
+      order: 1
+    - title: Fixes
+      regexp: '^fix(\(.*\))?:'
+      order: 2
+    - title: Other changes
+      order: 999
+
+release:
+  github:
+    owner: praguedb
+    name: praguec
+  # -rc.N versions are published as pre-releases and never become "Latest".
+  prerelease: auto
+  make_latest: "{{ if .Prerelease }}false{{ else }}true{{ end }}"
+  # The tag is pushed before GoReleaser runs; this pins the release to that commit.
+  target_commitish: "{{ .Commit }}"
+  name_template: "praguec {{ .Version }}"
+  footer: |
+    ## Install
+
+    Download the zip for your platform, as with protoc:
+
+    ```sh
+    unzip praguec-{{ .Version }}-linux-x86_64.zip -d "$HOME/.local"   # bin/praguec
+    praguec version
+    ```
+
+    Verify: `sha256sum -c praguec-{{ .Version }}.sha256 --ignore-missing`, and the build provenance with
+    `gh attestation verify praguec-{{ .Version }}-<platform>.zip --repo praguedb/praguec`.

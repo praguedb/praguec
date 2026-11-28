@@ -5,6 +5,31 @@ typed code for it. `prague check` does everything but the writing, so a CI
 job and a generate run hold the same opinions by construction — they are one
 function.
 
+## Install
+
+Releases ship the way protoc's do: one zip per platform on the
+[releases page](https://github.com/praguedb/praguec/releases), binary under
+`bin/`. Linux and Windows on x86_64 and aarch_64; macOS on both plus a
+universal binary.
+
+```sh
+unzip praguec-0.1.0-linux-x86_64.zip -d "$HOME/.local"   # bin/praguec
+praguec version
+```
+
+Or from source: `go install github.com/praguedb/praguec/cmd/praguec@latest`.
+
+## Releasing
+
+Actions → **release** → Run workflow. The version is computed from the tags and
+the commit messages since the last stable one (`feat:` minor, `!` or
+`BREAKING CHANGE` major, anything else patch; below 1.0 a breaking change is a
+minor). `bump` overrides it; `prerelease` cuts `vX.Y.Z-rc.N` as a GitHub
+pre-release; `dry-run` builds everything and publishes nothing. Tests pass on
+Linux, macOS and Windows before the tag is pushed, then GoReleaser
+(`.goreleaser.yaml`) builds, writes the changelog and publishes, and each
+archive gets a build-provenance attestation.
+
 ## The wire
 
 Prague's wire is MessagePack with conventions, not a private format: a

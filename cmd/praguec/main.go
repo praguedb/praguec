@@ -47,6 +47,9 @@ const (
 	exitUsage = 2
 )
 
+// version is stamped by the release build (-ldflags "-X main.version=1.2.3").
+var version = "dev"
+
 func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
 
 const usage = `praguec compiles protop schemas to C#, Go or Rust.
@@ -57,6 +60,7 @@ Usage:
 Commands:
         generate   parse, check, and write code for the named files
         check      parse and check the named files, writing nothing
+        version    print the praguec version
 
 Flags:
         -I dir             include root to resolve imports against; repeatable,
@@ -91,6 +95,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return compile(args[0], args[1:], true, stdout, stderr)
 	case "check":
 		return compile(args[0], args[1:], false, stdout, stderr)
+	case "version", "--version":
+		fmt.Fprintln(stdout, "praguec", version)
+		return exitOK
 	case "-h", "--help", "help":
 		fmt.Fprint(stdout, usage)
 		return exitOK
