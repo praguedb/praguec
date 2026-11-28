@@ -343,11 +343,12 @@ func resolveRoots(roots, inputs []string) ([]string, error) {
 
 // quoteList renders a list of paths for a message, which is the difference
 // between "I could not find it" and "I could not find it, and here is where I
-// looked".
+// looked". Quoted plainly, not with %q: %q escapes a Windows separator, and
+// C:\\Users is not a path anyone can paste.
 func quoteList(paths []string) string {
 	out := make([]string, len(paths))
 	for i, p := range paths {
-		out[i] = fmt.Sprintf("%q", p)
+		out[i] = `"` + p + `"`
 	}
 	return strings.Join(out, ", ")
 }
