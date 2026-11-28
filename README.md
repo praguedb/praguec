@@ -24,7 +24,8 @@ Or from source: `go install github.com/praguedb/praguec/cmd/praguec@latest`.
 Actions → **release** → Run workflow. The version is computed from the tags and
 the commit messages since the last stable one (`feat:` minor, `!` or
 `BREAKING CHANGE` major, anything else patch; below 1.0 a breaking change is a
-minor). `bump` overrides it; `prerelease` cuts `vX.Y.Z-rc.N` as a GitHub
+minor; see [docs/agents/commits.md](docs/agents/commits.md)). `bump` forces
+the part instead; `prerelease` cuts `vX.Y.Z-rc.N` as a GitHub
 pre-release; `dry-run` builds everything and publishes nothing. Tests pass on
 Linux, macOS and Windows before the tag is pushed, then GoReleaser
 (`.goreleaser.yaml`) builds, writes the changelog and publishes, and each

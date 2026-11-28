@@ -10,6 +10,11 @@ Issues live as GitHub issues on `praguedb/praguec`, managed via the `gh` CLI. Se
 
 The five canonical roles, each label string equal to its name. See `docs/agents/triage-labels.md`.
 
+### Commits
+
+Conventional Commits; the release workflow derives the version from them. See
+`docs/agents/commits.md`.
+
 ### Build loop
 
 How an autonomous session runs a `M<n>:` build ticket end to end, and the
