@@ -62,6 +62,8 @@ Commands:
         check      parse and check the named files, writing nothing
         affected   print the files a change reaches: the changed ones and
                    everything importing them, transitively
+        breaking   compare the named files against a baseline and report
+                   every change that breaks a reader or a consumer
         version    print the praguec version
 
 Flags:
@@ -86,10 +88,15 @@ Flags:
         --changed file     affected: a changed file, repeatable; - reads paths
                            from stdin, one per line
         --format f         affected: text (default, one path per line) or json
+        --against rev      breaking: the baseline is the same paths at a git
+                           revision (a tag, a branch, HEAD~1)
+        --against-dir dir  breaking: the baseline is the same paths under dir
+        --level l          breaking: source (default, everything) or wire (only
+                           what breaks a running reader)
 
 Exit codes:
         0  no errors
-        1  the schema has errors
+        1  the schema has errors; for breaking, something broke
         2  the command or the filesystem does
 `
 
@@ -105,6 +112,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return compile(args[0], args[1:], false, stdout, stderr)
 	case "affected":
 		return affected(args[1:], os.Stdin, stdout, stderr)
+	case "breaking":
+		return breakingCmd(args[1:], stdout, stderr)
 	case "version", "--version":
 		fmt.Fprintln(stdout, "praguec", version)
 		return exitOK

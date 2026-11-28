@@ -341,10 +341,15 @@ func (c *checker) declareMembers(w *fileWork, dw *declWork, members []syntax.Mem
 			dw.decl.Key = mw.member
 		case *syntax.Alias:
 			mw.member = &Member{Kind: MemberAlias, Name: m.Name.Text, Annotations: m.Annotations, Span: m.Span}
-		default:
+		case *syntax.Reserved:
 			// `reserved` names nothing and holds nothing. It is a fact about
 			// the declaration's tags, checked where the tags are, and there is
-			// no member for a backend to emit.
+			// no member for a backend to emit -- but a reservation removed
+			// between two versions frees a tag for reuse, so the model keeps
+			// the ranges for `breaking`.
+			dw.decl.Reserved = append(dw.decl.Reserved, m.Ranges...)
+			continue
+		default:
 			continue
 		}
 		c.addMember(w, dw, mw)

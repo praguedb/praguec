@@ -16,6 +16,7 @@ import "fmt"
 //	0300-0399  fields, types and tags
 //	0400-0499  annotations
 //	0900-0999  recognised by the spec, not yet implemented by this compiler
+//	1000-1099  breaking changes, from `praguec breaking`
 //
 // The 0900 group is temporary by construction: every code in it is a promise
 // that the construct is real, and each one is deleted rather than redefined
@@ -324,6 +325,70 @@ const (
 	// or `unique` and `[unique]` written with arguments. A view writes
 	// `index`, `index(many)` or `index(range)`; unique comes from the source.
 	MalformedIndex Code = 407
+
+	// 1000-1099 are `praguec breaking`: a difference between this version and
+	// a baseline that breaks someone. Each says in its comment which level
+	// reports it: wire, for what breaks a running reader, and source, for
+	// what breaks only a consumer's compile; --level source reports both.
+	// DeclarationRemoved is a table, record, struct, enum or union the baseline
+	// declared and this version does not. Every consumer naming it stops
+	// compiling. Level: source.
+	DeclarationRemoved Code = 1000
+	// DeclarationKindChanged is a declaration rewritten as another kind -- a
+	// table become a record, an enum a struct. Identity and wire shape both
+	// move. Level: wire.
+	DeclarationKindChanged Code = 1001
+	// FieldRemoved is a member gone from the version, its tag with it.
+	// MessagePack skips the slot, so no running reader breaks, but every view
+	// listing it stops compiling. Level: source.
+	FieldRemoved Code = 1002
+	// FieldTypeChanged is a tag that holds another type than it did. A reader
+	// decodes the old bytes as the new type: silent misdecode, the worst case.
+	// Level: wire.
+	FieldTypeChanged Code = 1003
+	// FieldPresenceWidened is `T` become `T?`. A reader that expected a value
+	// gets nil. Level: wire.
+	FieldPresenceWidened Code = 1004
+	// FieldRenamed is a tag whose member has another name. Invisible on the
+	// wire, but consumers compile against the name. Level: source.
+	FieldRenamed Code = 1005
+	// FieldTagChanged is a member that kept its name and moved to another tag. A
+	// reader looks where the producer no longer writes. Level: wire.
+	FieldTagChanged Code = 1006
+	// ReservationRemoved is a tag the baseline reserved and this version does
+	// not. It frees the tag for reuse, which is the one unrecoverable mistake.
+	// Level: wire.
+	ReservationRemoved Code = 1007
+	// KeyChanged is a table whose key is other members than it was. Identity
+	// changed: cached entries no longer match, and the Kafka message key moves.
+	// Level: wire.
+	KeyChanged Code = 1008
+	// EnumMemberRemoved is an enum arm gone. A value an older producer writes
+	// has no arm to read into. Level: wire.
+	EnumMemberRemoved Code = 1009
+	// EnumMemberRenumbered is an enum arm whose number changed. The number is
+	// the value on the wire, so old bytes read as another arm. Level: wire.
+	EnumMemberRenumbered Code = 1010
+	// EnumMemberRenamed is an enum arm whose number stayed and whose name
+	// changed. Level: source.
+	EnumMemberRenamed Code = 1011
+	// EnumBackingChanged is an enum's `: scalar` changed. A reader of the old
+	// width cannot hold the new range, and the generated type changes. Level:
+	// wire.
+	EnumBackingChanged Code = 1012
+	// UnionArmRemoved is a union arm gone. A frame carrying it has no payload
+	// type to decode into. Level: wire.
+	UnionArmRemoved Code = 1013
+	// UnionArmTypeChanged is a union arm whose payload is another type. Level:
+	// wire.
+	UnionArmTypeChanged Code = 1014
+	// UnionDiscriminantChanged is a union of another enum. Every frame's kind
+	// means something else. Level: wire.
+	UnionDiscriminantChanged Code = 1015
+	// EnrichmentChanged is a member read from another Kafka header, or from the
+	// message timestamp where it was not. A reader looks where the producer no
+	// longer writes. Level: wire.
+	EnrichmentChanged Code = 1016
 
 	// NotYetImplemented is a construct the spec defines and this milestone does
 	// not read. Reporting it as its own code, rather than as a syntax error, is

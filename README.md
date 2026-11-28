@@ -72,6 +72,7 @@ live in sibling repos: `prague.go`, `prague.rs` (consumer, Kafka, caches) and
 praguec generate [--lang l] [--emit m] [--views] [-o dir] <file.prague>...
 praguec check <file.prague>...
 praguec affected (--since rev | --changed file...) [--format json] <file.prague | dir>...
+praguec breaking (--against rev | --against-dir dir) [--level wire] <file.prague | dir>...
 ```
 
 `-I dir` adds an import root (repeatable, order matters). Exit codes: 0 no
@@ -87,4 +88,36 @@ stops it with exit 1, since it could hide an import.
 
 ```sh
 praguec affected -I schemas --since "$(git describe --tags --abbrev=0)" schemas
+```
+
+`breaking` is `buf breaking` for protop. It compares the named schemas with
+the same paths at a git revision (`--against v1.2.0`, read with `git archive`,
+so the working tree is untouched) or under another directory
+(`--against-dir`), and exits 1 if any change breaks someone. `--level source`
+(the default) reports everything; `--level wire` reports only what breaks a
+running reader, leaving out renames and removals that only break a consumer's
+compile.
+
+| Code | Change | Level |
+|---|---|---|
+| PROTOP1000 | declaration removed | source |
+| PROTOP1001 | declaration changed kind (table to record, ...) | wire |
+| PROTOP1002 | field removed (the message says to reserve the tag) | source |
+| PROTOP1003 | type at a tag changed | wire |
+| PROTOP1004 | `T` widened to `T?` | wire |
+| PROTOP1005 | field renamed | source |
+| PROTOP1006 | field moved to another tag | wire |
+| PROTOP1007 | reserved tag no longer reserved | wire |
+| PROTOP1008 | key changed | wire |
+| PROTOP1009 / 1010 / 1011 | enum arm removed / renumbered / renamed | wire / wire / source |
+| PROTOP1012 | enum backing changed | wire |
+| PROTOP1013 / 1014 / 1015 | union arm removed / arm type changed / discriminant changed | wire |
+| PROTOP1016 | `header` or `from_timestamp` source changed | wire |
+
+Additions never break: new tags, declarations, enum arms and reservations,
+and `T?` narrowed to `T`. Views are not compared, because a view belongs to
+its consumer; a change to a view's source is reported at the source.
+
+```sh
+praguec breaking -I schemas --against "$(git describe --tags --abbrev=0)" schemas
 ```

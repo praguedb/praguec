@@ -149,6 +149,9 @@ type Decl struct {
 	// Of is the declaration a view is a view of, and nil on everything else.
 	Of *Decl
 
+	// Reserved are the tag ranges `reserved` retires, in source order.
+	Reserved []syntax.ReservedRange
+
 	// Backing is the integer scalar an enum's `: scalar` named, "" where none
 	// was written. The empty default is int32 everywhere the word is spelled,
 	// so every schema written before widening checks and emits as it did.

@@ -1,6 +1,6 @@
 # TBD — versioning
 
-Sketched, not decided. Nothing below is implemented.
+Sketched, not decided. One part is implemented: `praguec breaking` reports every break in the table below against a git revision or directory, with `--level wire` matching the wire hash's audience and `--level source` the source hash's. The hashes, the lock file and the header are not implemented.
 
 ### A hash is identity, not a version
 
