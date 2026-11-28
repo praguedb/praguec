@@ -20,6 +20,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -157,6 +158,7 @@ func compile(name string, args []string, write bool, stdout, stderr io.Writer) i
 	fs.Var(&roots, "I", "include root, repeatable")
 	format := fs.String("error-format", "gcc", "diagnostic format: gcc, msvs or github-actions")
 	offline := offlineFlag(fs)
+	importsMode := fs.String("imports", "", "generate: which imported declarations to write, none, used or all (default: each require's generate=, else used)")
 
 	// `check` writes nothing, so it does not have -o or --manifest at all.
 	// Accepting a flag and then ignoring it is worse than rejecting it: the
@@ -243,14 +245,19 @@ func compile(name string, args []string, write bool, stdout, stderr io.Writer) i
 		return exitOK
 	}
 
+	if *importsMode != "" && !slices.Contains(importModes, *importsMode) {
+		fmt.Fprintf(stderr, "praguec: unknown --imports %q; praguec has none, used and all\n", *importsMode)
+		return exitUsage
+	}
+	decls, files := generated(schema, res, *importsMode)
 	var written []string
 	switch *lang {
 	case "go":
-		written, err = emitGo(*outDir, *goPkg, schema, res.Targets)
+		written, err = emitGo(*outDir, *goPkg, schema, res.Targets, files)
 	case "rust":
-		written, err = emitRust(*outDir, schema, res.Targets, *emitMode == "plain", wantViews)
+		written, err = emitRust(*outDir, schema, files, *emitMode == "plain", wantViews)
 	default:
-		written, err = emit(*outDir, schema, res.Targets)
+		written, err = emit(*outDir, schema, decls)
 	}
 	if err != nil {
 		fmt.Fprintln(stderr, "praguec:", err)
@@ -305,16 +312,11 @@ func report(w io.Writer, format diag.Format, res *load.Result, bag *diag.Bag) {
 // the name must not end .g.cs or .generated.cs, the path must not run through
 // obj/, bin/ or Generated/, and the first 500 bytes must not contain
 // "auto-generated". See TestEmittedFilesAreVisibleToTheDownstreamGenerator.
-func emit(dir string, schema *check.Schema, targets []string) ([]string, error) {
-	want := make(map[string]bool, len(targets))
-	for _, t := range targets {
-		want[t] = true
-	}
-
+func emit(dir string, schema *check.Schema, decls map[*check.Decl]bool) ([]string, error) {
 	var written []string
 	by := make(map[string]string)
 	for _, u := range csharp.Emit(schema) {
-		if !want[u.Decl.File.Path] {
+		if !decls[u.Decl] {
 			continue
 		}
 		path := filepath.Join(dir, u.TypeName+".cs")
@@ -344,19 +346,14 @@ func emit(dir string, schema *check.Schema, targets []string) ([]string, error) 
 	return written, nil
 }
 
-// emitGo writes one .go file per target file, all in one package. A Go package
-// is a directory, so every named file lands in -o under the same package
-// clause; a type a target references from a file that was only imported is not
-// emitted, and the generated package will not compile until that file is named
-// too.
-func emitGo(dir, pkg string, schema *check.Schema, targets []string) ([]string, error) {
-	want := make(map[string]bool, len(targets))
-	for _, t := range targets {
-		want[t] = true
-	}
+// emitGo writes one .go file per file it is given, all in one package. A Go
+// package is a directory, so every file lands in -o under the same package
+// clause, the package named after the first target's namespace; an imported
+// file is written whole when generated selected any of its declarations.
+func emitGo(dir, pkg string, schema *check.Schema, targets []string, want map[string]bool) ([]string, error) {
 	if pkg == "" {
 		for _, f := range schema.Files {
-			if want[f.Path] {
+			if slices.Contains(targets, f.Path) {
 				pkg = goPackageName(f.Namespace)
 				break
 			}
@@ -373,17 +370,13 @@ func emitGo(dir, pkg string, schema *check.Schema, targets []string) ([]string, 
 	return writeFiles(dir, files)
 }
 
-// emitRust writes one .rs module file per target file, flat under -o. The
-// files are sibling modules: the crate declares them (`mod catalog;`) and a
-// file reaches what it imports through `super::<module>`, so, as with Go, an
-// imported file must be named too for the output to compile. Plain emits the
-// generic-MessagePack shapes against prague_serde; the default emits the
-// prague crate's.
-func emitRust(dir string, schema *check.Schema, targets []string, plain, views bool) ([]string, error) {
-	want := make(map[string]bool, len(targets))
-	for _, t := range targets {
-		want[t] = true
-	}
+// emitRust writes one .rs module file per file it is given, flat under -o.
+// The files are sibling modules: the crate declares them (`mod catalog;`) and
+// a file reaches what it imports through `super::<module>`, so an imported
+// file is written whole when generated selected any of its declarations.
+// Plain emits the generic-MessagePack shapes against prague_serde; the
+// default emits the prague crate's.
+func emitRust(dir string, schema *check.Schema, want map[string]bool, plain, views bool) ([]string, error) {
 	units, err := rust.Emit(schema, func(f *check.File) bool { return want[f.Path] }, plain, views)
 	if err != nil {
 		return nil, err

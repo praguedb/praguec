@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -43,8 +44,27 @@ type Require struct {
 	Path string
 	// Ref is any git ref: a tag (prefixed ones like name/v1.2.0 included), a
 	// branch, or a full commit id.
-	Ref  string
-	Line int
+	Ref string
+	// Generate is the require's `generate=none|used|all`, empty for the
+	// default: which of the module's declarations `praguec generate` writes.
+	Generate string
+	Line     int
+}
+
+// GenerateModes are the values of a require's generate=.
+var GenerateModes = []string{"none", "used", "all"}
+
+// require reads `<module> <ref> [generate=<mode>]`.
+func require(fields []string, n int) (Require, error) {
+	r := Require{Path: fields[0], Ref: fields[1], Line: n}
+	for _, opt := range fields[2:] {
+		mode, ok := strings.CutPrefix(opt, "generate=")
+		if !ok || !slices.Contains(GenerateModes, mode) {
+			return r, fmt.Errorf("%q: a require takes generate=none, generate=used or generate=all", opt)
+		}
+		r.Generate = mode
+	}
+	return r, nil
 }
 
 // Dir is the directory the module's paths are relative to.
@@ -102,10 +122,14 @@ func Parse(path string, text []byte) (*File, error) {
 				block = false
 				continue
 			}
-			if len(fields) != 2 {
-				return nil, bad(n, "a require is `<module> <ref>`")
+			if len(fields) < 2 || len(fields) > 3 {
+				return nil, bad(n, "a require is `<module> <ref> [generate=<mode>]`")
 			}
-			f.Requires = append(f.Requires, Require{Path: fields[0], Ref: fields[1], Line: n})
+			r, err := require(fields, n)
+			if err != nil {
+				return nil, bad(n, "%v", err)
+			}
+			f.Requires = append(f.Requires, r)
 			continue
 		}
 		switch fields[0] {
@@ -124,10 +148,14 @@ func Parse(path string, text []byte) (*File, error) {
 			switch {
 			case len(fields) == 2 && fields[1] == "(":
 				block = true
-			case len(fields) == 3:
-				f.Requires = append(f.Requires, Require{Path: fields[1], Ref: fields[2], Line: n})
+			case len(fields) == 3 || len(fields) == 4:
+				r, err := require(fields[1:], n)
+				if err != nil {
+					return nil, bad(n, "%v", err)
+				}
+				f.Requires = append(f.Requires, r)
 			default:
-				return nil, bad(n, "a require is `require <module> <ref>`")
+				return nil, bad(n, "a require is `require <module> <ref> [generate=<mode>]`")
 			}
 		default:
 			return nil, bad(n, "unknown directive %q; prague.mod has module, prague and require", fields[0])
@@ -178,15 +206,23 @@ func (f *File) Format() []byte {
 	switch len(f.Requires) {
 	case 0:
 	case 1:
-		fmt.Fprintf(&b, "\nrequire %s %s\n", f.Requires[0].Path, f.Requires[0].Ref)
+		fmt.Fprintf(&b, "\nrequire %s\n", f.Requires[0])
 	default:
 		b.WriteString("\nrequire (\n")
 		for _, r := range f.Requires {
-			fmt.Fprintf(&b, "\t%s %s\n", r.Path, r.Ref)
+			fmt.Fprintf(&b, "\t%s\n", r)
 		}
 		b.WriteString(")\n")
 	}
 	return b.Bytes()
+}
+
+// String is the require as prague.mod writes it, without the keyword.
+func (r Require) String() string {
+	if r.Generate != "" {
+		return r.Path + " " + r.Ref + " generate=" + r.Generate
+	}
+	return r.Path + " " + r.Ref
 }
 
 // Write saves f to its Path.

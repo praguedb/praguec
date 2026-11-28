@@ -535,23 +535,39 @@ func TestCheckRejectsTheWritingFlags(t *testing.T) {
 	}
 }
 
-// generate writes the files it was asked for and not the ones they import.
-// branded.prague imports common-feed-enums.prague, whose declarations are read
-// to make sense of the target and are not the target.
-func TestGenerateWritesTheTargetsAndNotTheirImports(t *testing.T) {
-	out := t.TempDir()
-	if got := runCLI(t, "generate", "-I", examplesDir, "-o", out,
-		filepath.Join(examplesDir, "branded.prague")); got != exitOK {
-		t.Fatalf("generate exited %d", got)
+// generate writes the files it was asked for, and of the ones they import
+// what --imports allows. branded.prague imports common-feed-enums.prague's
+// four enums and uses two of them.
+func TestGenerateWritesTheTargetsAndWhatTheyUse(t *testing.T) {
+	for _, tc := range []struct {
+		imports string
+		want    []string
+	}{
+		{"", []string{"BaseProviderObject.cs", "Quote.cs", "QuoteStatus.cs", "StaticDataRef.cs", "WinStatus.cs"}},
+		{"none", []string{"BaseProviderObject.cs", "Quote.cs", "StaticDataRef.cs"}},
+		{"all", nil}, // checked below: more than used
+	} {
+		out := t.TempDir()
+		args := []string{"generate", "-I", examplesDir, "-o", out}
+		if tc.imports != "" {
+			args = append(args, "--imports", tc.imports)
+		}
+		if got := runCLI(t, append(args, filepath.Join(examplesDir, "branded.prague"))...); got != exitOK {
+			t.Fatalf("--imports %q: generate exited %d", tc.imports, got)
+		}
+		got := names(t, out)
+		if tc.want == nil {
+			if len(got) <= 5 {
+				t.Errorf("--imports all wrote %v, want every enum of the import as well", got)
+			}
+			continue
+		}
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("--imports %q wrote %v, want %v", tc.imports, got, tc.want)
+		}
 	}
-
-	got := names(t, out)
-	// branded.prague's three declarations, and nothing from the file it
-	// imports: common-feed-enums.prague's four enums are read to resolve the
-	// target's types and are not written.
-	want := []string{"BaseProviderObject.cs", "Quote.cs", "StaticDataRef.cs"}
-	if !slices.Equal(got, want) {
-		t.Errorf("wrote %v, want %v", got, want)
+	if got := runCLI(t, "generate", "--imports", "some", filepath.Join(examplesDir, "branded.prague")); got != exitUsage {
+		t.Errorf("--imports some exited %d", got)
 	}
 }
 

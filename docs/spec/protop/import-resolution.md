@@ -72,8 +72,20 @@ directory, keyed by module path and commit. praguec fetches with git at depth 1
 and extracts only the module's directory, so authentication, ssh and
 `url.<base>.insteadOf` are git's own.
 
-**What is generated.** A fetched module's files are read, never generated:
-`generate` writes the schemas named on the command line.
+**What is generated.** `generate` writes every declaration of the files named
+on the command line, and of what they import whatever each imported file's mode
+allows:
+
+| Mode | Writes |
+|---|---|
+| `used` (default) | what a named file reaches: its members' types (enums, records, structs, unions and their discriminants), the targets its foreign keys name, and what those reach in turn. A view's source only when something else needs it. |
+| `none` | nothing: the consumer has the types already, from a package |
+| `all` | every declaration of the file |
+
+A require sets its module's mode, `require <module> <ref> generate=none`;
+`generate --imports <mode>` overrides every import, local ones included. C#
+writes the selected declarations one by one; Go and Rust write each file that
+holds one, whole, since a Go package and Rust's sibling modules are files.
 
 **The version collision** the sketch flags stands: a git ref is a third thing
 called a version, beside `revision 1;` and the per-table major/minor.

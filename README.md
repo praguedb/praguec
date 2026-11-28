@@ -132,8 +132,19 @@ praguec fetches the module with git into its cache (`$PRAGUE_MODCACHE`, or the
 user cache directory) and writes `prague.lock`: the commit each ref resolved to
 and a hash of its files. Commit the lock. A locked ref builds the locked commit
 even if the tag has moved; `praguec mod download -update` follows it.
-`--offline` (or `PRAGUE_OFFLINE=1`) fails instead of fetching. Fetched files are
-read, never generated.
+`--offline` (or `PRAGUE_OFFLINE=1`) fails instead of fetching.
+
+`generate` writes the named files and, by default, what they use from their
+imports: member types, foreign-key targets, transitively, but not a table a
+view stands in for. A require can say otherwise, and `--imports` overrides
+every import:
+
+```
+require github.com/acme/currency/schemas currency-manager-schemas/v1.0.0 generate=none
+```
+
+`none` for types the consumer already has from a package, `used` (the
+default), `all` for every declaration.
 
 ```
 praguec mod init [module]          write prague.mod
@@ -148,7 +159,7 @@ Private repositories work through git's own credentials and ssh config, and
 ## Commands
 
 ```
-praguec generate [--lang l] [--emit m] [--views] [-o dir] <file.prague | dir | glob>...
+praguec generate [--lang l] [--emit m] [--views] [--imports mode] [-o dir] <file.prague | dir | glob>...
 praguec check <file.prague | dir | glob>...
 praguec affected (--since rev | --changed file...) [--format json] <file.prague | dir | glob>...
 praguec breaking (--against rev | --against-dir dir) [--level wire] [--format json] <file.prague | dir | glob>...

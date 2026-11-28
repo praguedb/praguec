@@ -17,6 +17,9 @@ type Module struct {
 	Commit string
 	// Dir is the module's directory in the cache: where its path's files are.
 	Dir string
+	// Generate is the root prague.mod's generate= for this module, empty
+	// when it says none or the module is only required transitively.
+	Generate string
 }
 
 // Graph is every module a prague.mod requires, directly or through the
@@ -99,6 +102,11 @@ func Resolve(root *File, opt Options) (*Graph, error) {
 		}
 	}
 
+	for _, req := range root.Requires {
+		if m := r.selected[req.Path]; m != nil {
+			m.Generate = req.Generate
+		}
+	}
 	g := &Graph{Root: root}
 	for _, m := range r.selected {
 		g.Modules = append(g.Modules, m)

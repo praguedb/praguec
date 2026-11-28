@@ -103,7 +103,8 @@ func TestARemoteModuleResolvesAtItsTag(t *testing.T) {
 		t.Errorf("prague.lock:\n%s", lock)
 	}
 
-	// Only the consumer's own files are generated; the module's are read.
+	// The consumer's views and what they use, the Currency enum; not the
+	// module's tables, which the views stand in for.
 	out := filepath.Join(dir, "gen")
 	if _, stderr, code := runIn(t, dir, "generate", "-o", out, "caches"); code != exitOK {
 		t.Fatalf("generate: exit %d\n%s", code, stderr)
@@ -113,8 +114,17 @@ func TestARemoteModuleResolvesAtItsTag(t *testing.T) {
 	for _, n := range names {
 		got = append(got, n.Name())
 	}
-	if strings.Join(got, ",") != "CurrencyInfo.cs,ExchangeRate.cs,praguec.manifest" && strings.Join(got, ",") != "CurrencyInfo.cs,ExchangeRate.cs" {
+	if strings.Join(got, ",") != "Currency.cs,CurrencyInfo.cs,ExchangeRate.cs" {
 		t.Errorf("generated %v", got)
+	}
+	// generate=none on the require: the consumer has Currency from a package.
+	writeSchema(t, dir, "prague.mod", "prague 1\nrequire "+modPath+" currency-manager-schemas/v1.0.0 generate=none\n")
+	none := filepath.Join(dir, "gen-none")
+	if _, stderr, code := runIn(t, dir, "generate", "-o", none, "caches"); code != exitOK {
+		t.Fatalf("generate: exit %d\n%s", code, stderr)
+	}
+	if names, _ := os.ReadDir(none); len(names) != 2 {
+		t.Errorf("generate=none wrote %v", names)
 	}
 	cs, _ := os.ReadFile(filepath.Join(out, "ExchangeRate.cs"))
 	if !strings.Contains(string(cs), "DataCacheForeignKey<global::Bo.CurrencyInfo>") {
