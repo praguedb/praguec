@@ -127,7 +127,7 @@ func TestARemoteModuleResolvesAtItsTag(t *testing.T) {
 		t.Errorf("generate=none wrote %v", names)
 	}
 	cs, _ := os.ReadFile(filepath.Join(out, "ExchangeRate.cs"))
-	if !strings.Contains(string(cs), "DataCacheForeignKey<global::Bo.CurrencyInfo>") {
+	if !strings.Contains(string(cs), "DataCacheForeignKey<global::Bo.CurrencyInfo>") || !strings.Contains(string(cs), "DataCacheIndex(Symmetric = true)") {
 		t.Errorf("ExchangeRate.cs:\n%s", cs)
 	}
 

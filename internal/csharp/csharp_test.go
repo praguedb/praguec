@@ -1459,3 +1459,31 @@ view SlimRate of Rate { id; }
 		}
 	}
 }
+
+// An index on a ManyToOne foreign key is written symmetric, as Prague's
+// generator would upgrade it, so it does not warn CACHE042; an index on a
+// member without one, or on a OneToOne key, stays plain.
+func TestAnIndexedForeignKeyIsSymmetric(t *testing.T) {
+	units := emitSource(t, map[string]string{"rates.prague": `revision 1;
+namespace Contracts;
+table CurrencyInfo { key int64 number = 1; }
+table Rate {
+  key int64 id = 1;
+  int64 quote = 2 [references(CurrencyInfo)];
+  int64 base = 3;
+}
+view SlimRate of Rate { id; quote [index]; base [index]; }
+`})
+	var src string
+	for _, u := range units {
+		if u.TypeName == "SlimRate" {
+			src = u.Source
+		}
+	}
+	if !strings.Contains(src, "    [DataCacheIndex(Symmetric = true)]\n    [DataCacheForeignKey<global::Contracts.CurrencyInfo>(DataCacheJoinType.ManyToOne)]\n    public long Quote") {
+		t.Errorf("quote is not a symmetric index:\n%s", src)
+	}
+	if !strings.Contains(src, "    [DataCacheIndex]\n    public long Base") {
+		t.Errorf("base changed:\n%s", src)
+	}
+}
