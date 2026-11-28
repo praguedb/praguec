@@ -52,17 +52,34 @@ type Unit struct {
 // Emit renders every file want accepts, in schema order. Plain sets the
 // emission mode: plain emits against prague_serde::wire and gives every type
 // an Encode; the default emits against the prague crate and its enrich
-// machinery.
-func Emit(s *check.Schema, want func(*check.File) bool, plain bool) ([]Unit, error) {
-	e := &emitter{plain: plain, hashable: map[*check.Decl]bool{}, visiting: map[*check.Decl]bool{}}
+// machinery. Views off drops every view declaration, and with it a view-only
+// file and the use lines that named one: tables are written, views are read,
+// and a producer's emission has no views to read.
+func Emit(s *check.Schema, want func(*check.File) bool, plain, views bool) ([]Unit, error) {
+	e := &emitter{plain: plain, views: views, hashable: map[*check.Decl]bool{}, visiting: map[*check.Decl]bool{}}
 	var units []Unit
 	for _, f := range s.Files {
-		if !want(f) || len(f.Decls) == 0 {
+		if !want(f) || len(e.decls(f)) == 0 {
 			continue
 		}
 		units = append(units, Unit{File: f, Name: ModuleName(f.Path) + ".rs", Source: e.file(f)})
 	}
 	return units, nil
+}
+
+// decls is the declarations of f this emission carries: every one, or
+// everything but the views.
+func (e *emitter) decls(f *check.File) []*check.Decl {
+	if e.views {
+		return f.Decls
+	}
+	var out []*check.Decl
+	for _, d := range f.Decls {
+		if d.Kind != check.DeclView {
+			out = append(out, d)
+		}
+	}
+	return out
 }
 
 // ModuleName is the Rust module a .prague file becomes: its base name, with
@@ -83,6 +100,7 @@ func ModuleName(p string) string {
 
 type emitter struct {
 	plain    bool
+	views    bool
 	hashable map[*check.Decl]bool
 	visiting map[*check.Decl]bool
 }
@@ -101,11 +119,13 @@ func (e *emitter) file(f *check.File) string {
 		b.WriteString("use prague::Keyed;\n")
 	}
 	for _, imp := range f.Imports {
-		if len(imp.Decls) > 0 {
+		// An import whose module this emission drops (a view-only file under
+		// --views=false) must not be named: the module file will not exist.
+		if len(e.decls(imp)) > 0 {
 			fmt.Fprintf(&b, "use super::%s::*;\n", ModuleName(imp.Path))
 		}
 	}
-	for _, d := range f.Decls {
+	for _, d := range e.decls(f) {
 		b.WriteString("\n")
 		switch d.Kind {
 		case check.DeclEnum:

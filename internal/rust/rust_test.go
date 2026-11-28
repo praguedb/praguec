@@ -37,7 +37,7 @@ func schemaOf(t *testing.T, files map[string]string) *check.Schema {
 
 func emitOne(t *testing.T, src string) string {
 	t.Helper()
-	units, err := Emit(schemaOf(t, map[string]string{"a.prague": src}), func(*check.File) bool { return true }, false)
+	units, err := Emit(schemaOf(t, map[string]string{"a.prague": src}), func(*check.File) bool { return true }, false, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -313,9 +313,67 @@ func TestDefaultModeStaysPrague(t *testing.T) {
 	}
 }
 
+// Views are a consumer concern: a plain emission drops them by default, a
+// prague one keeps them, and --views on a plain emission brings them back.
+func TestViewsFollowTheModeUnlessTheFlagSays(t *testing.T) {
+	emitWith := func(t *testing.T, plain, views bool) []Unit {
+		t.Helper()
+		units, err := Emit(schemaOf(t, map[string]string{"a.prague": shop}), func(*check.File) bool { return true }, plain, views)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return units
+	}
+	src := func(units []Unit) string { return units[0].Source }
+
+	// Prage keeps the view and its key type by its source.
+	if got := src(emitWith(t, false, true)); !strings.Contains(got, "pub struct SlimOffer {") {
+		t.Error("prague emission dropped SlimOffer")
+	}
+	// Plain drops it by default.
+	if got := src(emitWith(t, true, false)); strings.Contains(got, "SlimOffer") {
+		t.Error("plain emission kept SlimOffer")
+	} else if !strings.Contains(got, "pub struct Offer {") {
+		t.Error("plain emission dropped the table")
+	}
+	// And the flag brings it back.
+	if got := src(emitWith(t, true, true)); !strings.Contains(got, "pub struct SlimOffer {") {
+		t.Error("plain --views dropped SlimOffer")
+	}
+}
+
+// A file holding only views vanishes from the emission, and the use lines
+// that named it go too, or the output would import a module never written.
+func TestAViewOnlyFileDropsWithItsImport(t *testing.T) {
+	units, err := Emit(schemaOf(t, map[string]string{
+		"tables.prague": "revision 1;\nnamespace V;\ntable Offer { key int64 id = 1; string name = 2; }\n",
+		"views.prague":  "revision 1;\nnamespace V;\nimport \"tables.prague\";\nview Slim of Offer { id; }\n",
+	}), func(*check.File) bool { return true }, true, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(units) != 1 || units[0].Name != "tables.rs" {
+		t.Fatalf("want only tables.rs, got %+v", units)
+	}
+	if strings.Contains(units[0].Source, "use super::views::*") {
+		t.Error("tables.rs names the dropped views module")
+	}
+	// With views on, both files emit and the import names the module.
+	units, err = Emit(schemaOf(t, map[string]string{
+		"tables.prague": "revision 1;\nnamespace V;\ntable Offer { key int64 id = 1; string name = 2; }\n",
+		"views.prague":  "revision 1;\nnamespace V;\nimport \"tables.prague\";\nview Slim of Offer { id; }\n",
+	}), func(*check.File) bool { return true }, true, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(units) != 2 {
+		t.Fatalf("want both modules, got %+v", units)
+	}
+}
+
 func emitPlainOne(t *testing.T, src string) string {
 	t.Helper()
-	units, err := Emit(schemaOf(t, map[string]string{"a.prague": src}), func(*check.File) bool { return true }, true)
+	units, err := Emit(schemaOf(t, map[string]string{"a.prague": src}), func(*check.File) bool { return true }, true, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -329,7 +387,7 @@ func TestAnImportIsASiblingModule(t *testing.T) {
 	units, err := Emit(schemaOf(t, map[string]string{
 		"base-types.prague": "revision 1;\nnamespace Base;\nrecord Money { int64 cents = 1; }\n",
 		"shop.prague":       "revision 1;\nnamespace Shop;\nimport \"base-types.prague\";\ntable Item { key int64 id = 1; Money price = 2; }\n",
-	}), func(*check.File) bool { return true }, false)
+	}), func(*check.File) bool { return true }, false, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -358,7 +416,7 @@ func TestTheExamplesEmit(t *testing.T) {
 		}
 		files[e.Name()] = string(b)
 	}
-	units, err := Emit(schemaOf(t, files), func(*check.File) bool { return true }, false)
+	units, err := Emit(schemaOf(t, files), func(*check.File) bool { return true }, false, true)
 	if err != nil {
 		t.Fatal(err)
 	}

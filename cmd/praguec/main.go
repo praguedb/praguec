@@ -70,6 +70,8 @@ Flags:
         --emit mode        generate --lang rust: prague (default, the prague
                            crate and its attributes) or plain (generic
                            MessagePack only, against prague-serde)
+        --views            generate: emit views as well as tables (default
+                           true, false for --emit plain; rust only)
         --error-format f   gcc (default) or msvs
         --manifest path    generate: write the list of emitted files here
 
@@ -122,13 +124,14 @@ func compile(name string, args []string, write bool, stdout, stderr io.Writer) i
 	// `check` writes nothing, so it does not have -o or --manifest at all.
 	// Accepting a flag and then ignoring it is worse than rejecting it: the
 	// user who writes `praguec check -o out` believes something was written.
-	outDir, manifestPath, lang, goPkg, emitMode := new(string), new(string), new(string), new(string), new(string)
+	outDir, manifestPath, lang, goPkg, emitMode, views := new(string), new(string), new(string), new(string), new(string), new(bool)
 	if write {
 		outDir = fs.String("o", ".", "output directory")
 		manifestPath = fs.String("manifest", "", "write the list of emitted files here")
 		lang = fs.String("lang", "cs", "target language: cs, go or rust")
 		goPkg = fs.String("go-package", "", "Go package name for --lang go")
 		emitMode = fs.String("emit", "prague", "emission mode: prague (the Prague runtime and its attributes) or plain (generic MessagePack only, --lang rust)")
+		views = fs.Bool("views", true, "emit views as well as tables (default: true, or false for --emit plain)")
 	}
 
 	if err := fs.Parse(args); err != nil {
@@ -149,6 +152,22 @@ func compile(name string, args []string, write bool, stdout, stderr io.Writer) i
 	}
 	if write && *emitMode == "plain" && *lang != "rust" {
 		fmt.Fprintf(stderr, "praguec: --emit plain is rust only; cs and go still emit prague\n")
+		return exitUsage
+	}
+	// Views are a consumer concern, and a plain emission is a producer's, so
+	// plain's default is no views -- unless the flag says otherwise. Only an
+	// explicitly given flag counts; the declared default is prague's.
+	wantViews := *views
+	if *emitMode == "plain" {
+		wantViews = false
+		fs.Visit(func(f *flag.Flag) {
+			if f.Name == "views" {
+				wantViews = *views
+			}
+		})
+	}
+	if write && !wantViews && (*lang != "rust") {
+		fmt.Fprintf(stderr, "praguec: --views=false is rust only; cs and go still emit views\n")
 		return exitUsage
 	}
 	inputs := fs.Args()
@@ -182,7 +201,7 @@ func compile(name string, args []string, write bool, stdout, stderr io.Writer) i
 	case "go":
 		written, err = emitGo(*outDir, *goPkg, schema, res.Targets)
 	case "rust":
-		written, err = emitRust(*outDir, schema, res.Targets, *emitMode == "plain")
+		written, err = emitRust(*outDir, schema, res.Targets, *emitMode == "plain", wantViews)
 	default:
 		written, err = emit(*outDir, schema, res.Targets)
 	}
@@ -313,12 +332,12 @@ func emitGo(dir, pkg string, schema *check.Schema, targets []string) ([]string, 
 // imported file must be named too for the output to compile. Plain emits the
 // generic-MessagePack shapes against prague_serde; the default emits the
 // prague crate's.
-func emitRust(dir string, schema *check.Schema, targets []string, plain bool) ([]string, error) {
+func emitRust(dir string, schema *check.Schema, targets []string, plain, views bool) ([]string, error) {
 	want := make(map[string]bool, len(targets))
 	for _, t := range targets {
 		want[t] = true
 	}
-	units, err := rust.Emit(schema, func(f *check.File) bool { return want[f.Path] }, plain)
+	units, err := rust.Emit(schema, func(f *check.File) bool { return want[f.Path] }, plain, views)
 	if err != nil {
 		return nil, err
 	}
