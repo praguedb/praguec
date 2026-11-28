@@ -19,6 +19,8 @@ Legal on a table, record, struct, view, field, view member, or alias. Same rule 
 | `[references(Show)]` | protop's own closed set. Read, checked, unknown is an error. |
 | `[header]`, `[header("x-region")]`, `[from_timestamp]` | protop's own: the member is written from the Kafka message. See [enrichment](enrichment.md). |
 | `[keep_case]` | protop's own: the spelled names keep the case they were written with. See below. |
+| `[unique]` | protop's own, on a table or record field: no two rows hold the same value. See [views](views.md#indexes). |
+| `[index]`, `[index(range)]`, `[index(many)]` | protop's own, on a view member: the consumer looks rows up by it. See [views](views.md#indexes). |
 | `[cs: DataCacheTopic("...")]` | Verbatim C# attribute text. Copied out, never inspected. |
 | `[go: json:"show"]` | On a member: verbatim Go struct-tag text. On a declaration: a doc-comment line. |
 

@@ -14,6 +14,32 @@ Protobuf's answer to the same pressure is extension ranges: an owner reserves `e
 
 **A view's source is a table or a record.** `SlimQuote of Quote` narrows a record, because a view is about tags and members rather than identity.
 
+### Indexes
+
+An index has two owners, and each writes its half where it owns it.
+
+**`[unique]` is the producer's, on the table or record field.** It says no two rows hold the same value. Only the producer writes the data, so only the producer can promise it, and it is written once for every consumer. A view member inherits it from the member it selects. On a view it is `PROTOP0333`.
+
+**`[index]` is the consumer's, on the view member.** Which members a consumer looks rows up by depends on how it reads, and two consumers of one table read it differently, so the table carries no index (`PROTOP0331`). A bare `[index]` builds a unique index when the source member is `[unique]` and a many index otherwise. `[index(range)]` asks for an ordered index, legal on a number, a string, a time or an enum (`PROTOP0334` on anything else). `[index(many)]` asks for a many index over a unique member. A view cannot write `[index(unique)]`: that would be a consumer promising what the producer did not (`PROTOP0407`). One member takes one index (`PROTOP0332`).
+
+```protop
+table Show {
+  int64  id     = 1;
+  string code   = 2 [unique];
+  Status status = 3;
+  int64  starts = 4;
+}
+
+view ShowCache of Show {
+  id;
+  code   [index];          // unique: Show promises it
+  status [index];          // many
+  starts [index(range)];
+}
+```
+
+The C# backend emits Prague's `[DataCacheIndex]`, with `DataCacheIndexType.Unique` or `Range` where the kind says so, on the view's property. Go and Rust emit nothing for indexes yet.
+
 ### Computed members
 
 Members that carry no tag and are not aliases — `StatusActual`, `IsAvailableForClient`, `IsDisabled` in the corpus — live in the hand-written partial class, not in protop. They are relocated, not deleted: a member and its attributes travel together, so moving one to the partial takes its annotations with it.

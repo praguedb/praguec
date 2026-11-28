@@ -277,6 +277,22 @@ const (
 	// the enum says -- `[kind, payload]` is fixed wire shape -- so a backing
 	// the int32 cannot hold has members no frame could ever carry.
 	UnionDiscriminantTooWide Code = 329
+	// IndexOutsideView is `[index]` anywhere but on a member of a view. An
+	// index is how one consumer reads a table, not a fact about the data, so
+	// the producer's table carries none and each consumer's view declares its
+	// own.
+	IndexOutsideView Code = 331
+	// DuplicateIndex is a second `[index]` on one member. A member is
+	// indexed one way; two kinds on it would be two caches' worth of
+	// bookkeeping for one lookup.
+	DuplicateIndex Code = 332
+	// UniqueOutsideSource is `[unique]` anywhere but on a field of a table or
+	// a record. Uniqueness is a fact about the data, which the producer
+	// writes, so it is stated once on the source and every view inherits it.
+	UniqueOutsideSource Code = 333
+	// IndexTypeUnsupported is `[index(range)]` on a member whose type has no
+	// order -- a bool, bytes, raw, a collection or a struct.
+	IndexTypeUnsupported Code = 334
 
 	// AnnotationNotAllowed is an annotation written where the grammar has no
 	// slot for one. An annotation follows what it describes, and there is no
@@ -304,6 +320,10 @@ const (
 	// MalformedFromTimestamp is `from_timestamp` written with arguments. It
 	// names the one timestamp a Kafka message has, so there is nothing to pass.
 	MalformedFromTimestamp Code = 406
+	// MalformedIndex is `[index(...)]` naming a kind praguec does not have,
+	// or `unique` and `[unique]` written with arguments. A view writes
+	// `index`, `index(many)` or `index(range)`; unique comes from the source.
+	MalformedIndex Code = 407
 
 	// NotYetImplemented is a construct the spec defines and this milestone does
 	// not read. Reporting it as its own code, rather than as a syntax error, is

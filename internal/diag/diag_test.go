@@ -80,6 +80,10 @@ var wantCodeNumbers = []struct {
 	{"EnumMemberOutOfRange", EnumMemberOutOfRange, "PROTOP0328"},
 	{"KeepCaseSpellingNotKept", KeepCaseSpellingNotKept, "PROTOP0330"},
 	{"UnionDiscriminantTooWide", UnionDiscriminantTooWide, "PROTOP0329"},
+	{"IndexOutsideView", IndexOutsideView, "PROTOP0331"},
+	{"DuplicateIndex", DuplicateIndex, "PROTOP0332"},
+	{"UniqueOutsideSource", UniqueOutsideSource, "PROTOP0333"},
+	{"IndexTypeUnsupported", IndexTypeUnsupported, "PROTOP0334"},
 
 	{"AnnotationNotAllowed", AnnotationNotAllowed, "PROTOP0400"},
 	{"UnknownAnnotationPrefix", UnknownAnnotationPrefix, "PROTOP0401"},
@@ -88,6 +92,7 @@ var wantCodeNumbers = []struct {
 	{"MalformedRelation", MalformedRelation, "PROTOP0404"},
 	{"MalformedHeader", MalformedHeader, "PROTOP0405"},
 	{"MalformedFromTimestamp", MalformedFromTimestamp, "PROTOP0406"},
+	{"MalformedIndex", MalformedIndex, "PROTOP0407"},
 
 	{"NotYetImplemented", NotYetImplemented, "PROTOP0900"},
 }
@@ -297,6 +302,10 @@ var wantCodeSeverities = []struct {
 	{"EnumMemberOutOfRange", EnumMemberOutOfRange, Error},
 	{"KeepCaseSpellingNotKept", KeepCaseSpellingNotKept, Warning},
 	{"UnionDiscriminantTooWide", UnionDiscriminantTooWide, Error},
+	{"IndexOutsideView", IndexOutsideView, Error},
+	{"DuplicateIndex", DuplicateIndex, Error},
+	{"UniqueOutsideSource", UniqueOutsideSource, Error},
+	{"IndexTypeUnsupported", IndexTypeUnsupported, Error},
 
 	{"AnnotationNotAllowed", AnnotationNotAllowed, Error},
 	{"UnknownAnnotationPrefix", UnknownAnnotationPrefix, Error},
@@ -305,6 +314,7 @@ var wantCodeSeverities = []struct {
 	{"MalformedRelation", MalformedRelation, Error},
 	{"MalformedHeader", MalformedHeader, Error},
 	{"MalformedFromTimestamp", MalformedFromTimestamp, Error},
+	{"MalformedIndex", MalformedIndex, Error},
 
 	{"NotYetImplemented", NotYetImplemented, Error},
 }

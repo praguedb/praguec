@@ -168,6 +168,16 @@ const (
 // key's spellings of them.
 const KeepCaseAnnotation = "keep_case"
 
+// IndexAnnotation and UniqueAnnotation split one lookup between its two
+// owners. `[unique]` is the producer's fact, on a table or record field: no
+// two rows hold the same value. `[index]` is a consumer's choice, on a view
+// member, and is unique exactly when its source is; `[index(range)]` and
+// `[index(many)]` choose the other kinds.
+const (
+	IndexAnnotation  = "index"
+	UniqueAnnotation = "unique"
+)
+
 // backends is the legal set of annotation prefixes, which is exactly the
 // backends praguec has: `cs` (internal/csharp), `go` (internal/golang) and `rust` (internal/rust).
 var backends = map[string]bool{
@@ -184,6 +194,8 @@ var protopAnnotations = map[string]bool{
 	HeaderAnnotation:        true,
 	FromTimestampAnnotation: true,
 	KeepCaseAnnotation:      true,
+	IndexAnnotation:         true,
+	UniqueAnnotation:        true,
 }
 
 // ofWord and asWord are the two words that read as keywords inside a view and

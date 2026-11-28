@@ -284,6 +284,17 @@ type Member struct {
 	// message timestamp, in Unix milliseconds. A view member inherits it.
 	FromTimestamp bool
 
+	// Unique is `[unique]`: no two rows hold the same value. It is the
+	// producer's fact, written on a table or record field, and a view member
+	// inherits its source's.
+	Unique bool
+
+	// Index is how `[index]` says the view member is looked up, and IndexNone
+	// when it is not. Only a view member has one: it is the consumer's. A bare
+	// `[index]` is IndexUnique when the member is Unique and IndexMany
+	// otherwise.
+	Index IndexKind
+
 	// Annotations are the member's own, verbatim and in source order. A view
 	// member's are its own; the ones it inherits are on From, because section 6
 	// has a view inherit the relations of the members it lists.
@@ -291,6 +302,23 @@ type Member struct {
 
 	Span source.Span
 }
+
+// IndexKind is the kind of lookup `[index]` builds over a view member.
+type IndexKind int
+
+const (
+	IndexNone IndexKind = iota
+	// IndexMany maps a value to every row holding it; `[index]` alone.
+	IndexMany
+	// IndexUnique maps a value to the one row holding it.
+	IndexUnique
+	// IndexRange orders rows by the value, for comparisons and ranges.
+	IndexRange
+)
+
+// indexKinds are the kinds a view may name. Unique is not one: it follows
+// from the source's `[unique]`, which a consumer cannot promise on its own.
+var indexKinds = map[string]IndexKind{"many": IndexMany, "range": IndexRange}
 
 // Header is a member written from a Kafka header after its value decodes. The
 // member keeps its wire slot: a message without the header leaves what the

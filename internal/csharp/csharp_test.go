@@ -1359,3 +1359,34 @@ func TestKeepCaseKeepsTheWrittenSpelling(t *testing.T) {
 		t.Error("keep_case emission still re-cased an arm")
 	}
 }
+
+// [index] emits Prague's attribute on the view's property, its kind settled by
+// the checker: unique from the table's [unique], range by asking, many else.
+// The table itself carries no index and no trace of [unique].
+func TestAViewIndexEmitsPraguesAttribute(t *testing.T) {
+	units := emitSource(t, map[string]string{"a.prague": `revision 1;
+namespace A;
+table Show {
+  int64 id = 1;
+  string code = 2 [unique];
+  int32 status = 3;
+  int64 starts = 4;
+}
+view ShowCache of Show {
+  id;
+  code [index];
+  status [index];
+  starts [index(range)];
+}
+`})
+	assertContains(t, units,
+		"[Key(1)]\n    [DataCacheIndex(DataCacheIndexType.Unique)]\n    public string Code",
+		"[Key(2)]\n    [DataCacheIndex]\n    public int Status",
+		"[Key(3)]\n    [DataCacheIndex(DataCacheIndexType.Range)]\n    public long Starts",
+	)
+	for _, u := range units {
+		if u.TypeName == "Show" && strings.Contains(u.Source, "DataCacheIndex") {
+			t.Errorf("the table carries an index:\n%s", u.Source)
+		}
+	}
+}

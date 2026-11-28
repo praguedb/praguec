@@ -400,12 +400,26 @@ func writeField(b *strings.Builder, d *check.Decl, m *check.Member) {
 	}
 	keep := keepOf(d, m)
 	writeEnrichment(b, m, keep)
+	writeIndex(b, m)
 	writeAnnotations(b, "    ", m.Annotations)
 	b.WriteString("    public ")
 	b.WriteString(TypeName(m.Type))
 	b.WriteString(" ")
 	b.WriteString(keepName(keep, m.Name))
 	b.WriteString(" { get; set; }\n")
+}
+
+// writeIndex emits `[index]` as Prague's attribute. Unqualified, as
+// [DataCacheKey] is: the consumer's project brings Prague.Core into scope.
+func writeIndex(b *strings.Builder, m *check.Member) {
+	switch m.Index {
+	case check.IndexMany:
+		b.WriteString("    [DataCacheIndex]\n")
+	case check.IndexUnique:
+		b.WriteString("    [DataCacheIndex(DataCacheIndexType.Unique)]\n")
+	case check.IndexRange:
+		b.WriteString("    [DataCacheIndex(DataCacheIndexType.Range)]\n")
+	}
 }
 
 // writeCompositeKey emits `key key = 1 (event_id, ticket_type_id);` as the
