@@ -208,10 +208,21 @@ func canonical(path string) string {
 }
 
 // schemaFiles expands each argument: a file as itself, a directory into every
-// .prague file under it, in walk order.
+// .prague file under it, in walk order, and a glob into the files it matches.
+// A file named twice is taken once.
 func schemaFiles(args []string) ([]string, error) {
 	var out []string
 	for _, a := range args {
+		if isGlob(a) {
+			if _, err := os.Stat(a); err != nil { // a path that only looks like one stays a path
+				m, err := glob(a)
+				if err != nil {
+					return nil, fmt.Errorf("pattern %q: %w", a, err)
+				}
+				out = append(out, m...)
+				continue
+			}
+		}
 		st, err := os.Stat(a)
 		if err != nil {
 			return nil, err
@@ -233,7 +244,7 @@ func schemaFiles(args []string) ([]string, error) {
 			return nil, err
 		}
 	}
-	return out, nil
+	return dedupe(out), nil
 }
 
 // gitChanged lists the files that differ between rev and the working tree, plus
@@ -270,4 +281,18 @@ func gitChanged(rev string) ([]string, error) {
 		}
 	}
 	return out, nil
+}
+
+// dedupe keeps each path's first occurrence, by its cleaned form, so a file
+// a directory and a pattern both reach is loaded once.
+func dedupe(paths []string) []string {
+	seen := make(map[string]bool, len(paths))
+	out := paths[:0]
+	for _, p := range paths {
+		if c := filepath.Clean(p); !seen[c] {
+			seen[c] = true
+			out = append(out, p)
+		}
+	}
+	return out
 }

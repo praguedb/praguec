@@ -55,7 +55,10 @@ func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
 const usage = `praguec compiles protop schemas to C#, Go or Rust.
 
 Usage:
-        praguec <command> [flags] <file.prague>...
+        praguec <command> [flags] <file.prague | dir | glob>...
+
+A dir stands for every .prague file under it; a glob such as
+'schemas/**/*.prague' is expanded by praguec, ** matching any depth.
 
 Commands:
         generate   parse, check, and write code for the named files

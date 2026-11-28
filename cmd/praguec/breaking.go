@@ -88,6 +88,16 @@ func breakingCmd(args []string, stdout, stderr io.Writer) int {
 	}
 	defer cleanup()
 	move := func(p string) (string, bool) {
+		if _, err := os.Stat(p); err != nil && isGlob(p) {
+			// A pattern moves by its literal prefix and is matched again
+			// in the baseline, where it may match other files or none.
+			dir, rest := splitGlob(p)
+			rel, err := filepath.Rel(from, canonical(dir))
+			if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+				return "", false
+			}
+			return filepath.Join(base, rel, filepath.FromSlash(rest)), true
+		}
 		rel, err := filepath.Rel(from, canonical(p))
 		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 			return "", false
