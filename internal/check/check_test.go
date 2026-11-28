@@ -2754,3 +2754,32 @@ func TestAnEnumMemberMustFitItsBacking(t *testing.T) {
 	})
 	assertCodes(t, set, bag, diag.UnionDiscriminantTooWide)
 }
+
+// [keep_case] on a name Go's export rules refuse to carry verbatim is a
+// warning, not an error: Go spells the default, the wire is right, and the
+// schema's author should hear that the annotation held everywhere but Go.
+func TestKeepCaseWarnsWhenGoCannotCarryTheSpelling(t *testing.T) {
+	_, _, bag := checkSet(t, map[string]string{
+		"a.prague": "revision 1;\nnamespace A;\nenum C : uint16 [keep_case] {\n  USD = 3;\n  eur = 4;\n}\ntable T [keep_case] {\n  key int64 id = 1;\n  uint16 n = 2;\n}\n",
+	})
+	var warnings []string
+	for _, d := range bag.All() {
+		if d.Code == diag.KeepCaseSpellingNotKept {
+			warnings = append(warnings, d.Message)
+		}
+	}
+	if len(warnings) != 3 {
+		t.Fatalf("want three warnings, one per lower-case kept name, got %d", len(warnings))
+	}
+	for _, m := range warnings {
+		if !strings.Contains(m, "Go") {
+			t.Errorf("warning does not name Go: %q", m)
+		}
+	}
+	// Advisory: the same schema must not carry an error from the warning path.
+	for _, d := range bag.All() {
+		if d.Code == diag.KeepCaseSpellingNotKept && d.Severity != diag.Warning {
+			t.Errorf("PROTOP0330 raised at %s", d.Severity)
+		}
+	}
+}

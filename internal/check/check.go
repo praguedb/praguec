@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/praguedb/praguec/internal/diag"
 	"github.com/praguedb/praguec/internal/source"
@@ -260,6 +261,7 @@ func (c *checker) declareOne(w *fileWork, d syntax.Decl) *declWork {
 	// says where a declaration is says where it begins, keyword and all. The two
 	// are different questions -- what to underline here, and where to send a
 	// reader next -- and moving the caret is not a reason to move the other one.
+	warnKeepCase(w, dw.decl)
 	if first, dup := w.file.byName[dw.decl.Name]; dup {
 		w.sink.Raise(diag.DuplicateDeclaration, dw.decl.NameSpan,
 			"`%s` is already declared at %s; which of the two a reference means is not a question protop answers",
@@ -268,6 +270,44 @@ func (c *checker) declareOne(w *fileWork, d syntax.Decl) *declWork {
 	}
 	w.file.byName[dw.decl.Name] = dw.decl
 	return dw
+}
+
+// warnKeepCase raises PROTOP0330 for every name under [keep_case] the Go
+// emission cannot carry verbatim: a written spelling whose first rune is
+// lower-case. Go spells its default there -- an unexported Go field would be
+// invisible to the decoder, and [keep_case] cannot buy what the language's
+// export rules refuse -- so the warning is the schema's author hearing that
+// the annotation held everywhere but Go. Advisory: the wire is right, the
+// output compiles and decodes; the fallback is the honest behavior, and the
+// warning is what makes the fallback visible.
+func warnKeepCase(w *fileWork, d *Decl) {
+	decl := KeepCase(d.Annotations)
+	for _, m := range d.Members {
+		if decl || KeepCase(m.Annotations) {
+			warnSpelling(w, d, m.Name)
+		}
+	}
+	for _, m := range d.EnumMembers {
+		if decl {
+			warnSpelling(w, d, m.Name)
+		}
+	}
+}
+
+// warnSpelling is one name whose written case Go cannot hold: first rune
+// lower-case. Union arms are named by their enum and checked there, so they
+// are not reachable here -- the discriminant's warning covers them.
+func warnSpelling(w *fileWork, d *Decl, name string) {
+	if name == "" {
+		return
+	}
+	r, _ := utf8.DecodeRuneInString(name)
+	if unicode.IsUpper(r) {
+		return
+	}
+	w.sink.Raise(diag.KeepCaseSpellingNotKept, d.NameSpan,
+		"`%s` carries [keep_case], and `%s` starts lower-case: the Go emission spells it `%s`, because a lower-case Go field is unexported and the decoder could not reach it. C# and Rust keep the written spelling.",
+		d.Name, name, Pascal(name))
 }
 
 // builtinKindOf says which of protop's two closed type sets a name is in, so

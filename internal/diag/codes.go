@@ -54,7 +54,17 @@ func (c Code) Severity() Severity { return severities[c] }
 // yet, `map` included: the parser reports NotYetImplemented as an error, which
 // is what makes the driver stop rather than hand a half-read file to a backend.
 // The table is empty and is the place the first warning gets written down.
-var severities = map[Code]Severity{}
+// KeepCaseSpellingNotKept is a warning: `[keep_case]` on a name whose written
+// case Go cannot carry. A field the written case leaves lower-case is an
+// unexported Go field, invisible to the decoder, so the Go emission falls
+// back to its default spelling rather than drop the member's slot -- the
+// schema said one thing, the emission spells another, and the schema's author
+// should hear it. C# and Rust keep any case, so the warning names Go and only
+// Go. Advisory because the output compiles and decodes; nothing on the wire
+// is wrong.
+var severities = map[Code]Severity{
+	KeepCaseSpellingNotKept: Warning,
+}
 
 const (
 	// UnterminatedBlockComment is a /* that reaches the end of the file.
@@ -258,6 +268,10 @@ const (
 	// the wire, and a value the backing cannot hold is a value no producer
 	// can write and no reader can decode.
 	EnumMemberOutOfRange Code = 328
+	// KeepCaseSpellingNotKept is `[keep_case]` on a name the Go emission
+	// cannot carry verbatim: its first rune is lower-case, so a field would
+	// be unexported and undecodable, and Go spells the default instead.
+	KeepCaseSpellingNotKept Code = 330
 	// UnionDiscriminantTooWide is a union whose discriminant enum's backing is
 	// wider than int32. The union frame writes its arm as an int32 whatever
 	// the enum says -- `[kind, payload]` is fixed wire shape -- so a backing

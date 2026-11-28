@@ -78,6 +78,7 @@ var wantCodeNumbers = []struct {
 	{"DuplicateArm", DuplicateArm, "PROTOP0326"},
 	{"RawOutsideUnion", RawOutsideUnion, "PROTOP0327"},
 	{"EnumMemberOutOfRange", EnumMemberOutOfRange, "PROTOP0328"},
+	{"KeepCaseSpellingNotKept", KeepCaseSpellingNotKept, "PROTOP0330"},
 	{"UnionDiscriminantTooWide", UnionDiscriminantTooWide, "PROTOP0329"},
 
 	{"AnnotationNotAllowed", AnnotationNotAllowed, "PROTOP0400"},
@@ -294,6 +295,7 @@ var wantCodeSeverities = []struct {
 	{"DuplicateArm", DuplicateArm, Error},
 	{"RawOutsideUnion", RawOutsideUnion, Error},
 	{"EnumMemberOutOfRange", EnumMemberOutOfRange, Error},
+	{"KeepCaseSpellingNotKept", KeepCaseSpellingNotKept, Warning},
 	{"UnionDiscriminantTooWide", UnionDiscriminantTooWide, Error},
 
 	{"AnnotationNotAllowed", AnnotationNotAllowed, Error},
@@ -358,15 +360,24 @@ func TestEveryCodeKeepsItsSeverity(t *testing.T) {
 // iterating it is iterating the language, and the expectation here is a literal
 // that no edit to either of the other two places can move.
 //
-// It is the coarsest of the three because the fact is coarse: protop has no
-// warning. `map` is not one -- the parser raises NotYetImplemented as an error,
-// which is what stops the driver instead of handing a half-read file to a
-// backend. The day protop grows an advisory diagnostic, this test is where that
-// decision gets argued rather than absorbed, which is the right price for it.
-func TestNoCodeIsAdvisoryYet(t *testing.T) {
+// protop carries exactly one advisory diagnostic, and this test is where the
+// set of them is argued rather than absorbed. `map` is not advisory -- the
+// parser raises NotYetImplemented as an error, which is what stops the driver
+// instead of handing a half-read file to a backend. The first advisory is
+// KeepCaseSpellingNotKept: [keep_case] says a name the Go emission cannot
+// carry verbatim, Go spells its default instead, the wire is right and the
+// output compiles, and refusing the schema would make the annotation useless
+// on the very names that need it. Printing and carrying on is the honest
+// answer there; anything else would have to be argued for.
+func TestTheAdvisoryCodesAreExactly(t *testing.T) {
+	advisory := map[string]bool{"KeepCaseSpellingNotKept": true}
 	for _, c := range wantCodeSeverities {
-		if got := c.code.Severity(); got != Error {
-			t.Errorf("%s is a %s; protop has no advisory diagnostic, and a code that does not fail the compile is one praguec prints and then accepts the schema anyway", c.name, got)
+		got := c.code.Severity()
+		if got == Error && advisory[c.name] {
+			t.Errorf("%s is an error; it is protop's advisory set member and must warn", c.name)
+		}
+		if got != Error && !advisory[c.name] {
+			t.Errorf("%s is a %s; protop's advisory set is exactly keep_case's spelling warning, and a code that does not fail the compile is one praguec prints and then accepts the schema anyway", c.name, got)
 		}
 	}
 }
