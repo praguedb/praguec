@@ -438,3 +438,16 @@ type Relation struct {
 	// what makes locatable.
 	Span source.Span
 }
+
+// KeepCase reports whether annotations carry protop's `[keep_case]`, which
+// says the names keep the case they were written with. It reads the
+// annotation and nothing else, so a backend spelling a name asks here rather
+// than re-parsing the text -- one copy of the rule, like IsScalar.
+func KeepCase(annotations []*syntax.Annotation) bool {
+	for _, a := range annotations {
+		if a.Prefix == nil && strings.TrimSpace(a.Text) == syntax.KeepCaseAnnotation {
+			return true
+		}
+	}
+	return false
+}

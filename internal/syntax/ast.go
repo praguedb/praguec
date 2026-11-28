@@ -193,6 +193,9 @@ type ViewMember struct {
 // Enum is `enum EventStatus { ... }`.
 type Enum struct {
 	Name Ident
+	// Annotations are the declaration's own, `[keep_case]` the one protop
+	// reads; a backend's ride across in the same list for it to filter.
+	Annotations []*Annotation
 	// Backing is the integer scalar after the colon in `enum Currency :
 	// ushort`. Its Ident is zero when the enum names none, which is every
 	// enum written before widening; the backing is then int32 everywhere the

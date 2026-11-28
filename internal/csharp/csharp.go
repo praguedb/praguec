@@ -254,6 +254,23 @@ func backingType(backing string) string {
 	return backing
 }
 
+// keepName is the name an emission spells under [keep_case]: verbatim when
+// keep is on, Pascal's default when not.
+func keepName(keep bool, name string) string {
+	if keep {
+		return name
+	}
+	return pascal(name)
+}
+
+// keepOf is a member's keep flag: its own [keep_case], or the declaration's.
+func keepOf(d *check.Decl, m *check.Member) bool {
+	if m == nil {
+		return check.KeepCase(d.Annotations)
+	}
+	return check.KeepCase(d.Annotations) || check.KeepCase(m.Annotations)
+}
+
 func writeEnum(b *strings.Builder, d *check.Decl) {
 	writeAnnotations(b, "", d.Annotations)
 	b.WriteString("public enum ")
@@ -268,9 +285,10 @@ func writeEnum(b *strings.Builder, d *check.Decl) {
 		b.WriteString(backing)
 	}
 	b.WriteString("\n{\n")
+	keep := check.KeepCase(d.Annotations)
 	for _, m := range d.EnumMembers {
 		b.WriteString("    ")
-		b.WriteString(pascal(m.Name))
+		b.WriteString(keepName(keep, m.Name))
 		b.WriteString(" = ")
 		b.WriteString(strconv.FormatUint(m.Number, 10))
 		b.WriteString(",\n")
@@ -284,12 +302,13 @@ func writeEnum(b *strings.Builder, d *check.Decl) {
 // reader passes on what a newer writer put there.
 func writeUnion(b *strings.Builder, d *check.Decl) {
 	disc := d.Discriminant.Name
+	armName := func(n string) string { return keepName(check.KeepCase(d.Discriminant.Annotations), n) }
 	writeAnnotations(b, "", d.Annotations)
 	fmt.Fprintf(b, "[MessagePackFormatter(typeof(%sFormatter))]\npublic sealed partial class %s\n{\n", d.Name, d.Name)
 	fmt.Fprintf(b, "    public %s Kind { get; set; }\n", disc)
 	for _, a := range d.Arms {
 		if a.Type != nil {
-			fmt.Fprintf(b, "\n    public %s %s { get; set; }\n", typeName(*a.Type), pascal(a.Name))
+			fmt.Fprintf(b, "\n    public %s %s { get; set; }\n", typeName(*a.Type), armName(a.Name))
 		}
 	}
 	b.WriteString("\n    /// <summary>The payload of an arm this schema gives no type, as written.</summary>\n")
@@ -302,14 +321,14 @@ func writeUnion(b *strings.Builder, d *check.Decl) {
 	b.WriteString("        MessagePackSerializer.Serialize(ref writer, value.Kind, options);\n")
 	b.WriteString("        switch (value.Kind)\n        {\n")
 	for _, a := range d.Arms {
-		fmt.Fprintf(b, "            case %s.%s:\n", disc, pascal(a.Name))
+		fmt.Fprintf(b, "            case %s.%s:\n", disc, armName(a.Name))
 		switch {
 		case a.Type == nil:
 			b.WriteString("                writer.WriteNil();\n")
 		case a.Type.Name == "raw":
-			fmt.Fprintf(b, "                writer.WriteRaw(value.%s.Span);\n", pascal(a.Name))
+			fmt.Fprintf(b, "                writer.WriteRaw(value.%s.Span);\n", armName(a.Name))
 		default:
-			fmt.Fprintf(b, "                MessagePackSerializer.Serialize(ref writer, value.%s, options);\n", pascal(a.Name))
+			fmt.Fprintf(b, "                MessagePackSerializer.Serialize(ref writer, value.%s, options);\n", armName(a.Name))
 		}
 		b.WriteString("                break;\n")
 	}
@@ -322,14 +341,14 @@ func writeUnion(b *strings.Builder, d *check.Decl) {
 	fmt.Fprintf(b, "        var value = new %s { Kind = MessagePackSerializer.Deserialize<%s>(ref reader, options) };\n", d.Name, disc)
 	b.WriteString("        switch (value.Kind)\n        {\n")
 	for _, a := range d.Arms {
-		fmt.Fprintf(b, "            case %s.%s:\n", disc, pascal(a.Name))
+		fmt.Fprintf(b, "            case %s.%s:\n", disc, armName(a.Name))
 		switch {
 		case a.Type == nil:
 			b.WriteString("                reader.Skip();\n")
 		case a.Type.Name == "raw":
-			fmt.Fprintf(b, "                value.%s = reader.ReadRaw().ToArray();\n", pascal(a.Name))
+			fmt.Fprintf(b, "                value.%s = reader.ReadRaw().ToArray();\n", armName(a.Name))
 		default:
-			fmt.Fprintf(b, "                value.%s = MessagePackSerializer.Deserialize<%s>(ref reader, options);\n", pascal(a.Name), typeName(*a.Type))
+			fmt.Fprintf(b, "                value.%s = MessagePackSerializer.Deserialize<%s>(ref reader, options);\n", armName(a.Name), typeName(*a.Type))
 		}
 		b.WriteString("                break;\n")
 	}
@@ -371,12 +390,13 @@ func writeField(b *strings.Builder, d *check.Decl, m *check.Member) {
 		b.WriteString("    ")
 		b.WriteString(dataCacheKeyAttribute)
 	}
-	writeEnrichment(b, m)
+	keep := keepOf(d, m)
+	writeEnrichment(b, m, keep)
 	writeAnnotations(b, "    ", m.Annotations)
 	b.WriteString("    public ")
 	b.WriteString(TypeName(m.Type))
 	b.WriteString(" ")
-	b.WriteString(pascal(m.Name))
+	b.WriteString(keepName(keep, m.Name))
 	b.WriteString(" { get; set; }\n")
 }
 
@@ -407,16 +427,16 @@ func writeCompositeKey(b *strings.Builder, d *check.Decl, m *check.Member) {
 		}
 		b.WriteString(TypeName(p.Type))
 		b.WriteString(" ")
-		b.WriteString(pascal(p.Name))
+		b.WriteString(keepName(keepOf(d, p), p.Name))
 	}
 	b.WriteString(") ")
-	b.WriteString(pascal(m.Name))
+	b.WriteString(keepName(keepOf(d, m), m.Name))
 	b.WriteString(" => (")
 	for i, p := range m.Parts {
 		if i > 0 {
 			b.WriteString(", ")
 		}
-		b.WriteString(pascal(p.Name))
+		b.WriteString(keepName(keepOf(d, p), p.Name))
 	}
 	b.WriteString(");\n")
 }
@@ -431,9 +451,9 @@ func writeAlias(b *strings.Builder, d *check.Decl, m *check.Member) {
 	b.WriteString("    public ")
 	b.WriteString(TypeName(emittedType(d, m)))
 	b.WriteString(" ")
-	b.WriteString(pascal(m.Name))
+	b.WriteString(keepName(keepOf(d, m), m.Name))
 	b.WriteString("\n    {\n")
-	target := pascal(aliasTargetName(d, m))
+	target := keepName(keepOf(d, aliasTarget(d, m)), aliasTargetName(d, m))
 	b.WriteString("        get => ")
 	b.WriteString(target)
 	b.WriteString(";\n        set => ")
@@ -515,9 +535,10 @@ func writeKey(b *strings.Builder, m *check.Member) {
 // attributes. DataCacheHeader without an argument reads the header named as the
 // property is, so the name is written only when it differs -- which it does
 // for `[header("x")]`, and for a view member that renamed what it selects.
-func writeEnrichment(b *strings.Builder, m *check.Member) {
+func writeEnrichment(b *strings.Builder, m *check.Member, keep bool) {
+	spelled := keepName(keep, m.Name)
 	switch {
-	case m.Header != nil && m.Header.Name == pascal(m.Name):
+	case m.Header != nil && m.Header.Name == spelled:
 		b.WriteString("    [DataCacheHeader]\n")
 	case m.Header != nil:
 		fmt.Fprintf(b, "    [DataCacheHeader(%q)]\n", m.Header.Name)

@@ -18,10 +18,15 @@ Legal on a table, record, struct, view, field, view member, or alias. Same rule 
 |---|---|
 | `[references(Show)]` | protop's own closed set. Read, checked, unknown is an error. |
 | `[header]`, `[header("x-region")]`, `[from_timestamp]` | protop's own: the member is written from the Kafka message. See [enrichment](enrichment.md). |
+| `[keep_case]` | protop's own: the spelled names keep the case they were written with. See below. |
 | `[cs: DataCacheTopic("...")]` | Verbatim C# attribute text. Copied out, never inspected. |
 | `[go: json:"show"]` | On a member: verbatim Go struct-tag text. On a declaration: a doc-comment line. |
 
 The legal prefix set is exactly the backends praguec has. An unknown prefix is an error rather than a silent drop, because a typo that vanishes from the output is worse than the lexical rule this replaced. The set is `cs` and `go`; each backend copies only its own prefix.
+
+**`[keep_case]` says the names stay as written.** Legal on a declaration or a member. The default spells names in each backend's conventional case — C# PascalCase properties and enum arms, Go exported fields — which re-cases what the schema wrote: the corpus's `enum Currency : uint16` carries arms the shared consumers know as `USD`, and the default arrives as `Usd`. With the annotation the emission spells the name verbatim: C# arms, properties, tuple parts and aliases; Go constants and fields; Rust, whose default is already verbatim, changes nothing.
+
+On an enum it covers the arms; on a member it covers that member and every spelling that names it, a composite key's tuple parts included; on a declaration it covers everything the declaration spells. One boundary is Go's, not protop's: a field the written case leaves lower-case would be an unexported Go field, invisible to the decoder, so Go falls back to the default spelling there. C# and Rust carry any case.
 
 Everything after the prefix is raw text up to the matching close bracket, with nesting counted and string literals respected. This is the one place praguec parses something it does not understand, so the grammar states it explicitly.
 

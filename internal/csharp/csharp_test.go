@@ -1338,3 +1338,22 @@ func assertContains(t *testing.T, units []Unit, wants ...string) {
 		}
 	}
 }
+
+// [keep_case] pins the written spelling: the corpus's `enum Currency :
+// uint16` carries arms the shared consumers know as USD, not the Usd the
+// Pascal default spells.
+func TestKeepCaseKeepsTheWrittenSpelling(t *testing.T) {
+	src := emitSource(t, map[string]string{
+		"a.prague": "revision 1;\nnamespace A;\nenum C : uint16 [keep_case] {\n  USD = 3;\n}\n",
+	})
+	assertContains(t, src, "USD = 3,")
+	if strings.Contains(func() string {
+		var b strings.Builder
+		for _, u := range src {
+			b.WriteString(u.Source)
+		}
+		return b.String()
+	}(), "Usd") {
+		t.Error("keep_case emission still re-cased an arm")
+	}
+}

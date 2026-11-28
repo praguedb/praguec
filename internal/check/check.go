@@ -208,7 +208,7 @@ func (c *checker) declareOne(w *fileWork, d syntax.Decl) *declWork {
 		dw.decl.NameSpan = d.Name.Span
 		dw.union = d
 	case *syntax.Enum:
-		dw.decl.Kind, dw.decl.Name, dw.decl.Span = DeclEnum, d.Name.Text, d.Span
+		dw.decl.Kind, dw.decl.Name, dw.decl.Annotations, dw.decl.Span = DeclEnum, d.Name.Text, d.Annotations, d.Span
 		dw.decl.NameSpan = d.Name.Span
 		if d.Backing.Text != "" {
 			dw.decl.Backing = d.Backing.Text

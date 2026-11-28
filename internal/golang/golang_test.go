@@ -273,3 +273,19 @@ table T {
 		}
 	}
 }
+
+// [keep_case] pins the written spelling; the constant is still the type's to
+// prefix, because Go constants share the package's scope.
+func TestKeepCaseKeepsTheWrittenSpelling(t *testing.T) {
+	units, err := Emit(schemaOf(t, map[string]string{"a.prague": "revision 1;\nnamespace A;\nenum C : uint16 [keep_case] {\n  USD = 3;\n}\n"}), "a", func(*check.File) bool { return true })
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := units[0].Source
+	if !strings.Contains(src, "CUSD C = 3") {
+		t.Errorf("emission lacks the kept spelling:\n%s", src)
+	}
+	if strings.Contains(src, "CUsd") {
+		t.Error("keep_case emission still re-cased an arm")
+	}
+}

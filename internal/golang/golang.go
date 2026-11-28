@@ -27,6 +27,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/praguedb/praguec/internal/check"
 	"github.com/praguedb/praguec/internal/syntax"
@@ -168,6 +169,34 @@ func stdFirst(paths []string) []string {
 // writeEnum emits a named int32 and one constant per arm, prefixed with the
 // type name because Go constants share the package's scope. C# serializes an
 // enum as its underlying integer, which is what int32 decodes.
+
+// keepName is the name an emission spells under [keep_case]: verbatim when
+// keep is on, Pascal's default when not -- unless Go refuses the verbatim
+// spelling. A field the written case leaves lower-case is unexported, and an
+// unexported field is invisible to the decoder, which would drop its slot
+// silently; [keep_case] cannot buy what Go's export rules refuse, so such a
+// name falls back to the default. Rust and C# have no such rule and keep any
+// spelling.
+func keepName(keep bool, name string) string {
+	if keep && name != "" {
+		for _, r := range name {
+			if unicode.IsUpper(r) {
+				return name
+			}
+			break
+		}
+	}
+	return Pascal(name)
+}
+
+// keepOf is a member's keep flag: its own [keep_case], or the declaration's.
+func keepOf(d *check.Decl, m *check.Member) bool {
+	if m == nil {
+		return check.KeepCase(d.Annotations)
+	}
+	return check.KeepCase(d.Annotations) || check.KeepCase(m.Annotations)
+}
+
 func writeEnum(b *strings.Builder, d *check.Decl) {
 	writeDeclAnnotations(b, d.Annotations)
 	// The backing spells the corpus's widths -- `enum Currency : ushort`
@@ -178,8 +207,11 @@ func writeEnum(b *strings.Builder, d *check.Decl) {
 		backing = "int32"
 	}
 	fmt.Fprintf(b, "type %s %s\n\nconst (\n", d.Name, backing)
+	keep := check.KeepCase(d.Annotations)
 	for _, m := range d.EnumMembers {
-		fmt.Fprintf(b, "\t%s%s %s = %d\n", d.Name, Pascal(m.Name), d.Name, m.Number)
+		// A kept arm spells verbatim; the constant is still the type's to
+		// prefix, because Go constants share the package's scope.
+		fmt.Fprintf(b, "\t%s%s %s = %d\n", d.Name, keepName(keep, m.Name), d.Name, m.Number)
 	}
 	b.WriteString(")\n")
 }
@@ -202,7 +234,7 @@ func writeType(b *strings.Builder, d *check.Decl, isKey bool, imports map[string
 		if usesWire(m.Type) || isKey && m.Type.Optional {
 			imports[wireImport] = true
 		}
-		fmt.Fprintf(b, "\t%s %s", Pascal(m.Name), t)
+		fmt.Fprintf(b, "\t%s %s", keepName(keepOf(d, m), m.Name), t)
 		if tag := fieldTag(m.Annotations); tag != "" {
 			b.WriteString(" `" + tag + "`")
 		}
@@ -237,7 +269,7 @@ func writeDecoder(b *strings.Builder, d *check.Decl) {
 		if m.Kind != check.MemberField || !m.HasTag() {
 			continue
 		}
-		fmt.Fprintf(b, "\t\tcase %d:\n\t\t\terr = d.Decode(&x.%s)\n", m.Tag-1, Pascal(m.Name))
+		fmt.Fprintf(b, "\t\tcase %d:\n\t\t\terr = d.Decode(&x.%s)\n", m.Tag-1, keepName(keepOf(d, m), m.Name))
 	}
 	b.WriteString("\t\tdefault:\n\t\t\terr = d.Skip()\n\t\t}\n")
 	fmt.Fprintf(b, "\t\tif err != nil {\n\t\t\treturn fmt.Errorf(\"%s[%%d]: %%w\", i, err)\n\t\t}\n", d.Name)
@@ -252,6 +284,7 @@ func writeUnion(b *strings.Builder, d *check.Decl, imports map[string]bool) {
 	imports[msgpackImport] = true
 	imports["fmt"] = true
 	disc := d.Discriminant.Name
+	armName := func(n string) string { return keepName(check.KeepCase(d.Discriminant.Annotations), n) }
 	writeDeclAnnotations(b, d.Annotations)
 	fmt.Fprintf(b, "type %s struct {\n\tKind %s\n", d.Name, disc)
 	for _, a := range d.Arms {
@@ -259,7 +292,7 @@ func writeUnion(b *strings.Builder, d *check.Decl, imports map[string]bool) {
 			if usesWire(*a.Type) {
 				imports[wireImport] = true
 			}
-			fmt.Fprintf(b, "\t%s %s\n", Pascal(a.Name), TypeName(*a.Type))
+			fmt.Fprintf(b, "\t%s %s\n", armName(a.Name), TypeName(*a.Type))
 		}
 	}
 	b.WriteString("\t// Raw is the payload of an arm this schema gives no type, as written.\n\tRaw msgpack.RawMessage\n}\n")
@@ -271,11 +304,11 @@ func writeUnion(b *strings.Builder, d *check.Decl, imports map[string]bool) {
 	b.WriteString("\tif err := d.Decode(&x.Kind); err != nil {\n\t\treturn err\n\t}\n")
 	b.WriteString("\tswitch x.Kind {\n")
 	for _, a := range d.Arms {
-		fmt.Fprintf(b, "\tcase %s%s:\n", disc, Pascal(a.Name))
+		fmt.Fprintf(b, "\tcase %s%s:\n", disc, armName(a.Name))
 		if a.Type == nil {
 			b.WriteString("\t\terr = d.Skip()\n")
 		} else {
-			fmt.Fprintf(b, "\t\terr = d.Decode(&x.%s)\n", Pascal(a.Name))
+			fmt.Fprintf(b, "\t\terr = d.Decode(&x.%s)\n", armName(a.Name))
 		}
 	}
 	b.WriteString("\tdefault:\n\t\tx.Raw, err = d.DecodeRaw()\n\t}\n")
@@ -304,7 +337,7 @@ func writeEnrich(b *strings.Builder, d *check.Decl) bool {
 	fmt.Fprintf(b, "\n// Enrich writes the members of %s that Prague writes from the Kafka message.\n", d.Name)
 	fmt.Fprintf(b, "func (x *%s) Enrich(m wire.Meta) {\n", d.Name)
 	for _, m := range d.Members {
-		f := Pascal(m.Name)
+		f := keepName(keepOf(d, m), m.Name)
 		switch {
 		case m.FromTimestamp:
 			fmt.Fprintf(b, "\tx.%s = m.Timestamp()\n", f)
@@ -345,14 +378,14 @@ func writeKeyType(b *strings.Builder, d *check.Decl) {
 	fmt.Fprintf(b, "\n// %s is %s's composite identity, and the Kafka message key of its topic.\n", name, d.Name)
 	fmt.Fprintf(b, "type %s struct {\n", name)
 	for _, p := range d.Key.Parts {
-		fmt.Fprintf(b, "\t%s %s\n", Pascal(p.Name), TypeName(fieldFor(d, p).Type))
+		fmt.Fprintf(b, "\t%s %s\n", keepName(keepOf(d, fieldFor(d, p)), p.Name), TypeName(fieldFor(d, p).Type))
 	}
 	b.WriteString("}\n")
 	fmt.Fprintf(b, "\nfunc (k *%s) DecodeMsgpack(d *msgpack.Decoder) error {\n", name)
 	b.WriteString("\tn, err := d.DecodeArrayLen()\n\tif err != nil {\n\t\treturn err\n\t}\n")
 	b.WriteString("\tfor i := 0; i < n; i++ {\n\t\tswitch i {\n")
 	for i, p := range d.Key.Parts {
-		fmt.Fprintf(b, "\t\tcase %d:\n\t\t\terr = d.Decode(&k.%s)\n", i, Pascal(p.Name))
+		fmt.Fprintf(b, "\t\tcase %d:\n\t\t\terr = d.Decode(&k.%s)\n", i, keepName(keepOf(d, fieldFor(d, p)), p.Name))
 	}
 	b.WriteString("\t\tdefault:\n\t\t\terr = d.Skip()\n\t\t}\n")
 	fmt.Fprintf(b, "\t\tif err != nil {\n\t\t\treturn fmt.Errorf(\"%s[%%d]: %%w\", i, err)\n\t\t}\n", name)
@@ -378,14 +411,14 @@ func writeCacheKey(b *strings.Builder, d *check.Decl) {
 			if i > 0 {
 				b.WriteString(", ")
 			}
-			fmt.Fprintf(b, "%s: x.%s", Pascal(root.Key.Parts[i].Name), Pascal(fieldFor(d, p).Name))
+			fmt.Fprintf(b, "%s: x.%s", keepName(keepOf(d, root.Key.Parts[i]), root.Key.Parts[i].Name), keepName(keepOf(d, fieldFor(d, p)), fieldFor(d, p).Name))
 		}
 		b.WriteString("}\n}\n")
 		return
 	}
 	f := fieldFor(d, k)
 	fmt.Fprintf(b, "\n// CacheKey is %s's identity.\nfunc (x *%s) CacheKey() %s { return x.%s }\n",
-		d.Name, d.Name, TypeName(f.Type), Pascal(f.Name))
+		d.Name, d.Name, TypeName(f.Type), keepName(keepOf(d, f), f.Name))
 }
 
 // writeAlias emits an alias as a getter: it has no wire slot, and a consumer
@@ -396,7 +429,7 @@ func writeAlias(b *strings.Builder, d *check.Decl, m *check.Member) {
 		return // #66: an alias whose target the declaration does not hold.
 	}
 	fmt.Fprintf(b, "\n// %s is an alias of %s.\nfunc (x *%s) %s() %s { return x.%s }\n",
-		Pascal(m.Name), Pascal(f.Name), d.Name, Pascal(m.Name), TypeName(f.Type), Pascal(f.Name))
+		keepName(keepOf(d, m), m.Name), keepName(keepOf(d, f), f.Name), d.Name, keepName(keepOf(d, m), m.Name), TypeName(f.Type), keepName(keepOf(d, f), f.Name))
 }
 
 // fieldFor is the field of d that m reads: m itself for a field d holds, the

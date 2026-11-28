@@ -9,7 +9,9 @@ namespace Currency;
 
 // The 169-member ISO-4217 + crypto currency code, ushort-backed, exactly as
 // CurrencyManager.Contracts/Currency.g.cs generates it.
-enum Currency : uint16 {
+enum Currency : uint16
+  [keep_case]
+{
   UNKNOWN = 0;
   ADA = 1;
   BTC = 2;

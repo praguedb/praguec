@@ -159,6 +159,15 @@ const (
 	FromTimestampAnnotation = "from_timestamp"
 )
 
+// KeepCaseAnnotation is protop's naming annotation: `[keep_case]` on a
+// declaration or a member says the spelled names keep the case they were
+// written with, where the backend's default would have re-cased them -- the
+// corpus's `enum Currency : uint16` carries arms the shared consumers know
+// as `USD`, not the `Usd` Pascal's default spells. On an enum it covers the
+// arms; on a member it covers that member; on either it covers the composite
+// key's spellings of them.
+const KeepCaseAnnotation = "keep_case"
+
 // backends is the legal set of annotation prefixes, which is exactly the
 // backends praguec has: `cs` (internal/csharp), `go` (internal/golang) and `rust` (internal/rust).
 var backends = map[string]bool{
@@ -174,6 +183,7 @@ var protopAnnotations = map[string]bool{
 	RelationAnnotation:      true,
 	HeaderAnnotation:        true,
 	FromTimestampAnnotation: true,
+	KeepCaseAnnotation:      true,
 }
 
 // ofWord and asWord are the two words that read as keywords inside a view and
@@ -1444,6 +1454,15 @@ func (p *parser) parseEnum() *Enum {
 		}
 		e.Backing = backing
 		e.Span = e.Span.To(backing.Span)
+	}
+
+	// The declaration's annotations sit between the head and the brace,
+	// where a table's sit.
+	if anns, ok := p.parseAnnotations(); !ok {
+		p.recoverDecl()
+		return e
+	} else {
+		e.Annotations = anns
 	}
 
 	if _, ok := p.expect(KindLBrace); !ok {
