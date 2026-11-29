@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -21,15 +22,22 @@ const modUsage = `praguec mod manages prague.mod, the remote modules a schema di
 
 Usage:
         praguec mod init [module-path]       write prague.mod in the current directory
-        praguec mod require <module> <ref>   add or change a require, fetch it, lock it
+        praguec mod require <module>@<query> add or change a require, fetch it, lock it; the
+                                             query is a version, latest, a branch or a commit
+        praguec mod require <module> <ver>   the same, with the version written out
+        praguec mod versions <module>        list a module's versions, oldest first
+        praguec mod published [-format json] list the folders this repository publishes
         praguec mod download [-update]       fetch every required module into the cache;
                                              -update follows refs that moved
         praguec mod tidy                     drop requires no schema imports
 
-A module path is a git repository and a directory in it, github.com/org/repo/schemas;
-off github.com, gitlab.com and bitbucket.org, a .git segment ends the repository.
-An import names the module and the file, import "github.com/org/repo/schemas/show.prague";,
-and prague.mod names the version. prague.lock pins each ref to a commit and a content hash.
+A repository has one prague.mod, at its root: module github.com/org/repo names it, and
+publish schemas makes its folder the module github.com/org/repo/schemas, whose version
+vX.Y.Z is the git tag schemas/vX.Y.Z (publish . is tagged vX.Y.Z). An import names the
+module and the file, import "github.com/org/repo/schemas/show.prague";, and prague.mod
+names the version. A commit no tag names is a pseudo-version, v0.0.0-<time>-<commit>.
+Off github.com, gitlab.com and bitbucket.org, a .git segment ends the repository.
+prague.lock pins each version to a commit and a content hash.
 The cache is $PRAGUE_MODCACHE, or praguec/mod in the user cache directory.
 replace <module> => ../dir in prague.mod reads a module from a local checkout instead,
 unfetched and unlocked.
@@ -63,7 +71,15 @@ func modCmd(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stdout, "praguec: wrote", mod.FileName)
 		return exitOK
 	case "require":
-		if len(args) != 3 {
+		switch {
+		case len(args) == 2 && strings.Contains(args[1], "@"):
+			path, query, _ := strings.Cut(args[1], "@")
+			v, err := mod.Query(path, query)
+			if err != nil {
+				return fail(err)
+			}
+			args = []string{"require", path, v}
+		case len(args) != 3:
 			fmt.Fprint(stderr, modUsage)
 			return exitUsage
 		}
@@ -81,15 +97,56 @@ func modCmd(args []string, stdout, stderr io.Writer) int {
 		if _, err := mod.Parse(f.Path, f.Format()); err != nil {
 			return fail(err)
 		}
-		if g, err := mod.Resolve(f, mod.Options{}); err != nil {
-			return fail(err)
-		} else {
-			lockNote(stderr, f, g)
-		}
-		if err := f.Write(); err != nil {
+		if err := commit(stderr, f, mod.Options{}); err != nil {
 			return fail(err)
 		}
 		fmt.Fprintf(stdout, "praguec: require %s %s\n", args[1], args[2])
+		return exitOK
+	case "versions":
+		if len(args) != 2 {
+			fmt.Fprint(stderr, modUsage)
+			return exitUsage
+		}
+		vs, err := mod.Versions(args[1])
+		if err != nil {
+			return fail(err)
+		}
+		for _, v := range vs {
+			fmt.Fprintln(stdout, v)
+		}
+		return exitOK
+	case "published":
+		fl := flag.NewFlagSet("mod published", flag.ContinueOnError)
+		fl.SetOutput(stderr)
+		format := fl.String("format", "text", "text or json")
+		if err := fl.Parse(args[1:]); err != nil || fl.NArg() > 0 || (*format != "text" && *format != "json") {
+			return exitUsage
+		}
+		f, err := rootFile()
+		if err != nil {
+			return fail(err)
+		}
+		type published struct {
+			Dir       string `json:"dir"`
+			Module    string `json:"module"`
+			TagPrefix string `json:"tagPrefix"`
+		}
+		list := []published{}
+		for _, p := range f.Publishes {
+			prefix := p.Dir + "/"
+			if p.Dir == "." {
+				prefix = ""
+			}
+			list = append(list, published{p.Dir, f.PublishedPath(p), prefix})
+		}
+		if *format == "json" {
+			b, _ := json.MarshalIndent(list, "", "  ")
+			fmt.Fprintln(stdout, string(b))
+			return exitOK
+		}
+		for _, p := range list {
+			fmt.Fprintf(stdout, "%s %s %sv*\n", p.Dir, p.Module, p.TagPrefix)
+		}
 		return exitOK
 	case "download":
 		fl := flag.NewFlagSet("mod download", flag.ContinueOnError)
@@ -98,7 +155,7 @@ func modCmd(args []string, stdout, stderr io.Writer) int {
 		if err := fl.Parse(args[1:]); err != nil || fl.NArg() > 0 {
 			return exitUsage
 		}
-		f, err := modFile()
+		f, err := rootFile()
 		if err != nil {
 			return fail(err)
 		}
@@ -132,20 +189,22 @@ func modCmd(args []string, stdout, stderr io.Writer) int {
 				fmt.Fprintf(stdout, "praguec: dropped %s %s, which nothing imports\n", r.Path, r.Ref)
 			}
 		}
+		root, err := rootFile()
+		if err != nil {
+			return fail(err)
+		}
+		local := publishedPaths(root)
 		var missing []string
 		for _, im := range imports {
-			if looksRemote(im) && !slices.ContainsFunc(kept, func(r mod.Require) bool { return strings.HasPrefix(im, r.Path+"/") }) {
+			provided := func(p string) bool { return strings.HasPrefix(im, p+"/") }
+			if looksRemote(im) && !slices.ContainsFunc(kept, func(r mod.Require) bool { return provided(r.Path) }) &&
+				!slices.ContainsFunc(local, provided) {
 				missing = append(missing, im)
 			}
 		}
 		f.Requires = kept
-		if err := f.Write(); err != nil {
+		if err := commit(stderr, f, mod.Options{}); err != nil {
 			return fail(err)
-		}
-		if g, err := mod.Resolve(f, mod.Options{}); err != nil {
-			return fail(err)
-		} else {
-			lockNote(stderr, f, g)
 		}
 		if len(missing) > 0 {
 			for _, im := range slices.Compact(missing) {
@@ -169,6 +228,53 @@ func modFile() (*mod.File, error) {
 		return nil, errors.New("no prague.mod here or above; write one with `praguec mod init`")
 	}
 	return mod.Read(path)
+}
+
+// rootFile is the prague.mod the working directory resolves against, the
+// repository's one.
+func rootFile() (*mod.File, error) {
+	path, err := rootMod(filepath.Join(".", mod.FileName))
+	if err != nil {
+		return nil, err
+	}
+	if path == "" {
+		return nil, errors.New("no prague.mod here or above; write one with `praguec mod init`")
+	}
+	return mod.Read(path)
+}
+
+// publishedPaths is the module path of each folder the root publishes.
+func publishedPaths(root *mod.File) []string {
+	var out []string
+	for _, p := range root.Publishes {
+		out = append(out, root.PublishedPath(p))
+	}
+	return out
+}
+
+// commit writes f and resolves its graph, writing the lock, and puts f back as
+// it was when that fails.
+func commit(stderr io.Writer, f *mod.File, opt mod.Options) error {
+	old, readErr := os.ReadFile(f.Path)
+	if err := f.Write(); err != nil {
+		return err
+	}
+	restore := func(err error) error {
+		if readErr == nil {
+			os.WriteFile(f.Path, old, 0o644)
+		}
+		return err
+	}
+	root, err := rootFile()
+	if err != nil {
+		return restore(err)
+	}
+	g, err := mod.Resolve(root, opt)
+	if err != nil {
+		return restore(err)
+	}
+	lockNote(stderr, root, g)
+	return nil
 }
 
 // moduleImports is every import string of every .prague file under dir, a

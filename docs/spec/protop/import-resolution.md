@@ -22,22 +22,49 @@ means it can be the one thing Protobuf never shipped.
 **Decided:** git, immutable tag, toolchain-fetched, lock file. Implemented as
 follows (praguedb/praguec#31).
 
-**`prague.mod`** sits beside a module's schemas and is found by walking up from
-each input, as `go.mod` is:
+**`prague.mod`** sits at the root of a repository, one per repository, and is
+found by walking up from each input, as `go.mod` is. A `prague.mod` with
+another above it is an error, not a second module:
 
 ```
-module github.com/acme/bo/caches     // optional: this module's own path
+module github.com/acme/bo     // names the repository
 
 prague 1
 
-require github.com/acme/currency/schemas currency-manager-schemas/v1.0.0
+publish (
+	schemas/platform
+	schemas/settings
+)
+
+require github.com/acme/currency/schemas v1.0.0
 ```
 
-A module path is a git repository and, optionally, a directory in it. On
-github.com, gitlab.com and bitbucket.org the repository is `host/owner/repo`;
-elsewhere a `.git` segment ends it, `git.example.com/team/shared.git/core`. The
-ref is any git ref: a tag (prefixed tags like `name/v1.2.0` included), a branch
-or a commit id.
+**Modules are published folders.** `publish <dir>` makes the folder `<dir>` of
+the repository the module `<module>/<dir>`, versioned on its own by the git
+tags `<dir>/vX.Y.Z` (Go's rule for a module in a subdirectory); `publish .`
+is the repository's root, tagged `vX.Y.Z`. Published folders do not nest. A
+module path is a git repository and a folder in it: on github.com, gitlab.com
+and bitbucket.org the repository is `host/owner/repo`, elsewhere a `.git`
+segment ends it, `git.example.com/team/shared.git/core`. There is no `/vN`
+suffix: a graph holds one version of a module, and a new major replaces the old
+one under MVS. The file's requires are every published module's dependencies.
+
+**Versions.** A require names a semantic version, prereleases included,
+`v1.0.0-rc.3`, and praguec fetches the module's tag for it. At the tagged
+commit the repository's root `prague.mod` must say `module <repository>` and
+`publish <dir>`, or the version is refused, as Go refuses a `go.mod` whose
+module line names another path. A commit no version tag names is a
+pseudo-version: `vX.Y.(Z+1)-0.<yyyymmddhhmmss>-<12 hex>` after the newest
+release tag below it, `vX.Y.Z-pre.0.<time>-<hex>` after a prerelease, and
+`v0.0.0-<time>-<hex>` with none, so it sorts after what it builds on and
+before the next release. `praguec mod require <module>@<query>` writes the
+version a query names: a version, `latest` (the newest release, a prerelease
+only when there is no release), or a branch, tag or commit id, written as its
+pseudo-version (or as the version, when a version tag is on that commit).
+`praguec mod versions <module>` lists the versions, oldest first, and
+`praguec mod published -format json` lists `{dir, module, tagPrefix}` for each
+published folder. A require may still name any other git ref; it is read as
+it is, and cannot be compared by MVS.
 
 **The module path lives in the import line, the version in `prague.mod`.** An
 import names the module and the file, never the version, so a bump touches one
@@ -48,11 +75,19 @@ import "github.com/acme/currency/schemas/exchange-rate.prague";
 ```
 
 An import resolves inside the importing file's own module first, then inside
-the required module its string starts with (the longest such path), and, for
-the schemas' own files only, under an include root. A fetched module never sees
-the consumer's include roots. A file in a module importing its sibling
-`currency-info.prague` and a consumer importing it by its full path reach one
-file.
+the module its string starts with (the longest such path) -- a required one,
+or one of the repository's own published folders, which is read from the
+working tree, never fetched or locked -- and, for unpublished files only,
+under an include root. A fetched module never sees the consumer's include
+roots. A file in a module importing its sibling `currency-info.prague` and a
+consumer importing it by its full path reach one file: a file of a published
+folder is keyed by its module path however it is reached.
+
+A published folder imports its own files and remote modules, nothing else
+(PRAGUEC0109): not another published folder of the repository, which a
+consumer could hold at another version and so get its types twice, and not an
+unpublished file, which a consumer does not get. Unpublished files -- a
+service's own views -- may import anything.
 
 **`prague.lock`** beside `prague.mod`, checked in, pins each ref:
 `<module> <ref> <commit> sha256:<hash>`, the hash over the module's files. A
@@ -81,35 +116,41 @@ diagnostics name the checkout's own files. As with Go, only the root
 `prague.mod`'s own. `breaking`'s baseline ignores every replace: a local
 checkout belongs to the working tree, not to the revision compared against.
 
-**Transitive requires.** A fetched or replaced module may have its own
-`prague.mod`. Two requirements of one module select the newer ref (Go's rule):
-both must end in a semantic version under the same prefix (`name/v1.2.0`, or
-`v1.2.0`), ordered by semver precedence, so `v1.0.0-rc.3` is after
-`v1.0.0-rc.2` and before `v1.0.0`, and build metadata is ignored. A branch, a
-commit id or a version under another prefix cannot be compared, and two such
-refs are an error.
+**Transitive requires.** A fetched module's requires are its repository's
+root `prague.mod`; a replaced one's are the `prague.mod` above its directory.
+Two requirements of one module select the newer version (Go's MVS), by semver
+precedence: `v1.0.0-rc.3` is after `v1.0.0-rc.2` and before `v1.0.0`, and
+build metadata is ignored. Two refs that are not versions under one prefix
+cannot be compared, and are an error.
 
-**One run is one module.** Every input with a `prague.mod` above it must have
+**One run is one graph.** Every input with a `prague.mod` above it must have
 the same one. Inputs under two are refused ("the inputs belong to two
-modules"), since one module's imports would otherwise resolve against the
-other's requires: run each module separately.
+repositories"), since one's imports would otherwise resolve against the
+other's requires: run each separately.
 
 **The cache** is `$PRAGUE_MODCACHE`, or `praguec/mod` under the user's cache
 directory, keyed by module path and commit. praguec fetches with git at depth 1
-and extracts only the module's directory, so authentication, ssh and
+(in full only to find a pseudo-version's commit) and extracts only the
+folder's `*.prague` files, with the repository's `prague.mod` beside them;
+the lock's hash covers exactly those. Authentication, ssh and
 `url.<base>.insteadOf` are git's own.
 
 **What is generated.** `generate` writes every declaration of the files named
 on the command line, and of what they import whatever each imported file's mode
-allows:
+allows. Under a `prague.mod` every imported file defaults to `none`: a run
+generates exactly the files it was given, and the rest -- another file of the
+same folder, another published folder, a remote module -- comes from the
+project or package that generates it, so each type is generated once. Without
+a `prague.mod` the default is `used`:
 
 | Mode | Writes |
 |---|---|
-| `used` (default) | what a named file reaches: its members' types (enums, records, structs, unions and their discriminants), the targets its foreign keys name, and what those reach in turn. A view's source only when something else needs it. |
+| `used` | what a named file reaches: its members' types (enums, records, structs, unions and their discriminants), the targets its foreign keys name, and what those reach in turn. A view's source only when something else needs it. |
 | `none` | nothing: the consumer has the types already, from a package |
 | `all` | every declaration of the file |
 
-A require sets its module's mode, `require <module> <ref> generate=none`;
+A root require sets its module's mode, `require <module> <ver> generate=used`
+for a remote module that has no package;
 `generate --imports <mode>` overrides every import, local ones included. C#
 writes the selected declarations one by one; Go and Rust write each file that
 holds one, whole, since a Go package and Rust's sibling modules are files.

@@ -111,16 +111,22 @@ live in sibling repos: `prague.go`, `prague.rs` (consumer, Kafka, caches) and
 
 ## Remote modules
 
-A schema directory can import another repository's schemas at a git ref.
-`prague.mod` names the module and the ref; the import names the module and the
-file:
+A repository has one `prague.mod`, at its root. Its `publish` lines are the
+folders it publishes, each a module versioned by its own tags; its requires
+are the modules it imports from other repositories:
 
 ```
 # prague.mod
+module github.com/acme/bo
+
 prague 1
 
-require github.com/acme/currency/schemas currency-manager-schemas/v1.0.0
+publish schemas/platform        # module github.com/acme/bo/schemas/platform, tags schemas/platform/vX.Y.Z
+
+require github.com/acme/currency/schemas v1.0.0
 ```
+
+The import names the module and the file, never the version:
 
 ```protop
 import "github.com/acme/currency/schemas/exchange-rate.prague";
@@ -128,29 +134,37 @@ import "github.com/acme/currency/schemas/exchange-rate.prague";
 view ExchangeRate of Contracts.ExchangeRate { id; quote [index]; }
 ```
 
-praguec fetches the module with git into its cache (`$PRAGUE_MODCACHE`, or the
-user cache directory) and writes `prague.lock`: the commit each ref resolved to
-and a hash of its files. Commit the lock. A locked ref builds the locked commit
-even if the tag has moved; `praguec mod download -update` follows it.
-`--offline` (or `PRAGUE_OFFLINE=1`) fails instead of fetching.
+`v1.0.0` is the tag `schemas/v1.0.0` of github.com/acme/currency, whose root
+`prague.mod` must `publish schemas` at that commit. praguec fetches the
+folder's `.prague` files with git into its cache (`$PRAGUE_MODCACHE`, or the
+user cache directory) and writes `prague.lock`: the commit each version
+resolved to and a hash of its files. Commit the lock. A locked version builds
+the locked commit even if the tag has moved; `praguec mod download -update`
+follows it. `--offline` (or `PRAGUE_OFFLINE=1`) fails instead of fetching.
+Two requires of one module settle on the newer version, by semver.
 
-`generate` writes the named files and, by default, what they use from their
-imports: member types, foreign-key targets, transitively, but not a table a
-view stands in for. A require can say otherwise, and `--imports` overrides
-every import:
+The repository's own published folders are imported by their module paths too,
+and read from the working tree. A published folder may import its own files
+and remote modules, not a sibling published folder.
+
+`generate` writes exactly the files it is given: types from other files, of
+this repository or another, come from the project or package that generates
+them. For a remote module with no package, opt in on its require (`used`
+writes what the named files use, `all` everything), or override every import
+with `--imports`:
 
 ```
-require github.com/acme/currency/schemas currency-manager-schemas/v1.0.0 generate=none
+require github.com/acme/currency/schemas v1.0.0 generate=used
 ```
 
-`none` for types the consumer already has from a package, `used` (the
-default), `all` for every declaration.
-
 ```
-praguec mod init [module]          write prague.mod
-praguec mod require <module> <ref> add or change a require, fetch it, lock it
-praguec mod download [-update]     fill the cache, for an offline CI step
-praguec mod tidy                   drop requires nothing imports
+praguec mod init [repository]           write prague.mod
+praguec mod require <module>@<query>    add or change a require: a version, latest,
+                                        or a branch or commit (as a pseudo-version)
+praguec mod versions <module>           list a module's versions
+praguec mod published [-format json]    list the folders this repository publishes
+praguec mod download [-update]          fill the cache, for an offline CI step
+praguec mod tidy                        drop requires nothing imports
 ```
 
 To check against a producer's unpushed checkout, point the module at it in

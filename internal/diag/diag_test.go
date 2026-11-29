@@ -39,6 +39,7 @@ var wantCodeNumbers = []struct {
 	{"ImportNotInHeader", ImportNotInHeader, "PRAGUEC0106"},
 	{"ImportNotFound", ImportNotFound, "PRAGUEC0107"},
 	{"ImportAmbiguous", ImportAmbiguous, "PRAGUEC0108"},
+	{"ImportOutsidePublished", ImportOutsidePublished, "PRAGUEC0109"},
 
 	{"UnexpectedToken", UnexpectedToken, "PRAGUEC0200"},
 	{"UnknownDeclaration", UnknownDeclaration, "PRAGUEC0201"},
@@ -289,6 +290,7 @@ var wantCodeSeverities = []struct {
 	{"ImportNotInHeader", ImportNotInHeader, Error},
 	{"ImportNotFound", ImportNotFound, Error},
 	{"ImportAmbiguous", ImportAmbiguous, Error},
+	{"ImportOutsidePublished", ImportOutsidePublished, Error},
 
 	{"UnexpectedToken", UnexpectedToken, Error},
 	{"UnknownDeclaration", UnknownDeclaration, Error},

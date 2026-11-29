@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -12,8 +13,8 @@ import (
 const modPath = "github.com/acme/currency/schemas"
 
 // producerRepo is a git repository holding a schema module in schemas/,
-// whose exchange-rate file imports its sibling by its short name, tagged with
-// a prefixed tag. Git is told the module's https URL is this directory, so
+// published from the root prague.mod, whose exchange-rate file imports its
+// sibling by its short name, tagged schemas/v1.0.0. Git is told the module's https URL is this directory, so
 // nothing reaches the network.
 func producerRepo(t *testing.T) (repo string, gitRun func(...string) string) {
 	t.Helper()
@@ -58,16 +59,17 @@ table ExchangeRate {
 }
 `)
 	writeSchema(t, repo, "README.md", "not part of the module\n")
+	writeSchema(t, repo, "prague.mod", "module github.com/acme/currency\n\nprague 1\n\npublish schemas\n")
 	gitRun("add", "-A")
 	gitRun("commit", "-q", "-m", "v1")
-	gitRun("tag", "currency-manager-schemas/v1.0.0")
+	gitRun("tag", "schemas/v1.0.0")
 	return repo, gitRun
 }
 
 func consumer(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
-	writeSchema(t, dir, "prague.mod", "module github.com/acme/bo/caches\n\nprague 1\n\nrequire "+modPath+" currency-manager-schemas/v1.0.0\n")
+	writeSchema(t, dir, "prague.mod", "module github.com/acme/bo/caches\n\nprague 1\n\nrequire "+modPath+" v1.0.0\n")
 	writeSchema(t, dir, "caches/bo.prague", `revision 1;
 namespace Bo;
 import "`+modPath+`/exchange-rate.prague";
@@ -99,12 +101,22 @@ func TestARemoteModuleResolvesAtItsTag(t *testing.T) {
 		t.Fatal(err)
 	}
 	commit := gitRun("rev-parse", "HEAD")
-	if !strings.Contains(string(lock), modPath+" currency-manager-schemas/v1.0.0 "+commit+" sha256:") {
+	if !strings.Contains(string(lock), modPath+" v1.0.0 "+commit+" sha256:") {
 		t.Errorf("prague.lock:\n%s", lock)
 	}
 
-	// The consumer's views and what they use, the Currency enum; not the
-	// module's tables, which the views stand in for.
+	// The consumer's views only: Currency is the remote module's, and comes
+	// from its package.
+	none := filepath.Join(dir, "gen-none")
+	if _, stderr, code := runIn(t, dir, "generate", "-o", none, "caches"); code != exitOK {
+		t.Fatalf("generate: exit %d\n%s", code, stderr)
+	}
+	if names, _ := os.ReadDir(none); len(names) != 2 {
+		t.Errorf("default wrote %v", names)
+	}
+	// generate=used on the require: no package, so the views and what they
+	// use, the Currency enum; not the module's tables.
+	writeSchema(t, dir, "prague.mod", "prague 1\nrequire "+modPath+" v1.0.0 generate=used\n")
 	out := filepath.Join(dir, "gen")
 	if _, stderr, code := runIn(t, dir, "generate", "-o", out, "caches"); code != exitOK {
 		t.Fatalf("generate: exit %d\n%s", code, stderr)
@@ -117,15 +129,6 @@ func TestARemoteModuleResolvesAtItsTag(t *testing.T) {
 	if strings.Join(got, ",") != "Currency.cs,CurrencyInfo.cs,ExchangeRate.cs" {
 		t.Errorf("generated %v", got)
 	}
-	// generate=none on the require: the consumer has Currency from a package.
-	writeSchema(t, dir, "prague.mod", "prague 1\nrequire "+modPath+" currency-manager-schemas/v1.0.0 generate=none\n")
-	none := filepath.Join(dir, "gen-none")
-	if _, stderr, code := runIn(t, dir, "generate", "-o", none, "caches"); code != exitOK {
-		t.Fatalf("generate: exit %d\n%s", code, stderr)
-	}
-	if names, _ := os.ReadDir(none); len(names) != 2 {
-		t.Errorf("generate=none wrote %v", names)
-	}
 	cs, _ := os.ReadFile(filepath.Join(out, "ExchangeRate.cs"))
 	if !strings.Contains(string(cs), "DataCacheForeignKey<global::Bo.CurrencyInfo>") || strings.Contains(string(cs), "DataCacheIndex") {
 		t.Errorf("ExchangeRate.cs:\n%s", cs)
@@ -135,7 +138,7 @@ func TestARemoteModuleResolvesAtItsTag(t *testing.T) {
 	// with the cache gone.
 	writeSchema(t, filepath.Join(gitRun("rev-parse", "--show-toplevel")), "schemas/currency-info.prague", "revision 1;\nnamespace Contracts;\n")
 	gitRun("commit", "-q", "-am", "breaks everything")
-	gitRun("tag", "-f", "currency-manager-schemas/v1.0.0")
+	gitRun("tag", "-f", "schemas/v1.0.0")
 	os.RemoveAll(os.Getenv("PRAGUE_MODCACHE"))
 	if _, stderr, code := runIn(t, dir, "check", "caches"); code != exitOK {
 		t.Errorf("after the tag moved: exit %d\n%s", code, stderr)
@@ -148,7 +151,7 @@ func TestARemoteModuleResolvesAtItsTag(t *testing.T) {
 	if _, stderr, code := runIn(t, dir, "mod", "download", "-update"); code != exitOK || !strings.Contains(stderr, "praguec: updated ") {
 		t.Fatalf("mod download -update: exit %d\n%s", code, stderr)
 	}
-	if _, stderr, code := runIn(t, dir, "check", "caches"); code != exitDiags || !strings.Contains(stderr, modPath+"@currency-manager-schemas/v1.0.0/") {
+	if _, stderr, code := runIn(t, dir, "check", "caches"); code != exitDiags || !strings.Contains(stderr, modPath+"@v1.0.0/") {
 		t.Errorf("after following the tag: exit %d\n%s", code, stderr)
 	}
 }
@@ -197,7 +200,7 @@ func TestModTidyAndRequire(t *testing.T) {
 	if _, stderr, code := runIn(t, dir, "check", "bo.prague"); code != exitDiags || !strings.Contains(stderr, "names a remote module") {
 		t.Errorf("check with a missing require: exit %d\n%s", code, stderr)
 	}
-	if _, stderr, code := runIn(t, dir, "mod", "require", modPath, "currency-manager-schemas/v1.0.0"); code != exitOK {
+	if _, stderr, code := runIn(t, dir, "mod", "require", modPath, "v1.0.0"); code != exitOK {
 		t.Fatalf("require: %s", stderr)
 	}
 	if _, stderr, code := runIn(t, dir, "check", "bo.prague"); code != exitOK {
@@ -223,7 +226,7 @@ namespace Contracts;
 enum Currency : uint16 { UNKNOWN = 0; USD = 1; }
 table CurrencyInfo { key uint16 number = 1; string name = 2; string symbol = 3; }
 `)
-	writeSchema(t, dir, "prague.mod", "prague 1\n\nrequire "+modPath+" currency-manager-schemas/v1.0.0\n\nreplace "+modPath+" => "+filepath.ToSlash(filepath.Join(repo, "schemas"))+"\n")
+	writeSchema(t, dir, "prague.mod", "prague 1\n\nrequire "+modPath+" v1.0.0\n\nreplace "+modPath+" => "+filepath.ToSlash(filepath.Join(repo, "schemas"))+"\n")
 	writeSchema(t, dir, "caches/bo.prague", `revision 1;
 namespace Bo;
 import "`+modPath+`/exchange-rate.prague";
@@ -248,7 +251,7 @@ view CurrencyInfo of CurrencyInfo { number; name; symbol; }
 
 	// --replace, for one run, over a prague.mod without a replace.
 	writeSchema(t, repo, "schemas/currency-info.prague", "revision 1;\nnamespace Contracts;\nenum Currency : uint16 { UNKNOWN = 0; USD = 1; }\ntable CurrencyInfo { key uint16 number = 1; string name = 2; string symbol = 3; }\n")
-	writeSchema(t, dir, "prague.mod", "prague 1\n\nrequire "+modPath+" currency-manager-schemas/v1.0.0\n")
+	writeSchema(t, dir, "prague.mod", "prague 1\n\nrequire "+modPath+" v1.0.0\n")
 	if _, stderr, code := runIn(t, dir, "check", "--offline", "--replace", modPath+"="+filepath.Join(repo, "schemas"), "caches"); code != exitOK {
 		t.Errorf("--replace: exit %d\n%s", code, stderr)
 	}
@@ -262,15 +265,167 @@ view CurrencyInfo of CurrencyInfo { number; name; symbol; }
 	}
 }
 
-// One run is one module: inputs under two prague.mods are refused, rather
-// than the second resolving against the first's requires.
-func TestInputsOfTwoModulesAreRefused(t *testing.T) {
+// One prague.mod per repository: one below another is refused, and so are
+// inputs under two unrelated ones.
+func TestOnePragueModPerRepository(t *testing.T) {
 	producerRepo(t)
 	dir := consumer(t)
-	writeSchema(t, dir, "platform/prague.mod", "module github.com/acme/bo/platform\n\nprague 1\n")
-	writeSchema(t, dir, "platform/p.prague", "revision 1;\nnamespace P;\nrecord R { string a = 1; }\n")
-	_, stderr, code := runIn(t, dir, "check", "caches", "platform")
-	if code != exitUsage || !strings.Contains(stderr, "belong to two modules") {
-		t.Errorf("exit %d\n%s", code, stderr)
+	writeSchema(t, dir, "caches/prague.mod", "prague 1\n")
+	if _, stderr, code := runIn(t, dir, "check", "caches"); code != exitUsage || !strings.Contains(stderr, "a repository has one prague.mod") {
+		t.Errorf("nested: exit %d\n%s", code, stderr)
+	}
+	os.Remove(filepath.Join(dir, "caches/prague.mod"))
+	other := t.TempDir()
+	writeSchema(t, other, "prague.mod", "prague 1\n")
+	writeSchema(t, other, "p.prague", "revision 1;\nnamespace P;\nrecord R { string a = 1; }\n")
+	if _, stderr, code := runIn(t, dir, "check", "caches", filepath.Join(other, "p.prague")); code != exitUsage || !strings.Contains(stderr, "two repositories") {
+		t.Errorf("two repositories: exit %d\n%s", code, stderr)
+	}
+}
+
+// A repository that publishes folders and consumes modules: its own
+// published folders are imported by their module paths and read from the
+// working tree, one lock at the root holds only remote modules, a published
+// folder may not import a sibling one, and each run generates exactly its
+// files.
+func TestPublishedFoldersResolveLocally(t *testing.T) {
+	producerRepo(t)
+	root := t.TempDir()
+	mf := "module github.com/acme/bo\n\nprague 1\n\npublish (\n\tschemas/platform\n\tschemas/settings\n)\n\nrequire " + modPath + " v1.0.0%s\n"
+	writeSchema(t, root, "prague.mod", fmt.Sprintf(mf, ""))
+	writeSchema(t, root, "schemas/platform/kind.prague", "revision 1;\nnamespace Platform;\nenum Kind { UNKNOWN = 0; B2B = 1; }\n")
+	writeSchema(t, root, "schemas/platform/operator.prague", `revision 1;
+namespace Platform;
+import "kind.prague";
+table OperatorInfo { key int64 id = 1; string name = 2; Kind kind = 3; }
+`)
+	writeSchema(t, root, "schemas/settings/s.prague", "revision 1;\nnamespace Settings;\nrecord S { string a = 1; }\n")
+	writeSchema(t, root, "funds/funds.prague", `revision 1;
+namespace Funds;
+import "`+modPath+`/currency-info.prague";
+import "`+modPath+`/exchange-rate.prague";
+import "github.com/acme/bo/schemas/platform/operator.prague";
+view CurrencyInfo of Contracts.CurrencyInfo { number; name; }
+view ExchangeRate of Contracts.ExchangeRate { id; quote; }
+view OperatorInfo of Platform.OperatorInfo { id; kind; }
+`)
+
+	// The platform file reached both by -I and by its module path: one file.
+	if _, stderr, code := runIn(t, root, "check", "-I", "schemas/platform", "funds", "schemas/platform"); code != exitOK {
+		t.Fatalf("check: exit %d\n%s", code, stderr)
+	}
+	lock, _ := os.ReadFile(filepath.Join(root, "prague.lock"))
+	if !strings.Contains(string(lock), modPath+" v1.0.0 ") || strings.Contains(string(lock), "acme/bo") {
+		t.Errorf("root lock:\n%s", lock)
+	}
+
+	gen := func(args ...string) string {
+		t.Helper()
+		out := t.TempDir()
+		if _, stderr, code := runIn(t, root, append([]string{"generate", "-o", out, "-I", "schemas/platform"}, args...)...); code != exitOK {
+			t.Fatalf("generate %v: exit %d\n%s", args, code, stderr)
+		}
+		entries, _ := os.ReadDir(out)
+		var names []string
+		for _, e := range entries {
+			names = append(names, e.Name())
+		}
+		return strings.Join(names, ",")
+	}
+	// Only the files given: not Currency (remote), not Kind (another file of
+	// the platform folder), not the platform's table.
+	if got := gen("funds"); got != "CurrencyInfo.cs,ExchangeRate.cs,OperatorInfo.cs" {
+		t.Errorf("generate funds: %s", got)
+	}
+	if got := gen("schemas/platform/operator.prague"); got != "OperatorInfo.cs" {
+		t.Errorf("generate operator: %s", got)
+	}
+	// The opt-in for a remote module without a package.
+	writeSchema(t, root, "prague.mod", fmt.Sprintf(mf, " generate=used"))
+	if got := gen("funds"); got != "Currency.cs,CurrencyInfo.cs,ExchangeRate.cs,OperatorInfo.cs" {
+		t.Errorf("generate=used: %s", got)
+	}
+
+	// A published folder importing its sibling is refused.
+	writeSchema(t, root, "schemas/settings/s.prague", "revision 1;\nnamespace Settings;\nimport \"github.com/acme/bo/schemas/platform/kind.prague\";\nrecord S { Platform.Kind a = 1; }\n")
+	if _, stderr, code := runIn(t, root, "check", "schemas/settings"); code != exitDiags || !strings.Contains(stderr, "PRAGUEC0109") {
+		t.Errorf("sibling import: exit %d\n%s", code, stderr)
+	}
+}
+
+// Versions are tags under the folder's prefix: listed by semver, latest
+// prefers a release, a branch becomes a pseudo-version that builds, and a
+// tag whose prague.mod does not publish the folder is not a version.
+func TestVersionsAndPseudoVersions(t *testing.T) {
+	repo, gitRun := producerRepo(t)
+	writeSchema(t, repo, "schemas/extra.prague", "revision 1;\nnamespace Contracts;\nrecord Extra { string a = 1; }\n")
+	gitRun("add", "-A")
+	gitRun("commit", "-q", "-m", "rc")
+	gitRun("tag", "schemas/v1.1.0-rc.1")
+	gitRun("tag", "other/v9.0.0")
+	writeSchema(t, repo, "schemas/more.prague", "revision 1;\nnamespace Contracts;\nrecord More { string a = 1; }\n")
+	gitRun("add", "-A")
+	gitRun("commit", "-q", "-m", "main")
+
+	dir := consumer(t)
+	if out, stderr, code := runIn(t, dir, "mod", "versions", modPath); code != exitOK || out != "v1.0.0\nv1.1.0-rc.1\n" {
+		t.Errorf("versions: exit %d %q\n%s", code, out, stderr)
+	}
+	if _, stderr, code := runIn(t, dir, "mod", "require", modPath+"@latest"); code != exitOK {
+		t.Fatalf("@latest: exit %d\n%s", code, stderr)
+	}
+	if mf, _ := os.ReadFile(filepath.Join(dir, "prague.mod")); !strings.Contains(string(mf), modPath+" v1.0.0\n") {
+		t.Errorf("@latest wrote\n%s", mf)
+	}
+	if _, stderr, code := runIn(t, dir, "mod", "require", modPath+"@main"); code != exitOK {
+		t.Fatalf("@main: exit %d\n%s", code, stderr)
+	}
+	mf, _ := os.ReadFile(filepath.Join(dir, "prague.mod"))
+	head := gitRun("rev-parse", "HEAD")
+	if !strings.Contains(string(mf), modPath+" v1.1.0-rc.1.0.") || !strings.Contains(string(mf), "-"+head[:12]+"\n") {
+		t.Errorf("@main wrote\n%s", mf)
+	}
+	if _, stderr, code := runIn(t, dir, "check", "caches"); code != exitOK {
+		t.Errorf("check at the pseudo-version: exit %d\n%s", code, stderr)
+	}
+	// A fresh cache resolves the pseudo-version through the lock.
+	t.Setenv("PRAGUE_MODCACHE", filepath.Join(t.TempDir(), "cache"))
+	if _, stderr, code := runIn(t, dir, "check", "caches"); code != exitOK {
+		t.Errorf("pseudo-version in a fresh cache: exit %d\n%s", code, stderr)
+	}
+
+	// The module-line check: a tag whose prague.mod does not publish schemas.
+	writeSchema(t, repo, "prague.mod", "module github.com/acme/currency\n\nprague 1\n\npublish other\n")
+	os.MkdirAll(filepath.Join(repo, "other"), 0o755)
+	gitRun("add", "-A")
+	gitRun("commit", "-q", "-m", "unpublish")
+	gitRun("tag", "schemas/v2.0.0")
+	if _, stderr, code := runIn(t, dir, "mod", "require", modPath, "v2.0.0"); code != exitUsage || !strings.Contains(stderr, "does not publish this module; it needs `module github.com/acme/currency` and `publish schemas`") {
+		t.Errorf("unpublished tag: exit %d\n%s", code, stderr)
+	}
+	if mf2, _ := os.ReadFile(filepath.Join(dir, "prague.mod")); string(mf2) != string(mf) {
+		t.Errorf("a refused require changed prague.mod:\n%s", mf2)
+	}
+}
+
+func TestModPublished(t *testing.T) {
+	dir := t.TempDir()
+	writeSchema(t, dir, "prague.mod", "module github.com/acme/bo\n\nprague 1\n\npublish (\n\tschemas/platform\n\tsettings\n)\n")
+	out, stderr, code := runIn(t, dir, "mod", "published", "-format", "json")
+	want := `[
+  {
+    "dir": "schemas/platform",
+    "module": "github.com/acme/bo/schemas/platform",
+    "tagPrefix": "schemas/platform/"
+  },
+  {
+    "dir": "settings",
+    "module": "github.com/acme/bo/settings",
+    "tagPrefix": "settings/"
+  }
+]
+`
+	if code != exitOK || out != want {
+		t.Errorf("exit %d\n%s%s", code, out, stderr)
 	}
 }

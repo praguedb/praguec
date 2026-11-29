@@ -51,13 +51,34 @@ func loadSchemas(stderr io.Writer, inputs, roots []string, offline bool, replace
 	return load.LoadModules(inputs, roots, graph, bag)
 }
 
+// rootMod is the prague.mod an input resolves against: the nearest one above
+// it, "" when there is none. A repository has one prague.mod, at its root, so
+// one with another above it is an error rather than a second module.
+func rootMod(input string) (string, error) {
+	nearest, err := mod.Find(filepath.Dir(input))
+	if err != nil || nearest == "" {
+		return nearest, err
+	}
+	dir := filepath.Dir(nearest)
+	if parent := filepath.Dir(dir); parent != dir {
+		outer, err := mod.Find(parent)
+		if err != nil {
+			return "", err
+		}
+		if outer != "" {
+			return "", fmt.Errorf("%s is below %s, and a repository has one prague.mod, at its root; move its requires into %s, publish its folder from there, and delete it", nearest, outer, outer)
+		}
+	}
+	return nearest, nil
+}
+
 func resolveModules(stderr io.Writer, inputs []string, opt mod.Options) (*mod.Graph, error) {
-	// One run is one module: every input that has a prague.mod above it must
+	// One run is one graph: every input that has a prague.mod above it must
 	// have the same one, or its imports would resolve against another
-	// module's requires.
+	// repository's requires.
 	path := ""
 	for _, in := range inputs {
-		p, err := mod.Find(filepath.Dir(in))
+		p, err := rootMod(in)
 		if err != nil {
 			return nil, err
 		}
@@ -65,7 +86,7 @@ func resolveModules(stderr io.Writer, inputs []string, opt mod.Options) (*mod.Gr
 			continue
 		}
 		if path != "" {
-			return nil, fmt.Errorf("the inputs belong to two modules, %s and %s; run each module separately", path, p)
+			return nil, fmt.Errorf("the inputs belong to two repositories, %s and %s; run each separately", path, p)
 		}
 		path = p
 	}
@@ -76,8 +97,8 @@ func resolveModules(stderr io.Writer, inputs []string, opt mod.Options) (*mod.Gr
 	if err != nil {
 		return nil, err
 	}
-	if len(f.Requires) == 0 {
-		return nil, nil
+	if len(f.Requires) == 0 && len(f.Publishes) == 0 && len(opt.Replace) == 0 {
+		return &mod.Graph{Root: f}, nil
 	}
 	g, err := mod.Resolve(f, opt)
 	if err != nil {

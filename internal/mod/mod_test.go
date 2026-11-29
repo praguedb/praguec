@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestParse(t *testing.T) {
@@ -121,4 +122,52 @@ func must(s string, err error) string {
 		panic(err)
 	}
 	return s
+}
+
+func TestPublish(t *testing.T) {
+	f, err := Parse("prague.mod", []byte("module github.com/acme/bo\n\nprague 1\n\npublish (\n\tschemas/platform\n\tsettings\n)\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := f.PublishedPath(f.Publishes[0]); got != "github.com/acme/bo/schemas/platform" || !f.PublishesDir("settings") || f.PublishesDir("schemas") {
+		t.Errorf("%s %v", got, f.Publishes)
+	}
+	if again, err := Parse("prague.mod", []byte(f.Format())); err != nil || len(again.Publishes) != 2 {
+		t.Errorf("round trip: %v\n%s", err, f.Format())
+	}
+	for _, bad := range []string{
+		"prague 1\npublish schemas\n",                               // no module line
+		"module github.com/a/b\nprague 1\npublish ../x\n",           // outside the repository
+		"module github.com/a/b\nprague 1\npublish ./x\n",            // not a clean path
+		"module github.com/a/b\nprague 1\npublish a\npublish a/b\n", // nested
+		"module github.com/a/b\nprague 1\npublish a\npublish a\n",   // twice
+	} {
+		if _, err := Parse("prague.mod", []byte(bad)); err == nil {
+			t.Errorf("accepted %q", bad)
+		}
+	}
+}
+
+func TestPseudoVersions(t *testing.T) {
+	when := time.Date(2026, 11, 29, 8, 0, 0, 0, time.UTC)
+	c := "0123456789abcdef0123456789abcdef01234567"
+	for _, tc := range []struct{ base, want string }{
+		{"", "v0.0.0-20261129080000-0123456789ab"},
+		{"v1.2.3", "v1.2.4-0.20261129080000-0123456789ab"},
+		{"v1.0.0-rc.3", "v1.0.0-rc.3.0.20261129080000-0123456789ab"},
+	} {
+		got := pseudoVersion(tc.base, when, c)
+		if got != tc.want || pseudoCommit(got) != c[:12] {
+			t.Errorf("%q: %s", tc.base, got)
+		}
+		if tc.base != "" && CompareVersions(got, tc.base) <= 0 {
+			t.Errorf("%s is not after %s", got, tc.base)
+		}
+	}
+	if CompareVersions("v1.2.4-0.20261129080000-0123456789ab", "v1.2.4") >= 0 {
+		t.Error("a pseudo-version is not before the release it leads to")
+	}
+	if Latest([]string{"v1.0.0", "v1.1.0-rc.1"}) != "v1.0.0" || Latest([]string{"v1.1.0-rc.1"}) != "v1.1.0-rc.1" {
+		t.Error("latest")
+	}
 }

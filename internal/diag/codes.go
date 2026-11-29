@@ -137,6 +137,13 @@ const (
 	// rather than pick in silence. Reported, not ranked.
 	ImportAmbiguous Code = 108
 
+	// ImportOutsidePublished is an import, in a folder the repository
+	// publishes, of a file the folder's consumers will not have: another
+	// published folder of the same repository, which a consumer could hold
+	// at another version, or an unpublished file. A published folder imports
+	// its own files and remote modules.
+	ImportOutsidePublished Code = 109
+
 	// UnexpectedToken is the generic shape error: the parser wanted one thing
 	// and found another.
 	UnexpectedToken Code = 200

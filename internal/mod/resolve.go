@@ -23,6 +23,10 @@ type Module struct {
 	// "" when it was fetched. Dir is then that directory, Commit is empty,
 	// and nothing about it is locked.
 	Replace string
+	// Own is a folder the root prague.mod publishes: this repository's
+	// module, read from the working tree like a replace, never fetched or
+	// locked.
+	Own bool
 	// Generate is the root prague.mod's generate= for this module: empty
 	// when its require says nothing, or the module is required only
 	// transitively, and generate then takes the default, used.
@@ -36,6 +40,34 @@ type Graph struct {
 	Modules []*Module
 	// LockWritten is whether resolving changed prague.lock.
 	LockWritten bool
+
+	// Own holds the folders the root publishes.
+	Own []*Module
+}
+
+// LocalFor is the local module -- published or replaced -- whose directory holds
+// the file at abs, the innermost when they nest; nil for none.
+func (g *Graph) LocalFor(abs string) *Module {
+	if g == nil {
+		return nil
+	}
+	var best *Module
+	consider := func(m *Module) {
+		if m.Replace == "" {
+			return
+		}
+		rel, err := filepath.Rel(m.Dir, abs)
+		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			return
+		}
+		if best == nil || len(m.Dir) > len(best.Dir) {
+			best = m
+		}
+	}
+	for _, m := range g.Modules {
+		consider(m)
+	}
+	return best
 }
 
 // Options say how much a resolve may do.
@@ -48,7 +80,8 @@ type Options struct {
 	Update bool
 	// ReadOnly keeps prague.lock as it is, for a resolve of something that is
 	// not the working tree -- breaking's baseline. It also ignores every
-	// replace: a local checkout is the working tree's, not the baseline's.
+	// replace: a local checkout is the working tree's, not the baseline's. The
+	// published folders still count, since they are part of the tree.
 	ReadOnly bool
 	// Replace adds replaces to the root prague.mod's, module path to
 	// directory, each overriding the file's for its module: --replace.
@@ -85,6 +118,17 @@ func Resolve(root *File, opt Options) (*Graph, error) {
 		return nil, err
 	}
 	r := &resolver{cache: cache, lock: lock, opt: opt, selected: map[string]*Module{}, replace: map[string]string{}}
+	g := &Graph{Root: root}
+	queue := slices.Clone(root.Requires)
+	for _, p := range root.Publishes {
+		dir := filepath.Join(root.Dir(), filepath.FromSlash(p.Dir))
+		if st, err := os.Stat(dir); err != nil || !st.IsDir() {
+			return nil, fmt.Errorf("%s:%d: publish %s: no such directory", root.Path, p.Line, p.Dir)
+		}
+		m := &Module{Path: root.PublishedPath(p), Dir: dir, Replace: dir, Own: true}
+		g.Own = append(g.Own, m)
+		r.selected[m.Path] = m
+	}
 	for _, rp := range root.Replaces {
 		if opt.ReadOnly || opt.Replace[rp.Path] != "" {
 			continue
@@ -108,11 +152,12 @@ func Resolve(root *File, opt Options) (*Graph, error) {
 		}
 		r.replace[path] = abs
 	}
-	queue := slices.Clone(root.Requires)
 	for len(queue) > 0 {
 		req := queue[0]
 		queue = queue[1:]
-		if have, ok := r.selected[req.Path]; ok {
+		if have, ok := r.selected[req.Path]; ok && have.Own {
+			continue // this repository's own module: its files, not a version
+		} else if ok {
 			if have.Ref == req.Ref {
 				continue
 			}
@@ -129,7 +174,18 @@ func Resolve(root *File, opt Options) (*Graph, error) {
 			return nil, err
 		}
 		r.selected[req.Path] = m
-		if sub, err := Read(filepath.Join(m.Dir, FileName)); err == nil {
+		// A fetched module's requires are its repository's root prague.mod,
+		// which fetch put beside its files; a replaced one's are above it.
+		modPath := filepath.Join(m.Dir, FileName)
+		if m.Replace != "" {
+			if modPath, err = Find(m.Dir); err != nil {
+				return nil, err
+			}
+		}
+		if modPath == "" {
+			continue
+		}
+		if sub, err := Read(modPath); err == nil {
 			queue = append(queue, sub.Requires...)
 		} else if !os.IsNotExist(err) {
 			return nil, fmt.Errorf("%s@%s: %w", m.Path, m.Ref, err)
@@ -137,11 +193,10 @@ func Resolve(root *File, opt Options) (*Graph, error) {
 	}
 
 	for _, req := range root.Requires {
-		if m := r.selected[req.Path]; m != nil {
+		if m := r.selected[req.Path]; m != nil && !m.Own {
 			m.Generate = req.Generate
 		}
 	}
-	g := &Graph{Root: root}
 	for _, m := range r.selected {
 		g.Modules = append(g.Modules, m)
 	}
@@ -155,6 +210,9 @@ func Resolve(root *File, opt Options) (*Graph, error) {
 		for k := range lock.Entries {
 			if _, local := r.replace[k.Path]; local {
 				continue // kept for when the replace is removed
+			}
+			if m := r.selected[k.Path]; m != nil && m.Own {
+				continue
 			}
 			if m := r.selected[k.Path]; m == nil || m.Ref != k.Ref {
 				delete(lock.Entries, k) // a version nothing selects any more

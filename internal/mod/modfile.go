@@ -42,6 +42,51 @@ type File struct {
 	// tested against a producer's unpushed checkout. As with Go, only the
 	// root prague.mod's apply; a fetched module's are ignored.
 	Replaces []Replace
+
+	// Publishes are the repository's published schema folders. One
+	// prague.mod sits at the root of a repository, its module line naming the
+	// repository, and each `publish <dir>` is the module <Module>/<dir>,
+	// versioned on its own by the tags <dir>/vX.Y.Z (`publish .` is <Module>
+	// itself, tagged vX.Y.Z). The file's requires are every published
+	// module's dependencies.
+	Publishes []Publish
+}
+
+// Publish is one `publish <dir>`.
+type Publish struct {
+	Dir  string
+	Line int
+}
+
+// PublishedPath is the module path of the folder p publishes.
+func (f *File) PublishedPath(p Publish) string {
+	if p.Dir == "." {
+		return f.Module
+	}
+	return f.Module + "/" + p.Dir
+}
+
+// Publishes reports whether f publishes dir, a slash path from the
+// repository's root ("" or "." for the root itself).
+func (f *File) PublishesDir(dir string) bool {
+	if dir == "" {
+		dir = "."
+	}
+	return slices.ContainsFunc(f.Publishes, func(p Publish) bool { return p.Dir == dir })
+}
+
+// publishDir checks a published folder: a slash path inside the repository,
+// or `.` for its root.
+func publishDir(dir string) error {
+	if dir == "." {
+		return nil
+	}
+	for _, s := range strings.Split(dir, "/") {
+		if s == "" || s == "." || s == ".." {
+			return fmt.Errorf("%q: a published folder is a path inside the repository, as schemas/platform, or `.`", dir)
+		}
+	}
+	return nil
 }
 
 // Replace is one `replace <module> => <dir>`.
@@ -152,6 +197,20 @@ func Parse(path string, text []byte) (*File, error) {
 		if len(fields) == 0 {
 			continue
 		}
+		if block == "publish" {
+			if fields[0] == ")" && len(fields) == 1 {
+				block = ""
+				continue
+			}
+			if len(fields) != 1 {
+				return nil, bad(n, "a publish is `publish <dir>`")
+			}
+			if err := publishDir(fields[0]); err != nil {
+				return nil, bad(n, "%v", err)
+			}
+			f.Publishes = append(f.Publishes, Publish{Dir: fields[0], Line: n})
+			continue
+		}
 		if block == "replace" {
 			if fields[0] == ")" && len(fields) == 1 {
 				block = ""
@@ -204,6 +263,18 @@ func Parse(path string, text []byte) (*File, error) {
 			default:
 				return nil, bad(n, "a require is `require <module> <ref> [generate=<mode>]`")
 			}
+		case "publish":
+			if len(fields) == 2 && fields[1] == "(" {
+				block = "publish"
+				continue
+			}
+			if len(fields) != 2 {
+				return nil, bad(n, "a publish is `publish <dir>`")
+			}
+			if err := publishDir(fields[1]); err != nil {
+				return nil, bad(n, "%v", err)
+			}
+			f.Publishes = append(f.Publishes, Publish{Dir: fields[1], Line: n})
 		case "replace":
 			if len(fields) == 2 && fields[1] == "(" {
 				block = "replace"
@@ -215,11 +286,28 @@ func Parse(path string, text []byte) (*File, error) {
 			}
 			f.Replaces = append(f.Replaces, r)
 		default:
-			return nil, bad(n, "unknown directive %q; prague.mod has module, prague, require and replace", fields[0])
+			return nil, bad(n, "unknown directive %q; prague.mod has module, prague, publish, require and replace", fields[0])
 		}
 	}
 	if block != "" {
 		return nil, fmt.Errorf("%s: the %s block is not closed", path, block)
+	}
+	published := map[string]int{}
+	for _, p := range f.Publishes {
+		if f.Module == "" {
+			return nil, bad(p.Line, "a publish needs the module line naming the repository, as `module github.com/<org>/<repo>`")
+		}
+		if at, dup := published[p.Dir]; dup {
+			return nil, bad(p.Line, "%s is already published at line %d", p.Dir, at)
+		}
+		published[p.Dir] = p.Line
+	}
+	for _, p := range f.Publishes {
+		for _, q := range f.Publishes {
+			if p.Dir != q.Dir && (p.Dir == "." || strings.HasPrefix(q.Dir+"/", p.Dir+"/")) {
+				return nil, bad(q.Line, "%s is inside the published folder %s; published folders do not nest", q.Dir, p.Dir)
+			}
+		}
 	}
 	replaced := map[string]int{}
 	for _, r := range f.Replaces {
@@ -270,6 +358,17 @@ func (f *File) Format() []byte {
 		rev = 1
 	}
 	fmt.Fprintf(&b, "prague %d\n", rev)
+	switch len(f.Publishes) {
+	case 0:
+	case 1:
+		fmt.Fprintf(&b, "\npublish %s\n", f.Publishes[0].Dir)
+	default:
+		b.WriteString("\npublish (\n")
+		for _, p := range f.Publishes {
+			fmt.Fprintf(&b, "\t%s\n", p.Dir)
+		}
+		b.WriteString(")\n")
+	}
 	switch len(f.Requires) {
 	case 0:
 	case 1:

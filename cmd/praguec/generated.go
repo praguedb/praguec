@@ -19,16 +19,24 @@ import (
 //	      something else needs it
 //	all   every declaration of the file
 //
-// A file's mode is --imports when given, else the generate= on the require
-// of the module it came from, else used. decls is the set C# emits one by
-// one; files is the set of files holding one, which Go and Rust emit whole.
-func generated(schema *check.Schema, res *load.Result, imports string) (decls map[*check.Decl]bool, files map[string]bool) {
+// A file's mode is --imports when given, else the generate= on the root's
+// require of the module it came from. Under a prague.mod the default is none:
+// a run generates exactly the files it was given, and everything they import,
+// of this repository or another, comes from the project or package that
+// generates it. Without one it is used, as before modules. decls is the set
+// C# emits one by one; files is the set of files holding one, which Go and
+// Rust emit whole.
+func generated(schema *check.Schema, res *load.Result, modular bool, imports string) (decls map[*check.Decl]bool, files map[string]bool) {
 	mode := func(f *check.File) string {
 		if imports != "" {
 			return imports
 		}
-		if m := res.Modules[f.Path]; m != nil && m.Generate != "" {
+		m := res.Modules[f.Path]
+		if m != nil && !m.Own && m.Generate != "" {
 			return m.Generate
+		}
+		if modular {
+			return "none"
 		}
 		return "used"
 	}
