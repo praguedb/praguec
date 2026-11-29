@@ -511,3 +511,25 @@ table Show {
 		"    /// The id.\n    pub id: i64,",
 	)
 }
+
+// An extern is named, never emitted: by its `rust` spelling, or by its own
+// name.
+func TestExtern(t *testing.T) {
+	src := emitOne(t, `revision 1;
+namespace N;
+extern struct Value { rust "crate::settings::Value"; }
+extern record Blob;
+table T { key string id = 1; Value v = 2; Blob? b = 3; }
+`)
+	assertHas(t, src, "pub v: crate::settings::Value,", "pub b: Option<Blob>,")
+	if strings.Contains(src, "struct Value") || strings.Contains(src, "struct Blob") {
+		t.Errorf("an extern was emitted\n%s", src)
+	}
+}
+
+// A `[bin]` uuid is written as its 16 .NET-order bytes; the reader takes
+// either form, so decoding is unchanged.
+func TestBinEncode(t *testing.T) {
+	src := emitPlainOne(t, "revision 1;\nnamespace N;\ntable T { key string id = 1; uuid g = 2 [bin]; uuid h = 3; }\n")
+	assertHas(t, src, "        w.write_bin(&self.g.to_dotnet());\n", "        self.h.encode(w);\n")
+}

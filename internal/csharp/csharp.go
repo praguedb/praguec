@@ -54,6 +54,9 @@ func Emit(s *check.Schema) []Unit {
 	var units []Unit
 	for _, f := range s.Files {
 		for _, d := range f.Decls {
+			if d.Kind == check.DeclExtern {
+				continue // written by hand
+			}
 			units = append(units, Unit{
 				Decl:      d,
 				Namespace: f.Namespace,
@@ -200,8 +203,8 @@ func usings(d *check.Decl) []string {
 func typeNamespaces(t check.Type) []string {
 	switch t.Kind {
 	case check.TypeDecl:
-		if t.Decl == nil || t.Decl.File == nil {
-			return nil
+		if t.Decl == nil || t.Decl.File == nil || t.Decl.Spellings["cs"] != "" {
+			return nil // an extern's own spelling is a full name
 		}
 		return []string{t.Decl.File.Namespace}
 	case check.TypeCollection:
@@ -316,12 +319,8 @@ func writeType(b *strings.Builder, d *check.Decl) {
 func writeConsts(b *strings.Builder, d *check.Decl) bool {
 	wrote := false
 	if d.Topic != "" {
-		text := d.TopicDoc
-		if text == "" {
-			text = fmt.Sprintf("<summary>The Kafka topic %s rows arrive on.</summary>", see(d.Name))
-		}
-		writeDoc(b, "    ", text)
-		fmt.Fprintf(b, "    public const string TopicName = %q;\n", d.Topic)
+		writeConst(b, d.TopicDoc, fmt.Sprintf("<summary>The Kafka topic %s rows arrive on.</summary>", see(d.Name)),
+			fmt.Sprintf("public const string TopicName = %q;", d.Topic))
 		wrote = true
 	}
 	for _, m := range d.Members {
@@ -336,15 +335,29 @@ func writeConsts(b *strings.Builder, d *check.Decl) bool {
 		if wrote {
 			b.WriteString("\n")
 		}
-		text := m.Header.Doc
-		if text == "" {
-			text = fmt.Sprintf("<summary>The Kafka header %s is read from.</summary>", see(name))
-		}
-		writeDoc(b, "    ", text)
-		fmt.Fprintf(b, "    public const string %sHeader = %q;\n", name, header)
+		writeConst(b, m.Header.Doc, fmt.Sprintf("<summary>The Kafka header %s is read from.</summary>", see(name)),
+			fmt.Sprintf("public const string %sHeader = %q;", name, header))
 		wrote = true
 	}
 	return wrote
+}
+
+// writeConst writes a generated constant under the schema's doc for it, or
+// under def when the schema gives none. An empty doc is no doc: CS1591 is
+// held off for the one line, as it is for [names]' class.
+func writeConst(b *strings.Builder, doc *string, def, decl string) {
+	switch {
+	case doc == nil:
+		writeDoc(b, "    ", def)
+	case *doc == "":
+		fmt.Fprintf(b, "#pragma warning disable CS1591\n    %s\n#pragma warning restore CS1591\n", decl)
+		return
+	case strings.Contains(*doc, "<summary"):
+		writeDoc(b, "    ", *doc)
+	default:
+		writeDoc(b, "    ", "<summary>"+*doc+"</summary>")
+	}
+	b.WriteString("    " + decl + "\n")
 }
 
 // see is a cref that also carries its name as text, so a doc read with its
@@ -834,7 +847,7 @@ func emitsStruct(d *check.Decl) bool {
 	if d.Kind == check.DeclView && d.Of != nil {
 		d = d.Of
 	}
-	return d.Kind == check.DeclStruct
+	return d.Kind == check.DeclStruct || d.Kind == check.DeclExtern && d.ExternStruct
 }
 
 // writeRelations emits each `[references(T)]` as Prague's foreign key, the
@@ -1019,6 +1032,11 @@ func writeKey(b *strings.Builder, m *check.Member) {
 	b.WriteString("    [Key(")
 	b.WriteString(strconv.FormatUint(m.Tag-1, 10))
 	b.WriteString(")]\n")
+	if m.IsBin() {
+		// MessagePack-CSharp's own: a Guid as bin 16 of its in-memory layout,
+		// which on every platform .NET runs on is Guid.ToByteArray's order.
+		b.WriteString("    [MessagePackFormatter(typeof(global::MessagePack.Formatters.NativeGuidFormatter))]\n")
+	}
 }
 
 // writeEnrichment emits protop's `[header]` and `[from_timestamp]` as Prague's

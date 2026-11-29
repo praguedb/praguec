@@ -51,6 +51,8 @@ var wantCodeNumbers = []struct {
 	{"BuiltinTypeDeclared", BuiltinTypeDeclared, "PRAGUEC0207"},
 	{"EnumBackingNotInteger", EnumBackingNotInteger, "PRAGUEC0208"},
 	{"EnumValueIsReserved", EnumValueIsReserved, "PRAGUEC0209"},
+	{"MalformedExtern", MalformedExtern, "PRAGUEC0210"},
+	{"ExternMisused", ExternMisused, "PRAGUEC0211"},
 
 	{"TagOutOfRange", TagOutOfRange, "PRAGUEC0300"},
 	{"PrecisionNotAllowed", PrecisionNotAllowed, "PRAGUEC0301"},
@@ -304,6 +306,8 @@ var wantCodeSeverities = []struct {
 	{"BuiltinTypeDeclared", BuiltinTypeDeclared, Error},
 	{"EnumBackingNotInteger", EnumBackingNotInteger, Error},
 	{"EnumValueIsReserved", EnumValueIsReserved, Error},
+	{"MalformedExtern", MalformedExtern, Error},
+	{"ExternMisused", ExternMisused, Error},
 
 	{"TagOutOfRange", TagOutOfRange, Error},
 	{"PrecisionNotAllowed", PrecisionNotAllowed, Error},

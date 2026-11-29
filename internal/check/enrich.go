@@ -123,15 +123,17 @@ func enrichmentWord(a *syntax.Annotation) string {
 
 // docArg reads `word`, `word("name")` or `word("name", doc: "text")`: an
 // annotation that takes a name, and, for the constant a backend names it by,
-// the constant's doc. An empty name with ok means the member's own. Neither
-// may hold a quote or a backslash: protop has no escapes.
-func docArg(a *syntax.Annotation, word string) (name, text string, ok bool) {
+// the constant's doc. An empty name with ok means the member's own. The name
+// may not hold a quote or a backslash; the doc may, written `\"` and `\\`, so
+// it can carry XML's `cref="..."`. `doc: ""` is given, and empty: the constant
+// gets no doc at all.
+func docArg(a *syntax.Annotation, word string) (name string, text *string, ok bool) {
 	rest := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(a.Text), word))
 	if rest == "" {
-		return "", "", true
+		return "", nil, true
 	}
 	if !strings.HasPrefix(rest, "(") || !strings.HasSuffix(rest, ")") {
-		return "", "", false
+		return "", nil, false
 	}
 	inner := strings.TrimSpace(rest[1 : len(rest)-1])
 	lit := func(s string) (string, string, bool) {
@@ -146,24 +148,49 @@ func docArg(a *syntax.Annotation, word string) (name, text string, ok bool) {
 	}
 	name, after, ok := lit(inner)
 	if !ok || name == "" {
-		return "", "", false
+		return "", nil, false
 	}
 	if after == "" {
-		return name, "", true
+		return name, nil, true
 	}
 	after, ok = strings.CutPrefix(after, ",")
 	if !ok {
-		return "", "", false
+		return "", nil, false
 	}
 	after, ok = strings.CutPrefix(strings.TrimSpace(after), "doc:")
 	if !ok {
-		return "", "", false
+		return "", nil, false
 	}
-	text, after, ok = lit(strings.TrimSpace(after))
-	if !ok || after != "" || text == "" {
-		return "", "", false
+	doc, ok := escapedLit(strings.TrimSpace(after))
+	if !ok {
+		return "", nil, false
 	}
-	return name, text, true
+	return name, &doc, true
+}
+
+// escapedLit reads s as exactly one string literal, its `\"` and `\\`
+// unescaped; any other escape is refused.
+func escapedLit(s string) (string, bool) {
+	if len(s) < 2 || s[0] != '"' || s[len(s)-1] != '"' {
+		return "", false
+	}
+	var b strings.Builder
+	body := s[1 : len(s)-1]
+	for i := 0; i < len(body); i++ {
+		switch c := body[i]; c {
+		case '"':
+			return "", false
+		case '\\':
+			if i+1 == len(body) || (body[i+1] != '"' && body[i+1] != '\\') {
+				return "", false
+			}
+			i++
+			b.WriteByte(body[i])
+		default:
+			b.WriteByte(c)
+		}
+	}
+	return b.String(), true
 }
 
 // stringArg reads `word` or `word("text")`, the shape of protop's

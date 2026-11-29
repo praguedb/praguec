@@ -71,12 +71,12 @@ func Emit(s *check.Schema, want func(*check.File) bool, plain, views bool) ([]Un
 // decls is the declarations of f this emission carries: every one, or
 // everything but the views.
 func (e *emitter) decls(f *check.File) []*check.Decl {
-	if e.views {
-		return f.Decls
-	}
 	var out []*check.Decl
 	for _, d := range f.Decls {
-		if d.Kind != check.DeclView {
+		if d.Kind == check.DeclExtern {
+			continue // written by hand
+		}
+		if e.views || d.Kind != check.DeclView {
 			out = append(out, d)
 		}
 	}
@@ -396,7 +396,11 @@ func (e *emitter) writeEncoder(b *strings.Builder, d *check.Decl) {
 		if m == nil {
 			fmt.Fprintf(b, "        w.write_nil(); // slot %d is reserved\n", slot)
 		} else {
-			fmt.Fprintf(b, "        self.%s.encode(w);\n", Ident(m.Name))
+			if m.IsBin() {
+				fmt.Fprintf(b, "        w.write_bin(&self.%s.to_dotnet());\n", Ident(m.Name))
+			} else {
+				fmt.Fprintf(b, "        self.%s.encode(w);\n", Ident(m.Name))
+			}
 		}
 	}
 	b.WriteString("    }\n}\n")
@@ -546,6 +550,8 @@ func (e *emitter) declHashable(d *check.Decl) bool {
 	h := true
 	switch d.Kind {
 	case check.DeclEnum:
+	case check.DeclExtern:
+		h = false // praguec cannot see whether it is Eq + Hash
 	case check.DeclUnion:
 		for _, a := range d.Arms {
 			if a.Type != nil && !e.typeHashable(*a.Type) {
@@ -600,6 +606,9 @@ func TypeName(t check.Type) string {
 		}
 	default:
 		name = t.Name
+		if t.Decl != nil && t.Decl.Spellings["rust"] != "" {
+			name = t.Decl.Spellings["rust"]
+		}
 	}
 	if t.Optional {
 		return "Option<" + name + ">"

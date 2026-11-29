@@ -200,6 +200,11 @@ const (
 	DefaultAnnotation  = "default"
 )
 
+// BinAnnotation is `[bin]` on a `uuid` member: the wire holds the Guid's 16
+// bytes as MessagePack bin, in Guid.ToByteArray order, as Prague's
+// HeadersSerDe writes a header Guid, rather than the 36-character string.
+const BinAnnotation = "bin"
+
 // UnlistedAnnotation is protop's `[unlisted]` on an enum arm: the arm is left
 // out of the names tables, as an enum's `None = 0` is.
 const UnlistedAnnotation = "unlisted"
@@ -228,6 +233,7 @@ var protopAnnotations = map[string]bool{
 	ReadonlyAnnotation:      true,
 	ArrayAnnotation:         true,
 	DefaultAnnotation:       true,
+	BinAnnotation:           true,
 }
 
 // ofWord and asWord are the two words that read as keywords inside a view and
@@ -325,11 +331,13 @@ func (p *parser) parseDecl(file *File) {
 		file.Decls = append(file.Decls, p.parseView())
 	case "union":
 		file.Decls = append(file.Decls, p.parseUnion())
+	case "extern":
+		file.Decls = append(file.Decls, p.parseExtern())
 	case "import":
 		p.parseImport(file)
 	default:
 		p.bag.Raise(diag.UnknownDeclaration, tok.Span,
-			"unknown declaration `%s`; expected `struct`, `enum`, `record`, `table`, `view`, `union` or `import`", word)
+			"unknown declaration `%s`; expected `struct`, `enum`, `record`, `table`, `view`, `union`, `extern` or `import`", word)
 		p.recoverDecl()
 	}
 }
@@ -1460,6 +1468,75 @@ func (p *parser) parseUnion() *Union {
 		u.Span = u.Span.To(closing.Span)
 	}
 	return u
+}
+
+// parseExtern reads `extern struct X;` or `extern record X { cs "..."; go
+// "..."; rust "..."; }`.
+func (p *parser) parseExtern() *Extern {
+	kw := p.next()
+	e := &Extern{Span: kw.Span}
+	shape, ok := p.expectIdent()
+	if !ok {
+		p.recoverDecl()
+		return e
+	}
+	if shape.Text != "struct" && shape.Text != "record" {
+		p.bag.Raise(diag.MalformedExtern, shape.Span,
+			"`%s` is not a shape; an extern says which its type has, `extern struct Name;` for a value type or `extern record Name;` for a class",
+			shape.Text)
+		p.recoverDecl()
+		return e
+	}
+	e.Shape = shape
+	name, ok := p.expectIdent()
+	if !ok {
+		p.recoverDecl()
+		return e
+	}
+	e.Name = name
+	e.Span = e.Span.To(name.Span)
+	if p.at(KindSemi) {
+		e.Span = e.Span.To(p.next().Span)
+		return e
+	}
+	if _, ok := p.expect(KindLBrace); !ok {
+		p.recoverDecl()
+		return e
+	}
+	seen := map[string]bool{}
+	for !p.at(KindRBrace) && !p.at(KindEOF) {
+		backend, ok := p.expectIdent()
+		if !ok {
+			p.recoverDecl()
+			return e
+		}
+		switch {
+		case backend.Text != "cs" && backend.Text != "go" && backend.Text != "rust":
+			p.bag.Raise(diag.MalformedExtern, backend.Span,
+				"`%s` is not a backend; an extern names its type for `cs`, `go` and `rust`", backend.Text)
+		case seen[backend.Text]:
+			p.bag.Raise(diag.MalformedExtern, backend.Span, "`%s` already names `%s`'s type", backend.Text, name.Text)
+		}
+		seen[backend.Text] = true
+		typ, ok := p.expectString()
+		if !ok {
+			p.recoverDecl()
+			return e
+		}
+		typ.Text = strings.Trim(typ.Text, `"`)
+		if typ.Text == "" {
+			p.bag.Raise(diag.MalformedExtern, typ.Span, "an empty type name names nothing")
+		}
+		e.Spellings = append(e.Spellings, ExternSpelling{Backend: backend, Type: typ})
+		if _, ok := p.expect(KindSemi); !ok {
+			p.recoverDecl()
+			return e
+		}
+	}
+	if closing, ok := p.expect(KindRBrace); ok {
+		e.Span = e.Span.To(closing.Span)
+	}
+	return e
 }
 
 func (p *parser) parseUnionArm() *UnionArm {

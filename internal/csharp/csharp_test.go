@@ -1568,3 +1568,58 @@ enum Currency : uint16 [keep_case] [names("Currencies")] {
 		t.Errorf("the unlisted arm is listed:\n%s", src)
 	}
 }
+
+// A constant's doc is the schema's when it gives one, none at all when it
+// gives an empty one, and praguec's otherwise.
+func TestConstantDocs(t *testing.T) {
+	units := emitSource(t, map[string]string{"t.prague": `revision 1;
+namespace T;
+table Row [topic("rows.v1", doc: "")] {
+  key string id = 1;
+  int32 a = 2 [header("a", doc: "Read from <see cref=\"Row\"/>.")];
+  int32 b = 3 [header];
+}
+`})
+	src := units[0].Source
+	for _, want := range []string{
+		"#pragma warning disable CS1591\n    public const string TopicName = \"rows.v1\";\n#pragma warning restore CS1591\n",
+		"    /// <summary>Read from <see cref=\"Row\"/>.</summary>\n    public const string AHeader = \"a\";\n",
+		"    /// <summary>The Kafka header <see cref=\"B\">B</see> is read from.</summary>\n    public const string BHeader = \"B\";\n",
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("missing\n%s\nin\n%s", want, src)
+		}
+	}
+}
+
+// An extern is named, never emitted: by its `cs` spelling, or by its own
+// name in its namespace. Its shape decides the initializer.
+func TestExtern(t *testing.T) {
+	units := emitSource(t, map[string]string{
+		"x.prague": "revision 1;\nnamespace Hand;\nextern record Blob;\n",
+		"t.prague": `revision 1;
+namespace N;
+import "x.prague";
+extern struct Value { cs "global::Ext.Value"; }
+table T { key string id = 1; Value v = 2; Blob b = 3; }
+`})
+	if len(units) != 1 {
+		t.Fatalf("an extern was emitted: %d units", len(units))
+	}
+	for _, want := range []string{"using Hand;\n", "    public global::Ext.Value V { get; set; }\n", "    public Blob B { get; set; } = new();\n"} {
+		if !strings.Contains(units[0].Source, want) {
+			t.Errorf("missing %q in\n%s", want, units[0].Source)
+		}
+	}
+}
+
+// `[bin]` writes the Guid through MessagePack-CSharp's NativeGuidFormatter,
+// bin 16 in Guid.ToByteArray order; a plain uuid keeps the string.
+func TestBin(t *testing.T) {
+	units := emitSource(t, map[string]string{"t.prague": "revision 1;\nnamespace N;\ntable T { key string id = 1; uuid g = 2 [bin]; uuid h = 3; }\n"})
+	src := units[0].Source
+	want := "    [Key(1)]\n    [MessagePackFormatter(typeof(global::MessagePack.Formatters.NativeGuidFormatter))]\n    public Guid G { get; set; }\n"
+	if !strings.Contains(src, want) || strings.Count(src, "NativeGuidFormatter") != 1 {
+		t.Errorf("want\n%s\nin\n%s", want, src)
+	}
+}

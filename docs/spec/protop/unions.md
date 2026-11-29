@@ -12,7 +12,27 @@ Three scalars join the set:
 
 A `uuid` header is different from a `uuid` member. Prague's `HeadersSerDe` writes a header `Guid` as its 16 `ToByteArray` bytes, and the Go and Rust runtimes read it that way.
 
+`[bin]` on a `uuid` member puts that layout on the wire as well: MessagePack bin 16, in `Guid.ToByteArray` order. C# writes it with MessagePack-CSharp's `NativeGuidFormatter`, the Rust plain emission writes `to_dotnet()`'s bytes, and every runtime's reader takes either form, because a str and a bin marker never collide. A view member of it follows it. Adding `[bin]` to a member, or dropping it, changes the member's bytes, and `breaking` reports it as a type change (PRAGUEC1003). It is not yet allowed on an optional uuid or a list of them (PRAGUEC0400).
+
 `raw` is only allowed as a union arm's payload (PRAGUEC0327). On a plain member it would be a hole in the contract that nothing checks.
+
+## `extern`: a type written by hand
+
+`extern struct SettingValue;` declares a type praguec does not write. Schemas name it like any declaration, as a member, a list's element, an optional, or a union arm's payload, and no backend emits it. Its formatter, equality and everything else are the hand-written type's own. The word after `extern` is the C# shape: `struct` for a value type, `record` for a class, which a non-optional member initialises with `new()`.
+
+A body names it in each backend, when its own name in the declaring file's namespace or package is not where it lives:
+
+```protop
+extern struct SettingValue {
+  cs   "global::B2Tech.Platform.Settings.SettingValue";
+  go   "example.com/platform/settings.SettingValue";
+  rust "crate::settings::SettingValue";
+}
+```
+
+C# spells the text as written. Go imports the package and spells its last element (`settings.SettingValue`). Rust spells the path. A backend the body leaves out spells the bare name. A shape other than `struct` or `record`, a backend other than these three, one named twice, or an empty name is PRAGUEC0210.
+
+praguec cannot see into an extern, so it is never a key (PRAGUEC0211), a view's source, a union's discriminant, a relation's target, or a header, and takes no `[default]`. `breaking` treats it as fixed: it compares where an extern is used, never what it holds.
 
 ## The integer ladder
 

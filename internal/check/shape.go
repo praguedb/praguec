@@ -14,6 +14,11 @@ import (
 func (c *checker) resolveShape(w *fileWork) {
 	for _, dw := range w.decls {
 		d := dw.decl
+		if k := d.Key; k != nil && k.Type.Kind == TypeDecl && k.Type.Decl != nil && k.Type.Decl.Kind == DeclExtern {
+			w.sink.Raise(diag.ExternMisused, k.Span,
+				"`%s` is the hand-written `%s`, and a key is hashed and compared by every backend; praguec cannot see whether `%s` can be",
+				k.Name, k.Type.Decl.Name, k.Type.Decl.Name)
+		}
 		for _, a := range d.Annotations {
 			switch annotationWord(a) {
 			case syntax.ReadonlyAnnotation:
@@ -45,6 +50,17 @@ func (c *checker) resolveShape(w *fileWork) {
 					}
 				case syntax.DefaultAnnotation:
 					c.defaultOf(w, d, m, a)
+				case syntax.BinAnnotation:
+					switch {
+					case strings.TrimSpace(a.Text) != syntax.BinAnnotation:
+						w.sink.Raise(diag.AnnotationNotAllowed, a.Span, "`%s` takes no arguments", syntax.BinAnnotation)
+					case m.Type.Kind != TypeScalar || m.Type.Name != "uuid":
+						w.sink.Raise(diag.AnnotationNotAllowed, a.Span, "`%s` writes a uuid as its 16 bytes, and `%s` is `%s`", syntax.BinAnnotation, m.Name, typeText(m.Type))
+					case m.Type.Optional:
+						w.sink.Raise(diag.AnnotationNotAllowed, a.Span, "`%s` is on `%s`, which is optional; a `[%s]` uuid is not yet allowed to be nil", syntax.BinAnnotation, m.Name, syntax.BinAnnotation)
+					default:
+						m.Bin = true
+					}
 				}
 			}
 		}

@@ -107,8 +107,12 @@ func typeName(t check.Type) string {
 	default:
 		// A declared type emits its own name. A view emits the view's name,
 		// which is what a narrowing is for: the member keeps its source's tag
-		// and takes the narrowing view's type.
+		// and takes the narrowing view's type. An extern spells what its
+		// `cs` gives, when it gives one.
 		name = t.Name
+		if t.Decl != nil && t.Decl.Spellings["cs"] != "" {
+			name = t.Decl.Spellings["cs"]
+		}
 	}
 	if t.Optional {
 		name += "?"

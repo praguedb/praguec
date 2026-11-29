@@ -187,6 +187,14 @@ const (
 	// `reserved` list has retired: a value an older producer wrote for the
 	// retired arm would read as this one.
 	EnumValueIsReserved Code = 209
+	// MalformedExtern is an `extern` that does not read `extern struct X;`
+	// or `extern record X { cs "..."; go "..."; rust "..."; }`: a shape other
+	// than struct or record, a backend other than cs, go or rust, or one
+	// backend named twice.
+	MalformedExtern Code = 210
+	// ExternMisused is an extern type where praguec would need to see into
+	// it: a key, a view's source, a union's discriminant, a relation's target.
+	ExternMisused Code = 211
 
 	// TagOutOfRange is a field tag outside the legal range. A tag is 1-based
 	// because a MessagePack key is tag - 1, so tag 0 names no slot.

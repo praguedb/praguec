@@ -297,14 +297,18 @@ func TestTopicAndHeaderDocs(t *testing.T) {
 namespace N;
 table T [topic("t.v1", doc: "Where T arrives.")] {
   key string id = 1;
-  int32 v = 2 [header("schema-version", doc: "The schema version header.")];
+  int32 v = 2 [header("schema-version", doc: "See <see cref=\"T\"/>.")];
 }
 `})
 	d := s.File("a.prague").Decl("T")
-	if d.TopicDoc != "Where T arrives." || d.Member("v").Header.Doc != "The schema version header." || d.Member("v").Header.Name != "schema-version" {
-		t.Errorf("%q %+v", d.TopicDoc, d.Member("v").Header)
+	if *d.TopicDoc != "Where T arrives." || *d.Member("v").Header.Doc != `See <see cref="T"/>.` || d.Member("v").Header.Name != "schema-version" {
+		t.Errorf("%q %q", *d.TopicDoc, *d.Member("v").Header.Doc)
 	}
-	for _, bad := range []string{`[topic("t.v1", doc: )]`, `[topic("t.v1", note: "x")]`, `[topic("t.v1" "x")]`} {
+	s = checkClean(t, map[string]string{"a.prague": "revision 1;\nnamespace N;\ntable T [topic(\"t.v1\", doc: \"\")] { key string id = 1; int32 v = 2 [header]; }\n"})
+	if d := s.File("a.prague").Decl("T"); d.TopicDoc == nil || *d.TopicDoc != "" || d.Member("v").Header.Doc != nil {
+		t.Errorf("empty doc: %v %v", d.TopicDoc, d.Member("v").Header.Doc)
+	}
+	for _, bad := range []string{`[topic("t.v1", doc: )]`, `[topic("t.v1", note: "x")]`, `[topic("t.v1" "x")]`, `[topic("t.v1", doc: "a\n")]`} {
 		set, _, bag := checkSet(t, map[string]string{"a.prague": "revision 1;\nnamespace N;\ntable T " + bad + " { key string id = 1; }\n"})
 		assertCodes(t, set, bag, diag.MalformedTopic)
 	}

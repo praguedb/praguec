@@ -47,7 +47,7 @@ resolves.
 | 6 | [`relations.md`](protop/relations.md) | `references(T)` and derived cardinality | you are working on relations or name resolution |
 | 7 | [`tag-ownership.md`](protop/tag-ownership.md) | `reserved`, and why single ownership is what makes it safe | you are working on `reserved` or cross-repo skew |
 | 8 | [`enrichment.md`](protop/enrichment.md) | `[header]`, `[from_timestamp]`, members without a tag | you are working on headers or the message timestamp |
-| 9 | [`unions.md`](protop/unions.md) | `union … of Enum`, and the `uuid`, `bytes`, `raw` scalars | you are working on unions or those scalars |
+| 9 | [`unions.md`](protop/unions.md) | `union … of Enum`, `extern`, `[bin]`, and the `uuid`, `bytes`, `raw` scalars | you are working on unions, hand-written types or those scalars |
 | TBD | [`versioning.md`](protop/versioning.md) | sketched, not decided: two hashes, per-table versions, `protop.lock` | you are working on versioning or the breaking check |
 
 ## Out of scope

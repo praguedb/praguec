@@ -240,6 +240,25 @@ type Union struct {
 
 func (*Union) isDecl() {}
 
+// Extern is `extern struct SettingValue;` or `extern record X { cs "..."; }`:
+// a type written by hand, which schemas may name and praguec never emits.
+// Shape is `struct` or `record`, the C# value or class shape the hand-written
+// type has. Spellings are each backend's name for it, the unquoted text.
+type Extern struct {
+	Name      Ident
+	Shape     Ident
+	Spellings []ExternSpelling
+	Span      source.Span
+}
+
+func (*Extern) isDecl() {}
+
+// ExternSpelling is `cs "global::Ns.Type";` in an extern's body.
+type ExternSpelling struct {
+	Backend Ident
+	Type    StringLit
+}
+
 // UnionArm is `INT int64;`, or `NIL;` for an arm with no payload. Arm names an
 // arm of the union's enum.
 type UnionArm struct {

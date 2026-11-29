@@ -62,7 +62,7 @@ func Emit(s *check.Schema, pkg string, want func(*check.File) bool) ([]Unit, err
 	}
 	var units []Unit
 	for _, f := range s.Files {
-		if !want(f) || len(f.Decls) == 0 {
+		if !want(f) || !slices.ContainsFunc(f.Decls, func(d *check.Decl) bool { return d.Kind != check.DeclExtern }) {
 			continue
 		}
 		src, err := emitFile(f, pkg, keys)
@@ -103,10 +103,38 @@ func markKeys(f *check.File, keys map[*check.Decl]bool) {
 	}
 }
 
+// externImports adds the package of every extern d's members and arms name
+// by a `go` spelling.
+func externImports(d *check.Decl, imports map[string]bool) {
+	var walk func(t check.Type)
+	walk = func(t check.Type) {
+		for _, a := range t.Args {
+			walk(a)
+		}
+		if t.Kind == check.TypeDecl && t.Decl != nil && t.Decl.Kind == check.DeclExtern {
+			if sp := t.Decl.Spellings["go"]; sp != "" {
+				imports[path.Dir(sp)+"/"+strings.SplitN(path.Base(sp), ".", 2)[0]] = true
+			}
+		}
+	}
+	for _, m := range d.Members {
+		walk(m.Type)
+	}
+	for _, a := range d.Arms {
+		if a.Type != nil {
+			walk(*a.Type)
+		}
+	}
+}
+
 func emitFile(f *check.File, pkg string, keys map[*check.Decl]bool) (string, error) {
 	var body strings.Builder
 	imports := map[string]bool{}
 	for _, d := range f.Decls {
+		if d.Kind == check.DeclExtern {
+			continue // written by hand
+		}
+		externImports(d, imports)
 		body.WriteString("\n")
 		if d.Kind == check.DeclEnum {
 			writeEnum(&body, d)
@@ -488,6 +516,11 @@ func TypeName(t check.Type) string {
 		}
 	default:
 		name = t.Name
+		if t.Decl != nil && t.Decl.Spellings["go"] != "" {
+			// An extern's `go "example.com/settings.Value"`: the package's
+			// last path element, then the type.
+			name = path.Base(t.Decl.Spellings["go"])
+		}
 	}
 	if t.Optional {
 		return "*" + name

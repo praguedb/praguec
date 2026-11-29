@@ -3034,3 +3034,49 @@ record R {
 }
 `})
 }
+
+// An extern is a type praguec cannot see into: it is named, and is never a
+// key, a view's source, a discriminant or a relation's target.
+func TestExtern(t *testing.T) {
+	s := checkClean(t, map[string]string{"a.prague": `revision 1;
+namespace N;
+extern struct V { cs "global::X.V"; go "x.org/v.V"; }
+table T { key string id = 1; V v = 2; list<V> vs = 3; V? maybe = 4; }
+`})
+	if d := s.File("a.prague").Decl("V"); d.Kind != DeclExtern || !d.ExternStruct || d.Spellings["go"] != "x.org/v.V" {
+		t.Errorf("%+v", d)
+	}
+	for body, code := range map[string]diag.Code{
+		"table T { key V id = 1; }": diag.ExternMisused,
+		"view W of V { a; }":        diag.ViewSourceNotSelectable,
+		"union U of V { A; }":       diag.UnionOfNotAnEnum,
+		"table T { key string id = 1; string v = 2 [references(V)]; }": diag.RelationTargetNotATable,
+	} {
+		set, _, bag := checkSet(t, map[string]string{"a.prague": "revision 1;\nnamespace N;\nextern struct V;\n" + body + "\n"})
+		assertCodes(t, set, bag, code)
+	}
+	for _, bad := range []string{"extern class W;", `extern struct W { cs "a"; cs "b"; }`, `extern struct W { java "a"; }`, `extern record W { cs ""; }`} {
+		var bag diag.Bag
+		syntax.Parse(source.NewFile("a.prague", "revision 1;\nnamespace N;\n"+bad+"\n"), &bag)
+		if !slices.ContainsFunc(bag.All(), func(d diag.Diagnostic) bool { return d.Code == diag.MalformedExtern }) {
+			t.Errorf("%s: want PRAGUEC0210, got %v", bad, bag.All())
+		}
+	}
+}
+
+// `[bin]` goes on a uuid member, which a view member then reads through.
+func TestBin(t *testing.T) {
+	s := checkClean(t, map[string]string{"a.prague": `revision 1;
+namespace N;
+table T { key string id = 1; uuid g = 2 [bin]; uuid h = 3; }
+view W of T { g; h; }
+`})
+	f := s.File("a.prague")
+	if !f.Decl("T").Member("g").IsBin() || !f.Decl("W").Member("g").IsBin() || f.Decl("T").Member("h").IsBin() {
+		t.Error("bin did not follow")
+	}
+	for _, m := range []string{"string g = 2 [bin];", "uuid? g = 2 [bin];", "list<uuid> g = 2 [bin];", "uuid g = 2 [bin(1)];"} {
+		set, _, bag := checkSet(t, map[string]string{"a.prague": "revision 1;\nnamespace N;\ntable T { key string id = 1; " + m + " }\n"})
+		assertCodes(t, set, bag, diag.AnnotationNotAllowed)
+	}
+}

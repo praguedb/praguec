@@ -145,3 +145,18 @@ union Payload of Kind { A Pa; B int64; }
 }
 
 func replace(s, old, new string) string { return strings.ReplaceAll(s, old, new) }
+
+// `[bin]` changes a uuid's bytes, so adding or dropping it is a type change on
+// the wire.
+func TestBinIsTheWires(t *testing.T) {
+	old := "revision 1;\nnamespace N;\ntable T { key string id = 1; uuid g = 2; }\n"
+	cur := strings.Replace(old, "uuid g = 2;", "uuid g = 2 [bin];", 1)
+	for _, pair := range [][2]string{{old, cur}, {cur, old}} {
+		if got := codes(t, pair[0], pair[1], Wire); !slices.Equal(got, []diag.Code{diag.FieldTypeChanged}) {
+			t.Errorf("%v", got)
+		}
+	}
+	if got := codes(t, cur, cur, Wire); len(got) != 0 {
+		t.Errorf("unchanged: %v", got)
+	}
+}

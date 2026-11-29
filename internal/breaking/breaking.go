@@ -352,6 +352,10 @@ func typeOf(m *check.Member) string {
 		}
 		return "key(" + strings.Join(tags, ", ") + ")"
 	}
+	if m.IsBin() {
+		// bin 16 and the 36-character string are different bytes.
+		return typeText(m.Type) + " [bin]"
+	}
 	return typeText(m.Type)
 }
 

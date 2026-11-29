@@ -306,3 +306,18 @@ table Show {
 		"\t// The id.\n\tId int64",
 	)
 }
+
+// An extern is named, never emitted: by its `go` spelling, imported, or by
+// its own name in the package.
+func TestExtern(t *testing.T) {
+	src := emitOne(t, `revision 1;
+namespace N;
+extern struct Value { go "example.com/settings.Value"; }
+extern record Blob;
+table T { key string id = 1; Value v = 2; list<Blob> b = 3; }
+`)
+	assertHas(t, src, "\t\"example.com/settings\"\n", " settings.Value\n", " []Blob\n")
+	if strings.Contains(src, "type Value") || strings.Contains(src, "type Blob") {
+		t.Errorf("an extern was emitted\n%s", src)
+	}
+}

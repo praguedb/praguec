@@ -262,6 +262,16 @@ func (c *checker) declareOne(w *fileWork, d syntax.Decl) *declWork {
 		dw.decl.Kind, dw.decl.Name, dw.decl.Annotations, dw.decl.Span = DeclUnion, d.Name.Text, d.Annotations, d.Span
 		dw.decl.NameSpan = d.Name.Span
 		dw.union = d
+	case *syntax.Extern:
+		dw.decl.Kind, dw.decl.Name, dw.decl.Span = DeclExtern, d.Name.Text, d.Span
+		dw.decl.NameSpan = d.Name.Span
+		dw.decl.ExternStruct = d.Shape.Text == "struct"
+		for _, sp := range d.Spellings {
+			if dw.decl.Spellings == nil {
+				dw.decl.Spellings = map[string]string{}
+			}
+			dw.decl.Spellings[sp.Backend.Text] = sp.Type.Text
+		}
 	case *syntax.Enum:
 		dw.decl.Kind, dw.decl.Name, dw.decl.Annotations, dw.decl.Span = DeclEnum, d.Name.Text, d.Annotations, d.Span
 		dw.decl.NameSpan = d.Name.Span

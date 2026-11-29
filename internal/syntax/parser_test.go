@@ -826,7 +826,7 @@ revision 1;
 			wantCodes: []diag.Code{diag.UnknownDeclaration},
 			wantMessageHas: []string{
 				"unknown declaration `widget`",
-				"`struct`, `enum`, `record`, `table`, `view`, `union` or `import`",
+				"`struct`, `enum`, `record`, `table`, `view`, `union`, `extern` or `import`",
 			},
 			wantLine: 3, wantCol: 1,
 			wantSpan: underlines("widget"),
@@ -894,7 +894,7 @@ struct S {
 			wantCodes: []diag.Code{diag.UnknownAnnotation},
 			wantMessageHas: []string{
 				"unknown annotation `refrences`",
-				"protop's own annotations are `array`, `default`, `from_timestamp`, `header`, `index`, `keep_case`, `names`, `readonly`, `references`, `topic`, `unique`, `unlisted`",
+				"protop's own annotations are `array`, `bin`, `default`, `from_timestamp`, `header`, `index`, `keep_case`, `names`, `readonly`, `references`, `topic`, `unique`, `unlisted`",
 				"as in `[cs: refrences]`",
 			},
 			wantLine: 4, wantCol: 16,
@@ -2108,7 +2108,7 @@ struct S
 var (
 	wantScalarTypes       = []string{"bool", "bytes", "date", "decimal", "double", "int16", "int32", "int64", "int8", "raw", "string", "timestamp", "uint16", "uint32", "uint64", "uint8", "uuid"}
 	wantBackends          = []string{"cs", "go", "rust"}
-	wantProtopAnnotations = []string{"array", "default", "from_timestamp", "header", "index", "keep_case", "names", "readonly", "references", "topic", "unique", "unlisted"}
+	wantProtopAnnotations = []string{"array", "bin", "default", "from_timestamp", "header", "index", "keep_case", "names", "readonly", "references", "topic", "unique", "unlisted"}
 	wantCollectionTypes   = map[string]int{"list": 1, "map": 2}
 )
 

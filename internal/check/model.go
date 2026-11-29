@@ -104,6 +104,9 @@ const (
 	// DeclUnion is `union SettingValue of SettingKind { ... }`: [arm, payload]
 	// on the wire, the payload's type chosen by the arm.
 	DeclUnion
+	// DeclExtern is `extern struct SettingValue;`: a type written by hand,
+	// named by schemas and never emitted. praguec cannot see into it.
+	DeclExtern
 )
 
 func (k DeclKind) String() string {
@@ -120,6 +123,8 @@ func (k DeclKind) String() string {
 		return "enum"
 	case DeclUnion:
 		return "union"
+	case DeclExtern:
+		return "hand-written type"
 	}
 	return "declaration"
 }
@@ -160,9 +165,16 @@ type Decl struct {
 	// Topic is a table's `[topic("...")]`, and on a view the topic of the
 	// table it is a view of. Empty where none was written.
 	Topic string
+	// ExternStruct is an extern's `struct` shape: the hand-written type is a
+	// value type. An extern `record` is a class.
+	ExternStruct bool
+	// Spellings is an extern's name for its type in each backend that
+	// gives one, by `cs`, `go` and `rust`. A backend with none spells the
+	// extern's own name, in the namespace or package it is declared in.
+	Spellings map[string]string
 	// TopicDoc is `[topic("x", doc: "...")]`'s text, the doc a backend
-	// gives the constant naming the topic; "" for its own.
-	TopicDoc string
+	// gives the constant naming the topic; nil for its own, "" for none.
+	TopicDoc *string
 
 	// Names is an enum's `[names("...")]`: the class C# writes its lookup
 	// tables into. Empty where none was written.
@@ -211,6 +223,16 @@ type Decl struct {
 // view the name is the view's -- `event_id as id;` is looked up as `id`,
 // because that is what the view calls it and the rename is the view's alone.
 func (d *Decl) Member(name string) *Member { return d.byName[name] }
+
+// IsBin reports `[bin]` on m or on the member a view selects.
+func (m *Member) IsBin() bool {
+	for ; m != nil; m = m.From {
+		if m.Bin {
+			return true
+		}
+	}
+	return false
+}
 
 // UnionArm is one arm of a union: an arm of its enum, and the payload's type,
 // nil when the payload is MessagePack nil.
@@ -331,6 +353,11 @@ type Member struct {
 
 	// Array is `[array]`: a list a backend spells as an array.
 	Array bool
+	// Bin is `[bin]`: a uuid whose wire is its 16 bytes, MessagePack bin in
+	// Guid.ToByteArray order, not the 36-character string. Unlike [array]
+	// it is the wire's fact, so a view member reads it through From; see
+	// IsBin.
+	Bin bool
 	// Default is `[default(...)]`'s literal as written, "" for none;
 	// DefaultArm is the arm it names when the member is an enum.
 	Default    string
@@ -369,8 +396,8 @@ type Header struct {
 	// Prague names the member, its PascalCase spelling; `[header("x")]` reads x.
 	Name string
 	// Doc is `[header("x", doc: "...")]`'s text, the doc a backend gives
-	// the constant naming the header; "" for its own.
-	Doc  string
+	// the constant naming the header; nil for its own, "" for none.
+	Doc  *string
 	Span source.Span
 }
 
