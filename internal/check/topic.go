@@ -16,7 +16,7 @@ func (c *checker) resolveTopics(w *fileWork, views bool) {
 		d := dw.decl
 		if views {
 			if d.Kind == DeclView {
-				d.Topic = tableOf(d).Topic
+				d.Topic, d.TopicDoc = tableOf(d).Topic, tableOf(d).TopicDoc
 			}
 			continue
 		}
@@ -32,7 +32,7 @@ func (c *checker) resolveTopics(w *fileWork, views bool) {
 				w.sink.Raise(diag.TopicOutsideTable, a.Span, "`%s` belongs on a table; %s", syntax.TopicAnnotation, why)
 				continue
 			}
-			name, ok := stringArg(a, syntax.TopicAnnotation)
+			name, text, ok := docArg(a, syntax.TopicAnnotation)
 			if !ok || name == "" {
 				w.sink.Raise(diag.MalformedTopic, a.Span, "`%s` names the Kafka topic, as in `[%s(\"show.cache.v1\")]`",
 					syntax.TopicAnnotation, syntax.TopicAnnotation)
@@ -42,7 +42,7 @@ func (c *checker) resolveTopics(w *fileWork, views bool) {
 				w.sink.Raise(diag.MalformedTopic, a.Span, "`%s` already has the topic %q", d.Name, d.Topic)
 				continue
 			}
-			d.Topic = name
+			d.Topic, d.TopicDoc = name, text
 		}
 		for _, m := range d.Members {
 			for _, a := range m.Annotations {

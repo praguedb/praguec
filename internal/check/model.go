@@ -160,6 +160,9 @@ type Decl struct {
 	// Topic is a table's `[topic("...")]`, and on a view the topic of the
 	// table it is a view of. Empty where none was written.
 	Topic string
+	// TopicDoc is `[topic("x", doc: "...")]`'s text, the doc a backend
+	// gives the constant naming the topic; "" for its own.
+	TopicDoc string
 
 	// Names is an enum's `[names("...")]`: the class C# writes its lookup
 	// tables into. Empty where none was written.
@@ -365,6 +368,9 @@ type Header struct {
 	// Name is the header's key. `[header]` alone reads the header named as
 	// Prague names the member, its PascalCase spelling; `[header("x")]` reads x.
 	Name string
+	// Doc is `[header("x", doc: "...")]`'s text, the doc a backend gives
+	// the constant naming the header; "" for its own.
+	Doc  string
 	Span source.Span
 }
 

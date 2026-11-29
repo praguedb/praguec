@@ -178,3 +178,49 @@ func memberSpelled(d *Decl, name string) *Member {
 	}
 	return nil
 }
+
+// qualifyForeignCrefs writes out in full each cref, in a doc of the file's
+// own declarations, that names a declaration of another namespace by its
+// short name: `<see cref="PlatformSettingType"/>`, resolved through the
+// file's imports. The emitted file imports a namespace only for the types its
+// members use, so a short name resolved through the schema's scope can name
+// nothing there (CS1574).
+func (c *checker) qualifyForeignCrefs() {
+	for _, w := range c.work {
+		f := w.file
+		fix := func(text string) string {
+			if !doc.IsXML(text) || !strings.Contains(text, "cref") {
+				return text
+			}
+			return reCrefElement.ReplaceAllStringFunc(text, func(el string) string {
+				ref := reCrefElement.FindStringSubmatch(el)[2]
+				if ref == "" || strings.ContainsAny(ref, ":{(") {
+					return el
+				}
+				head, tail, _ := strings.Cut(ref, ".")
+				d, ok := f.scope[head]
+				if !ok || d.File == nil || d.File.Namespace == f.Namespace {
+					return el
+				}
+				to := qualifiedName(d)
+				if tail != "" {
+					to += "." + tail
+				}
+				return strings.Replace(el, `"`+ref+`"`, `"`+to+`"`, 1)
+			})
+		}
+		for _, dw := range w.decls {
+			d := dw.decl
+			d.Doc = fix(d.Doc)
+			for _, m := range d.Members {
+				m.Doc = fix(m.Doc)
+			}
+			for _, m := range d.EnumMembers {
+				m.Doc = fix(m.Doc)
+			}
+			for _, a := range d.Arms {
+				a.Doc = fix(a.Doc)
+			}
+		}
+	}
+}

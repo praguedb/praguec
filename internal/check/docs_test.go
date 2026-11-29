@@ -270,3 +270,42 @@ record Unknown { string text = 1; }
 	}
 	assertCodes(t, set, bag, diag.InheritDocUnresolved, diag.InheritDocUnresolved)
 }
+
+// A doc's short cref to a declaration of another namespace is written out in
+// full: the emitted file imports that namespace only when a member's type is
+// from it.
+func TestAForeignShortCrefIsQualified(t *testing.T) {
+	s := checkClean(t, map[string]string{
+		"contracts.prague": "revision 1;\nnamespace Tenancy.Contracts;\nenum Kind { NONE = 0; }\nrecord Key { string tenant_id = 1; }\n",
+		"caches.prague": `revision 1;
+namespace Tenancy.Caches;
+import "contracts.prague";
+/// Of a <see cref="Kind"/>, keyed by <see cref="Key.TenantId"/>; see <see cref="Setting"/> and <see cref="System.String"/>.
+table Setting { key string id = 1; }
+`,
+	})
+	got := s.File("caches.prague").Decl("Setting").Doc
+	want := `Of a <see cref="Tenancy.Contracts.Kind"/>, keyed by <see cref="Tenancy.Contracts.Key.TenantId"/>; see <see cref="Setting"/> and <see cref="System.String"/>.`
+	if got != want {
+		t.Errorf("doc =\n%s\nwant\n%s", got, want)
+	}
+}
+
+// `[topic]` and `[header]` take the doc of the constant naming them.
+func TestTopicAndHeaderDocs(t *testing.T) {
+	s := checkClean(t, map[string]string{"a.prague": `revision 1;
+namespace N;
+table T [topic("t.v1", doc: "Where T arrives.")] {
+  key string id = 1;
+  int32 v = 2 [header("schema-version", doc: "The schema version header.")];
+}
+`})
+	d := s.File("a.prague").Decl("T")
+	if d.TopicDoc != "Where T arrives." || d.Member("v").Header.Doc != "The schema version header." || d.Member("v").Header.Name != "schema-version" {
+		t.Errorf("%q %+v", d.TopicDoc, d.Member("v").Header)
+	}
+	for _, bad := range []string{`[topic("t.v1", doc: )]`, `[topic("t.v1", note: "x")]`, `[topic("t.v1" "x")]`} {
+		set, _, bag := checkSet(t, map[string]string{"a.prague": "revision 1;\nnamespace N;\ntable T " + bad + " { key string id = 1; }\n"})
+		assertCodes(t, set, bag, diag.MalformedTopic)
+	}
+}

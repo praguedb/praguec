@@ -124,6 +124,7 @@ func Check(files FileSet, bag *diag.Bag) *Schema {
 		c.resolveDocs(w, true)
 	}
 	c.resolveInheritDocs()
+	c.qualifyForeignCrefs()
 
 	schema := &Schema{Files: make([]*File, len(c.work))}
 	for i, w := range c.work {

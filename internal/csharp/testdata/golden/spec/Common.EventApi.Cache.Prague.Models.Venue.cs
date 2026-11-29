@@ -23,9 +23,9 @@ public partial struct Venue : global::System.IEquatable<Venue>
     /// <inheritdoc/>
     public override int GetHashCode() => global::System.HashCode.Combine(Id, Name);
 
-    /// <summary>Whether two <see cref="Venue"/> values are equal.</summary>
+    /// <summary>Compares two <see cref="Venue">Venue</see> values by value: whether they are equal.</summary>
     public static bool operator ==(Venue left, Venue right) => left.Equals(right);
 
-    /// <summary>Whether two <see cref="Venue"/> values differ.</summary>
+    /// <summary>Compares two <see cref="Venue">Venue</see> values by value: whether they differ.</summary>
     public static bool operator !=(Venue left, Venue right) => !left.Equals(right);
 }

@@ -312,7 +312,12 @@ func writeType(b *strings.Builder, d *check.Decl) {
 func writeConsts(b *strings.Builder, d *check.Decl) bool {
 	wrote := false
 	if d.Topic != "" {
-		fmt.Fprintf(b, "    /// <summary>The Kafka topic the rows arrive on.</summary>\n    public const string TopicName = %q;\n", d.Topic)
+		text := d.TopicDoc
+		if text == "" {
+			text = fmt.Sprintf("<summary>The Kafka topic %s rows arrive on.</summary>", see(d.Name))
+		}
+		writeDoc(b, "    ", text)
+		fmt.Fprintf(b, "    public const string TopicName = %q;\n", d.Topic)
 		wrote = true
 	}
 	for _, m := range d.Members {
@@ -327,11 +332,21 @@ func writeConsts(b *strings.Builder, d *check.Decl) bool {
 		if wrote {
 			b.WriteString("\n")
 		}
-		fmt.Fprintf(b, "    /// <summary>The Kafka header <see cref=\"%s\"/> is read from.</summary>\n    public const string %sHeader = %q;\n", name, name, header)
+		text := m.Header.Doc
+		if text == "" {
+			text = fmt.Sprintf("<summary>The Kafka header %s is read from.</summary>", see(name))
+		}
+		writeDoc(b, "    ", text)
+		fmt.Fprintf(b, "    public const string %sHeader = %q;\n", name, header)
 		wrote = true
 	}
 	return wrote
 }
+
+// see is a cref that also carries its name as text, so a doc read with its
+// tags stripped -- a reflection dump, a plain-text viewer -- still says what
+// it names.
+func see(name string) string { return `<see cref="` + name + `">` + name + `</see>` }
 
 // readonlyStruct is a `[readonly]` struct, or a view of one.
 func readonlyStruct(d *check.Decl) bool {
@@ -358,7 +373,7 @@ func fields(d *check.Decl) []*check.Member {
 // keys by name.
 func writeConstructor(b *strings.Builder, d *check.Decl) {
 	fs := fields(d)
-	fmt.Fprintf(b, "\n    /// <summary>Creates a <see cref=\"%s\"/>.</summary>\n    [SerializationConstructor]\n    public %s(", d.Name, d.Name)
+	fmt.Fprintf(b, "\n    /// <summary>Creates a %s from its fields.</summary>\n    [SerializationConstructor]\n    public %s(", see(d.Name), d.Name)
 	for i, m := range fs {
 		if i > 0 {
 			b.WriteString(", ")
@@ -416,8 +431,8 @@ func writeEquality(b *strings.Builder, d *check.Decl) {
 		}
 		b.WriteString("        return hash.ToHashCode();\n    }\n")
 	}
-	fmt.Fprintf(b, "\n    /// <summary>Whether two <see cref=\"%s\"/> values are equal.</summary>\n    public static bool operator ==(%s left, %s right) => left.Equals(right);\n", n, n, n)
-	fmt.Fprintf(b, "\n    /// <summary>Whether two <see cref=\"%s\"/> values differ.</summary>\n    public static bool operator !=(%s left, %s right) => !left.Equals(right);\n", n, n, n)
+	fmt.Fprintf(b, "\n    /// <summary>Compares two %s values by value: whether they are equal.</summary>\n    public static bool operator ==(%s left, %s right) => left.Equals(right);\n", see(n), n, n)
+	fmt.Fprintf(b, "\n    /// <summary>Compares two %s values by value: whether they differ.</summary>\n    public static bool operator !=(%s left, %s right) => !left.Equals(right);\n", see(n), n, n)
 }
 
 // plainEquals is a type whose C# == is value equality: the integers, bool,

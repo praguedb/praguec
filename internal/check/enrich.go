@@ -90,7 +90,7 @@ func (c *checker) enrichMember(w *fileWork, d *Decl, m *Member, a *syntax.Annota
 		return
 	}
 
-	name, ok := headerName(a)
+	name, text, ok := docArg(a, syntax.HeaderAnnotation)
 	if !ok {
 		w.sink.Raise(diag.MalformedHeader, a.Span,
 			"`%s` reads the header named as the member is, or the one it names, as in `[%s(\"tenant-id\")]`",
@@ -105,7 +105,7 @@ func (c *checker) enrichMember(w *fileWork, d *Decl, m *Member, a *syntax.Annota
 	if name == "" {
 		name = Pascal(m.Name)
 	}
-	m.Header = &Header{Name: name, Span: a.Span}
+	m.Header = &Header{Name: name, Doc: text, Span: a.Span}
 }
 
 // enrichmentWord is the annotation's word if it is protop's `header` or
@@ -121,11 +121,49 @@ func enrichmentWord(a *syntax.Annotation) string {
 	return ""
 }
 
-// headerName reads `header` or `header("name")`. An empty name with ok means
-// the member's own. The name may not hold a quote or a backslash: protop has
-// no escapes, and a header key that needs one is not worth inventing them for.
-func headerName(a *syntax.Annotation) (string, bool) {
-	return stringArg(a, syntax.HeaderAnnotation)
+// docArg reads `word`, `word("name")` or `word("name", doc: "text")`: an
+// annotation that takes a name, and, for the constant a backend names it by,
+// the constant's doc. An empty name with ok means the member's own. Neither
+// may hold a quote or a backslash: protop has no escapes.
+func docArg(a *syntax.Annotation, word string) (name, text string, ok bool) {
+	rest := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(a.Text), word))
+	if rest == "" {
+		return "", "", true
+	}
+	if !strings.HasPrefix(rest, "(") || !strings.HasSuffix(rest, ")") {
+		return "", "", false
+	}
+	inner := strings.TrimSpace(rest[1 : len(rest)-1])
+	lit := func(s string) (string, string, bool) {
+		if len(s) < 2 || s[0] != '"' {
+			return "", "", false
+		}
+		end := strings.IndexByte(s[1:], '"')
+		if end < 0 || strings.ContainsRune(s[1:end+1], '\\') {
+			return "", "", false
+		}
+		return s[1 : end+1], strings.TrimSpace(s[end+2:]), true
+	}
+	name, after, ok := lit(inner)
+	if !ok || name == "" {
+		return "", "", false
+	}
+	if after == "" {
+		return name, "", true
+	}
+	after, ok = strings.CutPrefix(after, ",")
+	if !ok {
+		return "", "", false
+	}
+	after, ok = strings.CutPrefix(strings.TrimSpace(after), "doc:")
+	if !ok {
+		return "", "", false
+	}
+	text, after, ok = lit(strings.TrimSpace(after))
+	if !ok || after != "" || text == "" {
+		return "", "", false
+	}
+	return name, text, true
 }
 
 // stringArg reads `word` or `word("text")`, the shape of protop's
