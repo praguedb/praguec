@@ -175,6 +175,9 @@ type Decl struct {
 	// TopicDoc is `[topic("x", doc: "...")]`'s text, the doc a backend
 	// gives the constant naming the topic; nil for its own, "" for none.
 	TopicDoc *string
+	// TopicConst is `[topic("x", const: "Name")]`'s name for that
+	// constant; empty for the backend's own.
+	TopicConst string
 
 	// Names is an enum's `[names("...")]`: the class C# writes its lookup
 	// tables into. Empty where none was written.
@@ -397,8 +400,11 @@ type Header struct {
 	Name string
 	// Doc is `[header("x", doc: "...")]`'s text, the doc a backend gives
 	// the constant naming the header; nil for its own, "" for none.
-	Doc  *string
-	Span source.Span
+	Doc *string
+	// Const is `[header("x", const: "Name")]`'s name for that constant;
+	// empty for the backend's own.
+	Const string
+	Span  source.Span
 }
 
 // Enriched reports whether anything on the Kafka message besides the value

@@ -2781,6 +2781,10 @@ func TestEnrichmentIsCheckedWhereItIsWritten(t *testing.T) {
 		{"two sources, one member", enrichTable("  int64 a = 2 [header] [from_timestamp];\n"), diag.ConflictingEnrichment},
 		{"an unquoted name", enrichTable("  string a = 2 [header(h)];\n"), diag.MalformedHeader},
 		{"an empty name", enrichTable("  string a = 2 [header(\"\")];\n"), diag.MalformedHeader},
+		{"a const that is no identifier", enrichTable("  string a = 2 [header(\"h\", const: \"A-B\")];\n"), diag.MalformedHeader},
+		{"a const given twice", enrichTable("  string a = 2 [header(\"h\", const: \"A\", const: \"B\")];\n"), diag.MalformedHeader},
+		{"an unknown option", enrichTable("  string a = 2 [header(\"h\", name: \"A\")];\n"), diag.MalformedHeader},
+		{"a const without a name", enrichTable("  string a = 2 [header(const: \"A\")];\n"), diag.MalformedHeader},
 		{"a timestamp with arguments", enrichTable("  int64 a = 2 [from_timestamp(ms)];\n"), diag.MalformedFromTimestamp},
 	}
 	for _, tt := range tests {

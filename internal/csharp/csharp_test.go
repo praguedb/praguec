@@ -1521,7 +1521,7 @@ table Row [topic("rows.v1")] {
 		"Pair": {
 			"public readonly partial struct Pair : global::System.IEquatable<Pair>\n",
 			"    public Kind Kind { get; }\n",
-			"    [SerializationConstructor]\n    public Pair(Kind kind, string tenantId)\n",
+			"    [SerializationConstructor]\n    [global::System.Text.Json.Serialization.JsonConstructor]\n    public Pair(Kind kind, string tenantId)\n",
 			"    public bool Equals(Pair other) => Kind == other.Kind\n        && TenantId == other.TenantId;\n",
 			"    public override int GetHashCode() => global::System.HashCode.Combine(Kind, TenantId);\n",
 			"    public static bool operator !=(Pair left, Pair right) => !left.Equals(right);\n",
@@ -1585,6 +1585,29 @@ table Row [topic("rows.v1", doc: "")] {
 		"#pragma warning disable CS1591\n    public const string TopicName = \"rows.v1\";\n#pragma warning restore CS1591\n",
 		"    /// <summary>Read from <see cref=\"Row\"/>.</summary>\n    public const string AHeader = \"a\";\n",
 		"    /// <summary>The Kafka header <see cref=\"B\">B</see> is read from.</summary>\n    public const string BHeader = \"B\";\n",
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("missing\n%s\nin\n%s", want, src)
+		}
+	}
+}
+
+// `const:` renames a constant, its doc given or not, in either order.
+func TestConstantNames(t *testing.T) {
+	units := emitSource(t, map[string]string{"t.prague": `revision 1;
+namespace T;
+table Row [topic("rows.v1", const: "Topic")] {
+  key string id = 1;
+  int32 entity_type_number = 2 [header("entity-type", const: "EntityTypeHeader", doc: "")];
+  int32 b = 3 [header("b", doc: "The b.", const: "BeeHeader")];
+}
+`})
+	src := units[0].Source
+	for _, want := range []string{
+		"    public const string Topic = \"rows.v1\";\n",
+		"#pragma warning disable CS1591\n    public const string EntityTypeHeader = \"entity-type\";\n#pragma warning restore CS1591\n",
+		"    /// <summary>The b.</summary>\n    public const string BeeHeader = \"b\";\n",
+		"public int EntityTypeNumber",
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("missing\n%s\nin\n%s", want, src)

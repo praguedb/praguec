@@ -363,3 +363,16 @@ func isIdentStart(c byte) bool {
 func isIdentContinue(c byte) bool { return isIdentStart(c) || isDigit(c) }
 
 func isDigit(c byte) bool { return '0' <= c && c <= '9' }
+
+// IsIdent reports whether s is one identifier as protop lexes it.
+func IsIdent(s string) bool {
+	if s == "" || !isIdentStart(s[0]) {
+		return false
+	}
+	for i := 1; i < len(s); i++ {
+		if !isIdentContinue(s[i]) {
+			return false
+		}
+	}
+	return true
+}

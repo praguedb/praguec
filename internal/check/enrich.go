@@ -90,7 +90,7 @@ func (c *checker) enrichMember(w *fileWork, d *Decl, m *Member, a *syntax.Annota
 		return
 	}
 
-	name, text, ok := docArg(a, syntax.HeaderAnnotation)
+	name, opts, ok := docArg(a, syntax.HeaderAnnotation)
 	if !ok {
 		w.sink.Raise(diag.MalformedHeader, a.Span,
 			"`%s` reads the header named as the member is, or the one it names, as in `[%s(\"tenant-id\")]`",
@@ -105,7 +105,7 @@ func (c *checker) enrichMember(w *fileWork, d *Decl, m *Member, a *syntax.Annota
 	if name == "" {
 		name = Pascal(m.Name)
 	}
-	m.Header = &Header{Name: name, Doc: text, Span: a.Span}
+	m.Header = &Header{Name: name, Doc: opts.Doc, Const: opts.Const, Span: a.Span}
 }
 
 // enrichmentWord is the annotation's word if it is protop's `header` or
@@ -121,51 +121,83 @@ func enrichmentWord(a *syntax.Annotation) string {
 	return ""
 }
 
-// docArg reads `word`, `word("name")` or `word("name", doc: "text")`: an
-// annotation that takes a name, and, for the constant a backend names it by,
-// the constant's doc. An empty name with ok means the member's own. The name
-// may not hold a quote or a backslash; the doc may, written `\"` and `\\`, so
-// it can carry XML's `cref="..."`. `doc: ""` is given, and empty: the constant
-// gets no doc at all.
-func docArg(a *syntax.Annotation, word string) (name string, text *string, ok bool) {
+// docArg reads `word`, `word("name")` or `word("name", doc: "text", const:
+// "Name")`: an annotation that takes a name, and, for the constant a backend
+// names it by, the constant's doc and its name. An empty name with ok means
+// the member's own. The name may not hold a quote or a backslash; the doc may,
+// written `\"` and `\\`, so it can carry XML's `cref="..."`. `doc: ""` is
+// given, and empty: the constant gets no doc at all. `const:` is an
+// identifier, and each option is given at most once, in either order.
+func docArg(a *syntax.Annotation, word string) (name string, opts constOpts, ok bool) {
 	rest := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(a.Text), word))
 	if rest == "" {
-		return "", nil, true
+		return "", opts, true
 	}
 	if !strings.HasPrefix(rest, "(") || !strings.HasSuffix(rest, ")") {
-		return "", nil, false
+		return "", opts, false
 	}
-	inner := strings.TrimSpace(rest[1 : len(rest)-1])
-	lit := func(s string) (string, string, bool) {
-		if len(s) < 2 || s[0] != '"' {
-			return "", "", false
+	after := strings.TrimSpace(rest[1 : len(rest)-1])
+	lit, after, ok := nextLit(after)
+	if !ok || lit == "" || strings.ContainsAny(lit, "\"\\") {
+		return "", opts, false
+	}
+	name = lit
+	for after != "" {
+		after, ok = strings.CutPrefix(after, ",")
+		if !ok {
+			return "", opts, false
 		}
-		end := strings.IndexByte(s[1:], '"')
-		if end < 0 || strings.ContainsRune(s[1:end+1], '\\') {
-			return "", "", false
+		key, value, found := strings.Cut(after, ":")
+		if !found {
+			return "", opts, false
 		}
-		return s[1 : end+1], strings.TrimSpace(s[end+2:]), true
+		lit, after, ok = nextLit(strings.TrimSpace(value))
+		if !ok {
+			return "", opts, false
+		}
+		switch strings.TrimSpace(key) {
+		case "doc":
+			if opts.Doc != nil {
+				return "", opts, false
+			}
+			doc := lit
+			opts.Doc = &doc
+		case "const":
+			if opts.Const != "" || !syntax.IsIdent(lit) {
+				return "", opts, false
+			}
+			opts.Const = lit
+		default:
+			return "", opts, false
+		}
 	}
-	name, after, ok := lit(inner)
-	if !ok || name == "" {
-		return "", nil, false
+	return name, opts, true
+}
+
+// constOpts are a `[topic]` or `[header]`'s options for the constant a
+// backend names it by: its doc, nil for the backend's own and "" for none,
+// and its name, empty for the backend's own.
+type constOpts struct {
+	Doc   *string
+	Const string
+}
+
+// nextLit reads the string literal s starts with, its `\"` and `\\`
+// unescaped, and returns what follows it, trimmed.
+func nextLit(s string) (lit, rest string, ok bool) {
+	if s == "" || s[0] != '"' {
+		return "", "", false
 	}
-	if after == "" {
-		return name, nil, true
+	for i := 1; i < len(s); i++ {
+		switch s[i] {
+		case '\\':
+			i++
+		case '"':
+			lit, ok = escapedLit(s[:i+1])
+			return lit, strings.TrimSpace(s[i+1:]), ok
+		}
 	}
-	after, ok = strings.CutPrefix(after, ",")
-	if !ok {
-		return "", nil, false
-	}
-	after, ok = strings.CutPrefix(strings.TrimSpace(after), "doc:")
-	if !ok {
-		return "", nil, false
-	}
-	doc, ok := escapedLit(strings.TrimSpace(after))
-	if !ok {
-		return "", nil, false
-	}
-	return name, &doc, true
+	return "", "", false
 }
 
 // escapedLit reads s as exactly one string literal, its `\"` and `\\`

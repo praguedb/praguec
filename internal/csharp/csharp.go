@@ -315,12 +315,13 @@ func writeType(b *strings.Builder, d *check.Decl) {
 
 // writeConsts names the strings a hand-written half would otherwise repeat:
 // the table's topic, `TopicName`, and each header a member is read from,
-// `<Member>Header`. It reports whether it wrote any.
+// `<Member>Header`, each renamed where the schema says `const:`. It reports
+// whether it wrote any.
 func writeConsts(b *strings.Builder, d *check.Decl) bool {
 	wrote := false
 	if d.Topic != "" {
 		writeConst(b, d.TopicDoc, fmt.Sprintf("<summary>The Kafka topic %s rows arrive on.</summary>", see(d.Name)),
-			fmt.Sprintf("public const string TopicName = %q;", d.Topic))
+			fmt.Sprintf("public const string %s = %q;", or(d.TopicConst, "TopicName"), d.Topic))
 		wrote = true
 	}
 	for _, m := range d.Members {
@@ -336,10 +337,18 @@ func writeConsts(b *strings.Builder, d *check.Decl) bool {
 			b.WriteString("\n")
 		}
 		writeConst(b, m.Header.Doc, fmt.Sprintf("<summary>The Kafka header %s is read from.</summary>", see(name)),
-			fmt.Sprintf("public const string %sHeader = %q;", name, header))
+			fmt.Sprintf("public const string %s = %q;", or(m.Header.Const, name+"Header"), header))
 		wrote = true
 	}
 	return wrote
+}
+
+// or is s, or def where s is empty.
+func or(s, def string) string {
+	if s != "" {
+		return s
+	}
+	return def
 }
 
 // writeConst writes a generated constant under the schema's doc for it, or
@@ -390,7 +399,7 @@ func fields(d *check.Decl) []*check.Member {
 // keys by name.
 func writeConstructor(b *strings.Builder, d *check.Decl) {
 	fs := fields(d)
-	fmt.Fprintf(b, "\n    /// <summary>Creates a %s from its fields.</summary>\n    [SerializationConstructor]\n    public %s(", see(d.Name), d.Name)
+	fmt.Fprintf(b, "\n    /// <summary>Creates a %s from its fields.</summary>\n    [SerializationConstructor]\n    [global::System.Text.Json.Serialization.JsonConstructor]\n    public %s(", see(d.Name), d.Name)
 	for i, m := range fs {
 		if i > 0 {
 			b.WriteString(", ")
