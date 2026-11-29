@@ -429,3 +429,20 @@ func TestModPublished(t *testing.T) {
 		t.Errorf("exit %d\n%s%s", code, out, stderr)
 	}
 }
+
+// A missing tag says so; a fetch that never reached the repository says
+// that instead, so nobody goes looking for a tag that is there.
+func TestFetchFailuresNameTheirCause(t *testing.T) {
+	producerRepo(t)
+	dir := consumer(t)
+	if _, stderr, code := runIn(t, dir, "mod", "require", modPath, "v9.9.9"); code != exitUsage || !strings.Contains(stderr, "has no tag schemas/v9.9.9") {
+		t.Errorf("missing tag: exit %d\n%s", code, stderr)
+	}
+	t.Setenv("GIT_CONFIG_VALUE_0", "https://github.com/acme/elsewhere.git") // the module's URL is no longer rewritten
+	t.Setenv("GIT_CONFIG_COUNT", "3")
+	t.Setenv("GIT_CONFIG_KEY_2", "url.file:///nonexistent/repo.insteadOf")
+	t.Setenv("GIT_CONFIG_VALUE_2", "https://github.com/acme/currency.git")
+	if _, stderr, code := runIn(t, dir, "mod", "require", modPath, "v1.0.0"); code != exitUsage || !strings.Contains(stderr, "@v1.0.0: cannot fetch https://github.com/acme/currency.git") || strings.Contains(stderr, "no tag") {
+		t.Errorf("unreachable: exit %d\n%s", code, stderr)
+	}
+}

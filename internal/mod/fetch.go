@@ -106,11 +106,14 @@ func fetch(cache, path, ref, want string) (commit, dir string, err error) {
 		}
 	default:
 		if _, err := git(bare, "fetch", "-q", "--depth", "1", url, target); err != nil {
-			if IsVersion(ref) {
+			// Only a fetch that reached the repository and found no such
+			// ref is a missing version; anything else -- the network, the
+			// credentials, the host -- is the fetch's own failure.
+			if IsVersion(ref) && strings.Contains(err.Error(), "couldn't find remote ref") {
 				prefix, _ := TagPrefix(path)
-				return "", "", fmt.Errorf("%s: no version %s: %s has no tag %s%s (%v)", path, ref, url, prefix, ref, err)
+				return "", "", fmt.Errorf("%s: no version %s: %s has no tag %s%s", path, ref, url, prefix, ref)
 			}
-			return "", "", fmt.Errorf("%s: fetching %s from %s: %w", path, ref, url, err)
+			return "", "", fmt.Errorf("%s@%s: cannot fetch %s: %w", path, ref, url, err)
 		}
 		out, err := git(bare, "rev-parse", "FETCH_HEAD^{commit}")
 		if err != nil {
