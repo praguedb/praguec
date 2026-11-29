@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -308,7 +309,10 @@ func classify(dir, base, level string, stderr io.Writer) (*changes, int) {
 		fmt.Fprint(stderr, errs)
 		return nil, code
 	}
-	c.affected = strings.Fields(out)
+	// Every path is written with /, as git writes it, on every platform.
+	for _, f := range strings.Fields(out) {
+		c.affected = append(c.affected, filepath.ToSlash(f))
+	}
 	pathspec := dir + "/*.prague"
 	if dir == "." {
 		pathspec = "*.prague"
@@ -341,6 +345,7 @@ func classify(dir, base, level string, stderr io.Writer) (*changes, int) {
 	// file as it was there, "<file>@<base>".
 	var broken []string
 	for _, b := range rep.Breaks {
+		b.File = filepath.ToSlash(b.File)
 		if level == "source" || b.Level == "wire" {
 			c.breaks = append(c.breaks, b)
 		}
@@ -356,9 +361,9 @@ func classify(dir, base, level string, stderr io.Writer) (*changes, int) {
 	for _, ch := range rep.Changes {
 		switch ch.Level {
 		case "schema":
-			decl = append(decl, ch.File)
+			decl = append(decl, filepath.ToSlash(ch.File))
 		case "doc":
-			doc = append(doc, ch.File)
+			doc = append(doc, filepath.ToSlash(ch.File))
 		}
 	}
 	c.declarations = sortedSet(slices.DeleteFunc(append(decl, broken...), func(f string) bool { return !notNew(f) }))
