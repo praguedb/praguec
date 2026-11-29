@@ -345,6 +345,9 @@ const (
 	// IndexConflictsWithForeignKey is a unique or range `[index]` on a
 	// member whose foreign key is ManyToOne, which Prague refuses (CACHE041).
 	IndexConflictsWithForeignKey Code = 339
+	// NamesOutsideEnum is `[names(...)]` anywhere but on an enum, or
+	// `[unlisted]` anywhere but on an arm of an enum that has names.
+	NamesOutsideEnum Code = 340
 
 	// AnnotationNotAllowed is an annotation written where the grammar has no
 	// slot for one. An annotation follows what it describes, and there is no
@@ -389,6 +392,10 @@ const (
 	// MalformedTopic is `topic` written in some shape other than
 	// `topic("name")` with a non-empty name, or written twice.
 	MalformedTopic Code = 410
+	// MalformedNames is `names` written in some shape other than
+	// `[names("Class")]`, naming something that is not a C# identifier, or
+	// naming a declaration the namespace already has.
+	MalformedNames Code = 412
 
 	// 1000-1099 are `praguec breaking`: a difference between this version and
 	// a baseline that breaks someone. Each says in its comment which level

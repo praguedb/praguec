@@ -894,7 +894,7 @@ struct S {
 			wantCodes: []diag.Code{diag.UnknownAnnotation},
 			wantMessageHas: []string{
 				"unknown annotation `refrences`",
-				"protop's own annotations are `from_timestamp`, `header`, `index`, `keep_case`, `references`, `topic`, `unique`",
+				"protop's own annotations are `from_timestamp`, `header`, `index`, `keep_case`, `names`, `references`, `topic`, `unique`, `unlisted`",
 				"as in `[cs: refrences]`",
 			},
 			wantLine: 4, wantCol: 16,
@@ -2108,7 +2108,7 @@ struct S
 var (
 	wantScalarTypes       = []string{"bool", "bytes", "date", "decimal", "double", "int16", "int32", "int64", "int8", "raw", "string", "timestamp", "uint16", "uint32", "uint64", "uint8", "uuid"}
 	wantBackends          = []string{"cs", "go", "rust"}
-	wantProtopAnnotations = []string{"from_timestamp", "header", "index", "keep_case", "references", "topic", "unique"}
+	wantProtopAnnotations = []string{"from_timestamp", "header", "index", "keep_case", "names", "references", "topic", "unique", "unlisted"}
 	wantCollectionTypes   = map[string]int{"list": 1, "map": 2}
 )
 

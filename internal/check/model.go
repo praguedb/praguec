@@ -161,6 +161,10 @@ type Decl struct {
 	// table it is a view of. Empty where none was written.
 	Topic string
 
+	// Names is an enum's `[names("...")]`: the class C# writes its lookup
+	// tables into. Empty where none was written.
+	Names string
+
 	// Backing is the integer scalar an enum's `: scalar` named, "" where none
 	// was written. The empty default is int32 everywhere the word is spelled,
 	// so every schema written before widening checks and emits as it did.
@@ -217,7 +221,13 @@ type EnumMember struct {
 	Name   string
 	Number uint64
 	Doc    string
-	Span   source.Span
+	// Annotations are the arm's, carried through: `[cs: ...]` and protop's
+	// own `[unlisted]`.
+	Annotations []*syntax.Annotation
+	// Unlisted is `[unlisted]`: the arm is left out of the enum's names
+	// tables -- not in its arms, no name, never parsed.
+	Unlisted bool
+	Span     source.Span
 }
 
 // MemberKind is which shape of member a line of a body was.

@@ -2973,3 +2973,22 @@ func TestAnIndexOnAForeignKey(t *testing.T) {
 		assertCodes(t, set, bag, tc.code)
 	}
 }
+
+func TestNamesRules(t *testing.T) {
+	for _, tc := range []struct {
+		src  string
+		code diag.Code
+	}{
+		{`table T [names("Ts")] { key int64 id = 1; }`, diag.NamesOutsideEnum},
+		{`enum E { A = 0 [unlisted]; }`, diag.NamesOutsideEnum},
+		{`enum E [names("Es")] { A = 0 [unlisted(x)]; }`, diag.MalformedNames},
+		{`enum E [names("not a name")] { A = 0; }`, diag.MalformedNames},
+		{`enum E [names("E")] { A = 0; }`, diag.MalformedNames},
+		{"enum E [names(\"Xs\")] { A = 0; }\nenum F [names(\"Xs\")] { B = 0; }", diag.MalformedNames},
+		{`enum E [names("Es")] { A = 0 [index]; }`, diag.AnnotationNotAllowed},
+	} {
+		set, _, bag := checkSet(t, map[string]string{"a.prague": "revision 1;\nnamespace N;\n" + tc.src + "\n"})
+		assertCodes(t, set, bag, tc.code)
+	}
+	checkClean(t, map[string]string{"a.prague": "revision 1;\nnamespace N;\nenum E [names(\"Es\")] { NONE = 0 [unlisted]; A = 1 [cs: System.Obsolete]; }\n"})
+}

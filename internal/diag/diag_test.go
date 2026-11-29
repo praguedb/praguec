@@ -89,6 +89,8 @@ var wantCodeNumbers = []struct {
 	{"RelationViewAmbiguous", RelationViewAmbiguous, "PRAGUEC0336"},
 	{"IndexOnForeignKey", IndexOnForeignKey, "PRAGUEC0338"},
 	{"IndexConflictsWithForeignKey", IndexConflictsWithForeignKey, "PRAGUEC0339"},
+	{"NamesOutsideEnum", NamesOutsideEnum, "PRAGUEC0340"},
+	{"MalformedNames", MalformedNames, "PRAGUEC0412"},
 	{"TopicOutsideTable", TopicOutsideTable, "PRAGUEC0337"},
 
 	{"AnnotationNotAllowed", AnnotationNotAllowed, "PRAGUEC0400"},
@@ -337,6 +339,8 @@ var wantCodeSeverities = []struct {
 	{"RelationViewAmbiguous", RelationViewAmbiguous, Warning},
 	{"IndexOnForeignKey", IndexOnForeignKey, Warning},
 	{"IndexConflictsWithForeignKey", IndexConflictsWithForeignKey, Error},
+	{"NamesOutsideEnum", NamesOutsideEnum, Error},
+	{"MalformedNames", MalformedNames, Error},
 	{"TopicOutsideTable", TopicOutsideTable, Error},
 
 	{"AnnotationNotAllowed", AnnotationNotAllowed, Error},

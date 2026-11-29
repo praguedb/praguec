@@ -401,5 +401,7 @@ type TypeRef struct {
 type EnumMember struct {
 	Name   Ident
 	Number IntLit
-	Span   source.Span
+	// Annotations follow the number: `None = 0 [unlisted];`.
+	Annotations []*Annotation
+	Span        source.Span
 }

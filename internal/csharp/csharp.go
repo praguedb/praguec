@@ -20,6 +20,7 @@
 package csharp
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strconv"
@@ -347,6 +348,7 @@ func writeEnum(b *strings.Builder, d *check.Decl) {
 	keep := check.KeepCase(d.Annotations)
 	for _, m := range d.EnumMembers {
 		writeDoc(b, "    ", m.Doc)
+		writeAnnotations(b, "    ", m.Annotations)
 		b.WriteString("    ")
 		b.WriteString(keepName(keep, m.Name))
 		b.WriteString(" = ")
@@ -354,6 +356,58 @@ func writeEnum(b *strings.Builder, d *check.Decl) {
 		b.WriteString(",\n")
 	}
 	b.WriteString("}\n")
+	if d.Names != "" {
+		writeNames(b, d)
+	}
+}
+
+// writeNames emits an enum's `[names("Class")]`: a static partial class of
+// that name beside the enum, holding its lookup tables over every arm not
+// `[unlisted]` -- the arms in value order, an arm's name, and a name's arm.
+// An arm's name is its C# identifier, so `[keep_case]` names an arm as
+// written. No reflection, no Enum.GetName, no allocation: a switch the
+// compiler checks and a span switch over the literals.
+//
+// The members are private, under fixed names, and the class is partial: the
+// public surface -- what the members are called and who sees them -- is the
+// consumer's hand-written half, which wraps them. That keeps an existing
+// package's API exactly as it was.
+func writeNames(b *strings.Builder, d *check.Decl) {
+	keep := check.KeepCase(d.Annotations)
+	var arms []*check.EnumMember
+	for _, m := range d.EnumMembers {
+		if !m.Unlisted {
+			arms = append(arms, m)
+		}
+	}
+	slices.SortStableFunc(arms, func(x, y *check.EnumMember) int { return cmp.Compare(x.Number, y.Number) })
+	arm := func(m *check.EnumMember) string { return d.Name + "." + keepName(keep, m.Name) }
+	name := func(m *check.EnumMember) string {
+		return strconv.Quote(strings.TrimPrefix(keepName(keep, m.Name), "@"))
+	}
+
+	fmt.Fprintf(b, "\n/// <summary>The names of <see cref=\"%s\"/>'s arms.</summary>\npublic static partial class %s\n{\n", d.Name, d.Names)
+	// Read by the hand-written half; CS0414 would flag a private field
+	// nothing in this file reads.
+	b.WriteString("#pragma warning disable CS0414\n")
+	fmt.Fprintf(b, "    private static readonly %s[] _all =\n    [\n", d.Name)
+	for _, m := range arms {
+		fmt.Fprintf(b, "        %s,\n", arm(m))
+	}
+	b.WriteString("    ];\n#pragma warning restore CS0414\n\n")
+
+	fmt.Fprintf(b, "    private static string? ArmName(%s value) => value switch\n    {\n", d.Name)
+	for _, m := range arms {
+		fmt.Fprintf(b, "        %s => %s,\n", arm(m), name(m))
+	}
+	b.WriteString("        _ => null,\n    };\n\n")
+
+	fmt.Fprintf(b, "    private static bool TryParseArm(global::System.ReadOnlySpan<char> name, out %s value)\n    {\n", d.Name)
+	b.WriteString("        switch (name)\n        {\n")
+	for _, m := range arms {
+		fmt.Fprintf(b, "            case %s:\n                value = %s;\n                return true;\n", name(m), arm(m))
+	}
+	b.WriteString("        }\n        value = default;\n        return false;\n    }\n}\n")
 }
 
 // writeUnion emits a union as a class carrying the arm and one property per

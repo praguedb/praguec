@@ -1493,3 +1493,31 @@ view SlimRate of Rate { id; quote [index]; base [index]; }
 		t.Errorf("base changed:\n%s", src)
 	}
 }
+
+// [names("Class")] writes the enum's lookup tables over the listed arms, in
+// value order, private under fixed names for the hand-written half to wrap.
+func TestAnEnumsNamesClass(t *testing.T) {
+	units := emitSource(t, map[string]string{"currency.prague": `revision 1;
+namespace Contracts;
+enum Currency : uint16 [keep_case] [names("Currencies")] {
+  None = 0 [unlisted];
+  EUR = 978;
+  USD = 840;
+}
+`})
+	src := units[0].Source
+	for _, want := range []string{
+		"public static partial class Currencies\n",
+		"    private static readonly Currency[] _all =\n    [\n        Currency.USD,\n        Currency.EUR,\n    ];\n",
+		"        Currency.USD => \"USD\",\n        Currency.EUR => \"EUR\",\n        _ => null,\n",
+		"    private static bool TryParseArm(global::System.ReadOnlySpan<char> name, out Currency value)\n",
+		"            case \"EUR\":\n                value = Currency.EUR;\n                return true;\n",
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("missing %q in\n%s", want, src)
+		}
+	}
+	if strings.Contains(src, `"None"`) || strings.Contains(src, "        Currency.None,") {
+		t.Errorf("the unlisted arm is listed:\n%s", src)
+	}
+}

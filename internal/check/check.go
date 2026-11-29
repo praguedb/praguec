@@ -105,6 +105,7 @@ func Check(files FileSet, bag *diag.Bag) *Schema {
 	}
 	for _, w := range c.work {
 		c.resolveTopics(w, false)
+		c.resolveNames(w)
 	}
 	for _, w := range c.work {
 		c.resolveTopics(w, true)
@@ -144,6 +145,10 @@ type checker struct {
 	// source member wrote: it inherits what that resolves to, and a failure
 	// is the source's to report.
 	implicitInherit map[*Member]bool
+
+	// namesClasses is each `[names(...)]` class by its qualified name, so
+	// two enums cannot write one.
+	namesClasses map[string]*Decl
 }
 
 // fileWork is a model file beside the tree it came from. The AST is not kept on
@@ -267,7 +272,7 @@ func (c *checker) declareOne(w *fileWork, d syntax.Decl) *declWork {
 				w.sink.Raise(diag.EnumMemberOutOfRange, m.Number.Span,
 					"`%s` member `%s` = %d does not fit %s", d.Name.Text, m.Name.Text, m.Number.Value, backingName(dw.decl.Backing))
 			}
-			dw.decl.EnumMembers = append(dw.decl.EnumMembers, &EnumMember{Name: m.Name.Text, Number: m.Number.Value, Span: m.Span})
+			dw.decl.EnumMembers = append(dw.decl.EnumMembers, &EnumMember{Name: m.Name.Text, Number: m.Number.Value, Annotations: m.Annotations, Span: m.Span})
 		}
 	default:
 		return nil

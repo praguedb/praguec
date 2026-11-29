@@ -183,6 +183,15 @@ const (
 // the table's and a view restating it could only point somewhere wrong.
 const TopicAnnotation = "topic"
 
+// NamesAnnotation is protop's `[names("Currencies")]` on an enum: C# also
+// writes a static partial class of that name holding the enum's lookup
+// tables -- every arm in value order, an arm's name, and a name's arm.
+const NamesAnnotation = "names"
+
+// UnlistedAnnotation is protop's `[unlisted]` on an enum arm: the arm is left
+// out of the names tables, as an enum's `None = 0` is.
+const UnlistedAnnotation = "unlisted"
+
 // backends is the legal set of annotation prefixes, which is exactly the
 // backends praguec has: `cs` (internal/csharp), `go` (internal/golang) and `rust` (internal/rust).
 var backends = map[string]bool{
@@ -202,6 +211,8 @@ var protopAnnotations = map[string]bool{
 	IndexAnnotation:         true,
 	UniqueAnnotation:        true,
 	TopicAnnotation:         true,
+	NamesAnnotation:         true,
+	UnlistedAnnotation:      true,
 }
 
 // ofWord and asWord are the two words that read as keywords inside a view and
@@ -1541,6 +1552,12 @@ func (p *parser) parseEnumMember() *EnumMember {
 	}
 	m.Number = num
 	m.Span = m.Span.To(num.Span)
+
+	anns, ok := p.parseAnnotations()
+	if !ok {
+		return m
+	}
+	m.Annotations = anns
 
 	if semi, ok := p.expect(KindSemi); ok {
 		m.Span = m.Span.To(semi.Span)
