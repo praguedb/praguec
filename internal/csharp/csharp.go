@@ -74,8 +74,12 @@ func Emit(s *check.Schema) []Unit {
 // setting. Under it a non-optional reference member is initialised to its
 // default (see initializer), so nothing is CS8618, and nil on the wire decodes
 // to the same default. It is a directive, not the conventional generated-code
-// header -- Prague.Feed.Cache's generator skips any file whose opening text
-// says "auto-generated" (#44), and this one does not.
+// header. That header was kept out because Prague.Feed.Cache's generator once
+// skipped any file whose opening text said "auto-generated" (#44); since
+// Prague 0.11.0 (nanov/prague.net#136) it skips only its own output, so the
+// header would be harmless there, but nothing needs it: Prague.Tools marks
+// its output directory `generated_code = true` for dotnet format and the
+// analyzers instead.
 func EmitDecl(d *check.Decl) string {
 	var b strings.Builder
 	b.WriteString("#nullable enable\n\n")
