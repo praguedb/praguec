@@ -66,6 +66,36 @@ pseudo-version (or as the version, when a version tag is on that commit).
 published folder. A require may still name any other git ref; it is read as
 it is, and cannot be compared by MVS.
 
+**`praguec mod release` plans the next version of each published folder**, in
+`publish` order. A folder that does not check stops the run, and nothing is
+tagged (exit 1). Each one is measured against its last stable tag,
+`<dir>/vX.Y.Z` with rcs ignored, or against `--since <ref>`:
+
+| What changed since the tag | Release |
+|---|---|
+| nothing in the folder, and nothing it affects | none (with `--force`, a patch) |
+| new files, doc comments, comments or layout | patch |
+| an existing file's declarations | minor |
+| a break at `--level` (`source`, the default, or `wire`) | major |
+
+"Changed" means what git says changed in the folder, untracked files
+included. A file that only imports a changed one is affected and released
+with it, but decides nothing. Which kind of change a file holds comes from
+`breaking`'s full source-level report. A file holding a break changed its
+declarations, even where `--level wire` drops the break, so a rename is a
+minor there. A new file alone is a patch.
+
+A folder with no stable tag is released at `--first` (1.0.0). `--prerelease`
+appends `-rc.N`, continuing that version's highest rc. `--only` narrows the
+run to the folders it names.
+
+`--format json` reports
+`{version, released, releases: [{dir, module, tag, version, bump, last, new, declarations, doc, other, affected, breaks, message}], skipped: [{dir, module, reason}]}`,
+with files sorted. `markdown`, the default, writes the report as a step
+summary. `github` writes the same summary and puts each break on stderr as a
+GitHub annotation. `--tag` creates each release's annotated tag, whose
+message is the tag followed by its report. Nothing is ever pushed.
+
 **The module path lives in the import line, the version in `prague.mod`.** An
 import names the module and the file, never the version, so a bump touches one
 line:

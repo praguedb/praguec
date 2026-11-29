@@ -163,6 +163,8 @@ praguec mod require <module>@<query>    add or change a require: a version, late
                                         or a branch or commit (as a pseudo-version)
 praguec mod versions <module>           list a module's versions
 praguec mod published [-format json]    list the folders this repository publishes
+praguec mod release [--tag] [...]       plan each published folder's next version, and
+                                        with --tag create its annotated tag (never pushed)
 praguec mod download [-update]          fill the cache, for an offline CI step
 praguec mod tidy                        drop requires nothing imports
 ```

@@ -30,6 +30,8 @@ Usage:
         praguec mod download [-update]       fetch every required module into the cache;
                                              -update follows refs that moved
         praguec mod tidy                     drop requires no schema imports
+        praguec mod release [flags]          plan, and with --tag tag, each published folder's
+                                             next version; see praguec mod release -h
 
 A repository has one prague.mod, at its root: module github.com/org/repo names it, and
 publish schemas makes its folder the module github.com/org/repo/schemas, whose version
@@ -168,6 +170,8 @@ func modCmd(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stdout, "%s %s %s\n", m.Path, m.Ref, m.Commit)
 		}
 		return exitOK
+	case "release":
+		return modRelease(args[1:], stdout, stderr)
 	case "tidy":
 		if len(args) != 1 {
 			fmt.Fprint(stderr, modUsage)
