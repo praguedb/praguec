@@ -164,6 +164,9 @@ type Decl struct {
 	// Names is an enum's `[names("...")]`: the class C# writes its lookup
 	// tables into. Empty where none was written.
 	Names string
+	// Readonly is `[readonly]` on a struct: an immutable value, built through
+	// a constructor over its members.
+	Readonly bool
 
 	// Backing is the integer scalar an enum's `: scalar` named, "" where none
 	// was written. The empty default is int32 everywhere the word is spelled,
@@ -322,6 +325,13 @@ type Member struct {
 	// `[index]` is IndexUnique when the member is Unique and IndexMany
 	// otherwise.
 	Index IndexKind
+
+	// Array is `[array]`: a list a backend spells as an array.
+	Array bool
+	// Default is `[default(...)]`'s literal as written, "" for none;
+	// DefaultArm is the arm it names when the member is an enum.
+	Default    string
+	DefaultArm *EnumMember
 
 	// Annotations are the member's own, verbatim and in source order. A view
 	// member's are its own; the ones it inherits are on From, because section 6

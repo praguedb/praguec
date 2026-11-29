@@ -6,7 +6,7 @@ namespace Common.EventApi.Cache.Prague.Models;
 
 [MessagePackObject]
 [BsonIgnoreExtraElements]
-public class StaticDataRef
+public sealed partial class StaticDataRef
 {
     [Key(0)]
     public long Id { get; set; }

@@ -213,15 +213,16 @@ func typeNamespaces(t check.Type) []string {
 // modifiers is section 4's emission column, and the row that reads strangest is
 // the right one: a protop `record` emits a C# *class*. #20 measured that a
 // computed member at key 0 breaks deserializing-constructor matching on both
-// MessagePack paths, so praguec may never emit a C# `record` or any other
-// immutable type. The two keywords collide in spelling and mean opposite
-// things.
+// MessagePack paths, so praguec never emits a C# `record`. The two keywords
+// collide in spelling and mean opposite things. The one immutable shape is
+// `[readonly]` on a struct: its constructor is over its fields alone, so no
+// computed member is in it.
 //
-// `sealed partial` is on tables and not on records and structs, which is what
-// the corpus writes: 22 sites for the first, and `StaticDataRef` /
-// `BaseProviderObject` / `Venue` / `BOVenue` for the second. Whether `partial`
-// is *mandatory* is question 1 of #25 and is not ruled here; 22 for 22 is
-// evidence and the emitter follows it.
+// Every class and struct is `partial`, so a hand-written half can add to it,
+// and records are `sealed` as tables are. The corpus's records and structs
+// (`StaticDataRef`, `BaseProviderObject`, `Venue`, `BOVenue`) are neither;
+// the consumers mirroring frozen packages asked for both, and the corpus
+// harness lists it as a normalisation.
 //
 // A view emits whatever its source emits, which is a correction to #45's
 // mapping table rather than a reading of it. The ticket says a view emits "as
@@ -246,9 +247,12 @@ func modifiers(d *check.Decl) string {
 	}
 	switch k {
 	case check.DeclStruct:
-		return "public struct"
+		if d.Readonly || (d.Kind == check.DeclView && d.Of.Readonly) {
+			return "public readonly partial struct"
+		}
+		return "public partial struct"
 	case check.DeclRecord:
-		return "public class"
+		return "public sealed partial class"
 	case check.DeclTable:
 		return "public sealed partial class"
 	}
@@ -282,14 +286,228 @@ func writeType(b *strings.Builder, d *check.Decl) {
 	b.WriteString(modifiers(d))
 	b.WriteString(" ")
 	b.WriteString(d.Name)
+	if emitsStruct(d) {
+		fmt.Fprintf(b, " : global::System.IEquatable<%s>", d.Name)
+	}
 	b.WriteString("\n{\n")
+	consts := writeConsts(b, d)
 	for i, m := range d.Members {
-		if i > 0 {
+		if i > 0 || consts {
 			b.WriteString("\n")
 		}
 		writeMember(b, d, m)
 	}
+	if emitsStruct(d) {
+		if readonlyStruct(d) {
+			writeConstructor(b, d)
+		}
+		writeEquality(b, d)
+	}
 	b.WriteString("}\n")
+}
+
+// writeConsts names the strings a hand-written half would otherwise repeat:
+// the table's topic, `TopicName`, and each header a member is read from,
+// `<Member>Header`. It reports whether it wrote any.
+func writeConsts(b *strings.Builder, d *check.Decl) bool {
+	wrote := false
+	if d.Topic != "" {
+		fmt.Fprintf(b, "    /// <summary>The Kafka topic the rows arrive on.</summary>\n    public const string TopicName = %q;\n", d.Topic)
+		wrote = true
+	}
+	for _, m := range d.Members {
+		if m.Header == nil {
+			continue
+		}
+		name := keepName(keepOf(d, m), m.Name)
+		header := m.Header.Name
+		if header == "" {
+			header = name
+		}
+		if wrote {
+			b.WriteString("\n")
+		}
+		fmt.Fprintf(b, "    /// <summary>The Kafka header <see cref=\"%s\"/> is read from.</summary>\n    public const string %sHeader = %q;\n", name, name, header)
+		wrote = true
+	}
+	return wrote
+}
+
+// readonlyStruct is a `[readonly]` struct, or a view of one.
+func readonlyStruct(d *check.Decl) bool {
+	if d.Kind == check.DeclView && d.Of != nil {
+		d = d.Of
+	}
+	return d.Kind == check.DeclStruct && d.Readonly
+}
+
+// fields are the members a struct's value is: its wire fields, in tag order
+// as written, without the computed ones.
+func fields(d *check.Decl) []*check.Member {
+	var out []*check.Member
+	for _, m := range d.Members {
+		if m.Kind == check.MemberField {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+// writeConstructor is a readonly struct's way in: one parameter per field,
+// in tag order, which MessagePack's [SerializationConstructor] matches to the
+// keys by name.
+func writeConstructor(b *strings.Builder, d *check.Decl) {
+	fs := fields(d)
+	fmt.Fprintf(b, "\n    /// <summary>Creates a <see cref=\"%s\"/>.</summary>\n    [SerializationConstructor]\n    public %s(", d.Name, d.Name)
+	for i, m := range fs {
+		if i > 0 {
+			b.WriteString(", ")
+		}
+		fmt.Fprintf(b, "%s %s", fieldType(m), parameterName(keepName(keepOf(d, m), m.Name)))
+	}
+	b.WriteString(")\n    {\n")
+	for _, m := range fs {
+		name := keepName(keepOf(d, m), m.Name)
+		fmt.Fprintf(b, "        %s = %s;\n", name, parameterName(name))
+	}
+	b.WriteString("    }\n")
+}
+
+// writeEquality gives a struct value equality over its fields. Without it a
+// struct compares through ValueType.Equals, which reflects -- slow for a
+// cache key, and a struct is a value whichever way it is used.
+func writeEquality(b *strings.Builder, d *check.Decl) {
+	fs := fields(d)
+	n := d.Name
+	b.WriteString("\n    /// <inheritdoc/>\n    public bool Equals(" + n + " other) => ")
+	if len(fs) == 0 {
+		b.WriteString("true")
+	}
+	for i, m := range fs {
+		if i > 0 {
+			b.WriteString("\n        && ")
+		}
+		name := keepName(keepOf(d, m), m.Name)
+		if plainEquals(m.Type) {
+			fmt.Fprintf(b, "%s == other.%s", name, name)
+		} else {
+			fmt.Fprintf(b, "global::System.Collections.Generic.EqualityComparer<%s>.Default.Equals(%s, other.%s)", fieldType(m), name, name)
+		}
+	}
+	b.WriteString(";\n")
+	fmt.Fprintf(b, "\n    /// <inheritdoc/>\n    public override bool Equals(object? obj) => obj is %s other && Equals(other);\n", n)
+	b.WriteString("\n    /// <inheritdoc/>\n    public override int GetHashCode()")
+	switch {
+	case len(fs) == 0:
+		b.WriteString(" => 0;\n")
+	case len(fs) <= 8:
+		b.WriteString(" => global::System.HashCode.Combine(")
+		for i, m := range fs {
+			if i > 0 {
+				b.WriteString(", ")
+			}
+			b.WriteString(keepName(keepOf(d, m), m.Name))
+		}
+		b.WriteString(");\n")
+	default:
+		b.WriteString("\n    {\n        var hash = new global::System.HashCode();\n")
+		for _, m := range fs {
+			fmt.Fprintf(b, "        hash.Add(%s);\n", keepName(keepOf(d, m), m.Name))
+		}
+		b.WriteString("        return hash.ToHashCode();\n    }\n")
+	}
+	fmt.Fprintf(b, "\n    /// <summary>Whether two <see cref=\"%s\"/> values are equal.</summary>\n    public static bool operator ==(%s left, %s right) => left.Equals(right);\n", n, n, n)
+	fmt.Fprintf(b, "\n    /// <summary>Whether two <see cref=\"%s\"/> values differ.</summary>\n    public static bool operator !=(%s left, %s right) => !left.Equals(right);\n", n, n, n)
+}
+
+// plainEquals is a type whose C# == is value equality: the integers, bool,
+// string, decimal, Guid, the date types and enums. A double's == says NaN is
+// not itself, and a reference type's compares references, so those go
+// through EqualityComparer.
+func plainEquals(t check.Type) bool {
+	switch t.Kind {
+	case check.TypeScalar:
+		switch t.Name {
+		case "double", "bytes", "raw":
+			return false
+		}
+		return true
+	case check.TypeDecl:
+		return t.Decl != nil && t.Decl.Kind == check.DeclEnum
+	}
+	return false
+}
+
+// parameterName is a constructor parameter for a property: camelCase,
+// escaped where that is a C# keyword.
+func parameterName(property string) string {
+	if property == "" {
+		return property
+	}
+	p := strings.ToLower(property[:1]) + property[1:]
+	if csKeywords[p] {
+		return "@" + p
+	}
+	return p
+}
+
+var csKeywords = map[string]bool{
+	"abstract": true, "as": true, "base": true, "bool": true, "break": true, "byte": true, "case": true, "catch": true,
+	"char": true, "checked": true, "class": true, "const": true, "continue": true, "decimal": true, "default": true,
+	"delegate": true, "do": true, "double": true, "else": true, "enum": true, "event": true, "explicit": true,
+	"extern": true, "false": true, "finally": true, "fixed": true, "float": true, "for": true, "foreach": true,
+	"goto": true, "if": true, "implicit": true, "in": true, "int": true, "interface": true, "internal": true, "is": true,
+	"lock": true, "long": true, "namespace": true, "new": true, "null": true, "object": true, "operator": true,
+	"out": true, "override": true, "params": true, "private": true, "protected": true, "public": true,
+	"readonly": true, "ref": true, "return": true, "sbyte": true, "sealed": true, "short": true, "sizeof": true,
+	"stackalloc": true, "static": true, "string": true, "struct": true, "switch": true, "this": true, "throw": true,
+	"true": true, "try": true, "typeof": true, "uint": true, "ulong": true, "unchecked": true, "unsafe": true,
+	"ushort": true, "using": true, "virtual": true, "void": true, "volatile": true, "while": true,
+}
+
+// fieldType is the C# type a field is declared with: its type, or, under
+// `[array]` here or on the member a view selects, the list as an array.
+func fieldType(m *check.Member) string {
+	if !arrayOf(m) {
+		return TypeName(m.Type)
+	}
+	name := TypeName(check.Type{Kind: m.Type.Args[0].Kind, Name: m.Type.Args[0].Name, Decl: m.Type.Args[0].Decl, Args: m.Type.Args[0].Args, Optional: m.Type.Args[0].Optional}) + "[]"
+	if m.Type.Optional {
+		name += "?"
+	}
+	return name
+}
+
+func arrayOf(m *check.Member) bool {
+	for ; m != nil; m = m.From {
+		if m.Array {
+			return true
+		}
+	}
+	return false
+}
+
+// defaultOf is the C# spelling of the `[default(...)]` on m or on the member
+// a view selects, "" for none.
+func defaultOf(m *check.Member) string {
+	for ; m != nil; m = m.From {
+		if m.Default == "" {
+			continue
+		}
+		t := m.Type
+		switch {
+		case m.DefaultArm != nil:
+			e := t.Decl
+			keep := check.KeepCase(e.Annotations) || check.KeepCase(m.DefaultArm.Annotations)
+			return "global::" + e.File.Namespace + "." + e.Name + "." + keepName(keep, m.DefaultArm.Name)
+		case t.Kind == check.TypeScalar && t.Name == "decimal":
+			return m.Default + "m"
+		case t.Kind == check.TypeScalar && t.Name == "double" && !strings.ContainsAny(m.Default, ".eE"):
+			return m.Default + ".0"
+		}
+		return m.Default
+	}
+	return ""
 }
 
 // writeEnum emits the obvious thing, and nothing in the corpus checks it.
@@ -522,11 +740,19 @@ func writeField(b *strings.Builder, d *check.Decl, m *check.Member) {
 	writeRelations(b, m)
 	writeAnnotations(b, "    ", m.Annotations)
 	b.WriteString("    public ")
-	b.WriteString(TypeName(m.Type))
+	b.WriteString(fieldType(m))
 	b.WriteString(" ")
 	b.WriteString(keepName(keep, m.Name))
-	b.WriteString(" { get; set; }")
-	if init := initializer(d, m.Type); init != "" {
+	if readonlyStruct(d) {
+		b.WriteString(" { get; }")
+	} else {
+		b.WriteString(" { get; set; }")
+	}
+	if init := defaultOf(m); init != "" {
+		b.WriteString(" = ")
+		b.WriteString(init)
+		b.WriteString(";")
+	} else if init := initializer(d, m.Type); init != "" {
 		b.WriteString(" = ")
 		b.WriteString(init)
 		b.WriteString(";")

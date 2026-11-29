@@ -219,7 +219,9 @@ type Enum struct {
 	// word is spelled.
 	Backing Ident
 	Members []*EnumMember
-	Span    source.Span
+	// Reserved are the enum's `reserved` lists, the numbers of retired arms.
+	Reserved []*Reserved
+	Span     source.Span
 }
 
 func (*Enum) isDecl() {}

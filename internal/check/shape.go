@@ -1,0 +1,125 @@
+package check
+
+import (
+	"strconv"
+	"strings"
+
+	"github.com/praguedb/praguec/internal/diag"
+	"github.com/praguedb/praguec/internal/syntax"
+)
+
+// resolveShape reads the annotations that shape a backend's type and leave
+// the wire alone: `[readonly]` on a struct, `[array]` on a list member, and
+// `[default(...)]` on a member.
+func (c *checker) resolveShape(w *fileWork) {
+	for _, dw := range w.decls {
+		d := dw.decl
+		for _, a := range d.Annotations {
+			switch annotationWord(a) {
+			case syntax.ReadonlyAnnotation:
+				switch {
+				case strings.TrimSpace(a.Text) != syntax.ReadonlyAnnotation:
+					w.sink.Raise(diag.AnnotationNotAllowed, a.Span, "`%s` takes no arguments", syntax.ReadonlyAnnotation)
+				case d.Kind != DeclStruct:
+					w.sink.Raise(diag.AnnotationNotAllowed, a.Span, "`%s` goes on a struct, a value; a %s is not one", syntax.ReadonlyAnnotation, d.Kind)
+				default:
+					d.Readonly = true
+				}
+			case syntax.ArrayAnnotation, syntax.DefaultAnnotation:
+				w.sink.Raise(diag.AnnotationNotAllowed, a.Span, "`%s` goes on a member, not on `%s`", annotationWord(a), d.Name)
+			}
+		}
+		for _, m := range d.Members {
+			for _, a := range m.Annotations {
+				switch annotationWord(a) {
+				case syntax.ReadonlyAnnotation:
+					w.sink.Raise(diag.AnnotationNotAllowed, a.Span, "`%s` goes on a struct, not on the member `%s`", syntax.ReadonlyAnnotation, m.Name)
+				case syntax.ArrayAnnotation:
+					switch {
+					case strings.TrimSpace(a.Text) != syntax.ArrayAnnotation:
+						w.sink.Raise(diag.AnnotationNotAllowed, a.Span, "`%s` takes no arguments", syntax.ArrayAnnotation)
+					case m.Type.Kind != TypeCollection || m.Type.Name != "list":
+						w.sink.Raise(diag.AnnotationNotAllowed, a.Span, "`%s` spells a list as an array, and `%s` is not a list", syntax.ArrayAnnotation, m.Name)
+					default:
+						m.Array = true
+					}
+				case syntax.DefaultAnnotation:
+					c.defaultOf(w, d, m, a)
+				}
+			}
+		}
+	}
+}
+
+// defaultOf reads `[default(lit)]`: an integer, a number, true or false, a
+// quoted string with no quote or backslash in it, or an enum arm's name.
+func (c *checker) defaultOf(w *fileWork, d *Decl, m *Member, a *syntax.Annotation) {
+	bad := func(format string, args ...any) { w.sink.Raise(diag.MalformedDefault, a.Span, format, args...) }
+	rest := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(a.Text), syntax.DefaultAnnotation))
+	if !strings.HasPrefix(rest, "(") || !strings.HasSuffix(rest, ")") || strings.TrimSpace(rest[1:len(rest)-1]) == "" {
+		bad("`%s` holds the member's starting value, as in `[%s(1)]`", syntax.DefaultAnnotation, syntax.DefaultAnnotation)
+		return
+	}
+	lit := strings.TrimSpace(rest[1 : len(rest)-1])
+	src := d
+	if d.Kind == DeclView && d.Of != nil {
+		src = d.Of
+	}
+	if m.Kind != MemberField {
+		bad("`%s` is computed, so it starts at nothing of its own", m.Name)
+		return
+	}
+	if src.Kind == DeclStruct {
+		bad("a struct's members start at their type's default; C# gives a struct no member initializers")
+		return
+	}
+	if m.Default != "" {
+		bad("`%s` already has a default", m.Name)
+		return
+	}
+	t := m.Type
+	ok := false
+	switch {
+	case t.Kind == TypeScalar && strings.HasPrefix(t.Name, "int"):
+		bits, _ := strconv.Atoi(strings.TrimPrefix(t.Name, "int"))
+		_, err := strconv.ParseInt(lit, 10, bits)
+		ok = err == nil
+	case t.Kind == TypeScalar && strings.HasPrefix(t.Name, "uint"):
+		bits, _ := strconv.Atoi(strings.TrimPrefix(t.Name, "uint"))
+		_, err := strconv.ParseUint(lit, 10, bits)
+		ok = err == nil
+	case t.Kind == TypeScalar && (t.Name == "double" || t.Name == "decimal"):
+		_, err := strconv.ParseFloat(lit, 64)
+		ok = err == nil && !strings.ContainsAny(lit, "xXpP_") && !strings.EqualFold(lit, "inf") && !strings.EqualFold(lit, "nan")
+	case t.Kind == TypeScalar && t.Name == "bool":
+		ok = lit == "true" || lit == "false"
+	case t.Kind == TypeScalar && t.Name == "string":
+		ok = len(lit) >= 2 && lit[0] == '"' && lit[len(lit)-1] == '"' && !strings.ContainsAny(lit[1:len(lit)-1], "\"\\\n")
+	case t.Kind == TypeDecl && t.Decl != nil && t.Decl.Kind == DeclEnum:
+		for _, arm := range t.Decl.EnumMembers {
+			if arm.Name == lit {
+				m.DefaultArm = arm
+				ok = true
+			}
+		}
+		if !ok {
+			bad("`%s` has no arm `%s`", t.Decl.Name, lit)
+			return
+		}
+	default:
+		bad("a %s takes no default; a default is an integer, a number, a bool, a string or an enum arm", typeLabel(t))
+		return
+	}
+	if !ok {
+		bad("`%s` is not a value of %s", lit, typeLabel(t))
+		return
+	}
+	m.Default = lit
+}
+
+func typeLabel(t Type) string {
+	if t.Name != "" {
+		return t.Name
+	}
+	return "type"
+}

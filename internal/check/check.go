@@ -106,6 +106,7 @@ func Check(files FileSet, bag *diag.Bag) *Schema {
 	for _, w := range c.work {
 		c.resolveTopics(w, false)
 		c.resolveNames(w)
+		c.resolveShape(w)
 	}
 	for _, w := range c.work {
 		c.resolveTopics(w, true)
@@ -267,7 +268,18 @@ func (c *checker) declareOne(w *fileWork, d syntax.Decl) *declWork {
 			dw.decl.Backing = d.Backing.Text
 		}
 		_, hi := enumBackingRange(dw.decl.Backing)
+		for _, r := range d.Reserved {
+			dw.decl.Reserved = append(dw.decl.Reserved, r.Ranges...)
+		}
 		for _, m := range d.Members {
+			for _, r := range dw.decl.Reserved {
+				if r.Contains(m.Number.Value) {
+					w.sink.Raise(diag.EnumValueIsReserved, m.Number.Span,
+						"`%s.%s` = %d is reserved; a retired value is never reused, because a value an older producer wrote for the retired arm would read as this one",
+						d.Name.Text, m.Name.Text, m.Number.Value)
+					break
+				}
+			}
 			if m.Number.Value > hi {
 				w.sink.Raise(diag.EnumMemberOutOfRange, m.Number.Span,
 					"`%s` member `%s` = %d does not fit %s", d.Name.Text, m.Name.Text, m.Number.Value, backingName(dw.decl.Backing))

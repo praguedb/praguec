@@ -185,8 +185,20 @@ const TopicAnnotation = "topic"
 
 // NamesAnnotation is protop's `[names("Currencies")]` on an enum: C# also
 // writes a static partial class of that name holding the enum's lookup
-// tables -- every arm in value order, an arm's name, and a name's arm.
+// tables -- every arm in declaration order, an arm's name, and a name's arm.
 const NamesAnnotation = "names"
+
+// ReadonlyAnnotation, ArrayAnnotation and DefaultAnnotation shape a
+// backend's type without touching the wire. `[readonly]` on a struct makes it
+// immutable, built through a constructor; `[array]` on a list member spells
+// it as an array, `T[]` in C#; `[default(1)]` on a member is the value a new
+// instance starts at -- a literal of the member's type, an enum's by arm
+// name.
+const (
+	ReadonlyAnnotation = "readonly"
+	ArrayAnnotation    = "array"
+	DefaultAnnotation  = "default"
+)
 
 // UnlistedAnnotation is protop's `[unlisted]` on an enum arm: the arm is left
 // out of the names tables, as an enum's `None = 0` is.
@@ -213,6 +225,9 @@ var protopAnnotations = map[string]bool{
 	TopicAnnotation:         true,
 	NamesAnnotation:         true,
 	UnlistedAnnotation:      true,
+	ReadonlyAnnotation:      true,
+	ArrayAnnotation:         true,
+	DefaultAnnotation:       true,
 }
 
 // ofWord and asWord are the two words that read as keywords inside a view and
@@ -1517,6 +1532,12 @@ func (p *parser) parseEnum() *Enum {
 		return e
 	}
 	for !p.at(KindRBrace) && !p.at(KindEOF) {
+		// `reserved 2, 5..7;` retires arm numbers as a table's retires tags.
+		// An arm may still be named reserved: it is followed by `=`.
+		if tok := p.peek(); tok.Kind == KindIdent && p.text(tok) == "reserved" && p.peekAt(1).Kind == KindInt {
+			e.Reserved = append(e.Reserved, p.parseReserved())
+			continue
+		}
 		if m := p.parseEnumMember(); m != nil {
 			e.Members = append(e.Members, m)
 		}

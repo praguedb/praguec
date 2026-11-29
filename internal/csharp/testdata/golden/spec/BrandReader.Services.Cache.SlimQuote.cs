@@ -5,7 +5,7 @@ using MessagePack;
 namespace BrandReader.Services.Cache;
 
 [MessagePackObject]
-public class SlimQuote
+public sealed partial class SlimQuote
 {
     [Key(0)]
     public string Name { get; set; } = "";

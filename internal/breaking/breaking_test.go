@@ -82,11 +82,19 @@ struct New { int64 a = 1; }
 		{"enum arm removed", replace(show, "DONE = 2; ", ""), []diag.Code{diag.EnumMemberRemoved}},
 		{"enum arm renumbered", replace(show, "DONE = 2;", "DONE = 7;"), []diag.Code{diag.EnumMemberRenumbered}},
 		{"enum arm renamed", replace(show, "DONE = 2;", "FINISHED = 2;"), []diag.Code{diag.EnumMemberRenamed}},
+		{"enum reservation reused", replace(replace(show, "DONE = 2; }", "DONE = 2; reserved 5; }"), "", ""), nil},
 		{"enum backing changed", replace(show, "enum Status {", "enum Status : int64 {"), []diag.Code{diag.EnumBackingChanged}},
 		{"header changed", replace(show, `[header("x-seats")]`, `[header("seats")]`), []diag.Code{diag.EnrichmentChanged}},
 		{"kind changed", replace(replace(replace(show, "table Show {", "record Show {"), "key int64 id = 1;", "int64 id = 1;"), ` [header("x-seats")]`, ""), []diag.Code{diag.DeclarationKindChanged}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			if tc.name == "enum reservation reused" {
+				base := replace(show, "DONE = 2; }", "DONE = 2; reserved 5; }")
+				if got := codes(t, base, replace(base, "reserved 5; }", "LATER = 5; }"), Source); !slices.Equal(got, []diag.Code{diag.ReservationRemoved}) {
+					t.Errorf("codes %v, want ReservationRemoved", got)
+				}
+				return
+			}
 			if got := codes(t, show, tc.cur, Source); !slices.Equal(got, tc.want) && len(got)+len(tc.want) != 0 {
 				t.Errorf("codes %v, want %v", got, tc.want)
 			}

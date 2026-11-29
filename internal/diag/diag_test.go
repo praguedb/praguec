@@ -50,6 +50,7 @@ var wantCodeNumbers = []struct {
 	{"ViewSourceNotSelectable", ViewSourceNotSelectable, "PRAGUEC0206"},
 	{"BuiltinTypeDeclared", BuiltinTypeDeclared, "PRAGUEC0207"},
 	{"EnumBackingNotInteger", EnumBackingNotInteger, "PRAGUEC0208"},
+	{"EnumValueIsReserved", EnumValueIsReserved, "PRAGUEC0209"},
 
 	{"TagOutOfRange", TagOutOfRange, "PRAGUEC0300"},
 	{"PrecisionNotAllowed", PrecisionNotAllowed, "PRAGUEC0301"},
@@ -92,6 +93,7 @@ var wantCodeNumbers = []struct {
 	{"IndexConflictsWithForeignKey", IndexConflictsWithForeignKey, "PRAGUEC0339"},
 	{"NamesOutsideEnum", NamesOutsideEnum, "PRAGUEC0340"},
 	{"MalformedNames", MalformedNames, "PRAGUEC0412"},
+	{"MalformedDefault", MalformedDefault, "PRAGUEC0413"},
 	{"TopicOutsideTable", TopicOutsideTable, "PRAGUEC0337"},
 
 	{"AnnotationNotAllowed", AnnotationNotAllowed, "PRAGUEC0400"},
@@ -301,6 +303,7 @@ var wantCodeSeverities = []struct {
 	{"ViewSourceNotSelectable", ViewSourceNotSelectable, Error},
 	{"BuiltinTypeDeclared", BuiltinTypeDeclared, Error},
 	{"EnumBackingNotInteger", EnumBackingNotInteger, Error},
+	{"EnumValueIsReserved", EnumValueIsReserved, Error},
 
 	{"TagOutOfRange", TagOutOfRange, Error},
 	{"PrecisionNotAllowed", PrecisionNotAllowed, Error},
@@ -343,6 +346,7 @@ var wantCodeSeverities = []struct {
 	{"IndexConflictsWithForeignKey", IndexConflictsWithForeignKey, Error},
 	{"NamesOutsideEnum", NamesOutsideEnum, Error},
 	{"MalformedNames", MalformedNames, Error},
+	{"MalformedDefault", MalformedDefault, Error},
 	{"TopicOutsideTable", TopicOutsideTable, Error},
 
 	{"AnnotationNotAllowed", AnnotationNotAllowed, Error},

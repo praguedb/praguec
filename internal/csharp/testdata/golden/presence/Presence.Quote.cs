@@ -5,7 +5,7 @@ using MessagePack;
 namespace Presence;
 
 [MessagePackObject]
-public class Quote
+public sealed partial class Quote
 {
     [Key(0)]
     public bool Live { get; set; }

@@ -136,6 +136,20 @@ func (c *comparer) enum(o, n *check.Decl) {
 				n.Name, om.Name, om.Number)
 		}
 	}
+	for _, r := range o.Reserved {
+		for v := r.Lo.Value; v <= r.Hi.Value && v-r.Lo.Value < 1<<16; v++ {
+			if reserves(n, v) {
+				continue
+			}
+			span := n.NameSpan
+			if m := enumByNumber(n, v); m != nil {
+				span = m.Span
+			}
+			c.raise(at, diag.ReservationRemoved, span,
+				"value %d of `%s` was reserved and is not; a retired value stays retired, or an old producer's value reads as the new arm",
+				v, n.Name)
+		}
+	}
 }
 
 func (c *comparer) union(o, n *check.Decl) {

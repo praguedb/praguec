@@ -133,7 +133,14 @@ func readCS(name, src string) (*csDecl, error) {
 	// N-inherit: a base list is dropped. Nothing praguec emits has one, and the
 	// one corpus file that does is a listed gap (#11).
 	if b := strings.Index(head, " : "); b >= 0 {
-		d.Sites = append(d.Sites, "base:"+strings.TrimSpace(head[b+3:]))
+		base := strings.TrimSpace(head[b+3:])
+		if strings.HasPrefix(base, "global::System.IEquatable<") {
+			// N-equality: praguec gives every struct value equality, which
+			// the corpus's structs lack. The members are dropped below.
+			d.Sites = append(d.Sites, "equality:"+base)
+		} else {
+			d.Sites = append(d.Sites, "base:"+base)
+		}
 		head = head[:b]
 	}
 	d.Head = head
@@ -166,6 +173,18 @@ func readCS(name, src string) (*csDecl, error) {
 			attrs = append(attrs, m[1])
 			continue
 		}
+		// N-equality: the members of a struct's generated value equality.
+		if isEqualityMember(s) {
+			for i+1 < len(lines) && (strings.HasPrefix(lines[i+1], "&& ") || lines[i+1] == "{") {
+				i++
+				if lines[i] == "{" {
+					for ; i < len(lines) && lines[i] != "}"; i++ {
+					}
+				}
+			}
+			attrs, id = nil, ""
+			continue
+		}
 		// N-ctor: a constructor is the hand-written half arriving in the same
 		// file (#25). praguec emits none, so both sides drop them.
 		if strings.HasPrefix(s, "public "+typeName+"(") {
@@ -192,6 +211,15 @@ func readCS(name, src string) (*csDecl, error) {
 		id, attrs = "", nil
 	}
 	return d, nil
+}
+
+func isEqualityMember(s string) bool {
+	for _, p := range []string{"public bool Equals(", "public override bool Equals(", "public override int GetHashCode()", "public static bool operator "} {
+		if strings.HasPrefix(s, p) {
+			return true
+		}
+	}
+	return false
 }
 
 // readMember reads one member starting at lines[i] and returns its canonical

@@ -183,6 +183,10 @@ const (
 	// enum's members are numbers on the wire, and only the integer scalars
 	// give those numbers a width for the emission to spell.
 	EnumBackingNotInteger Code = 208
+	// EnumValueIsReserved is an enum arm whose number the enum's own
+	// `reserved` list has retired: a value an older producer wrote for the
+	// retired arm would read as this one.
+	EnumValueIsReserved Code = 209
 
 	// TagOutOfRange is a field tag outside the legal range. A tag is 1-based
 	// because a MessagePack key is tag - 1, so tag 0 names no slot.
@@ -403,6 +407,9 @@ const (
 	// `[names("Class")]`, naming something that is not a C# identifier, or
 	// naming a declaration the namespace already has.
 	MalformedNames Code = 412
+	// MalformedDefault is a `[default(...)]` whose literal is not a value of
+	// the member's type, or on a member that cannot take one.
+	MalformedDefault Code = 413
 
 	// 1000-1099 are `praguec breaking`: a difference between this version and
 	// a baseline that breaks someone. Each says in its comment which level

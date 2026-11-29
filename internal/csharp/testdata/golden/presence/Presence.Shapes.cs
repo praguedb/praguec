@@ -5,7 +5,7 @@ using MessagePack;
 namespace Presence;
 
 [MessagePackObject]
-public class Shapes
+public sealed partial class Shapes
 {
     [Key(0)]
     public bool Flag { get; set; }

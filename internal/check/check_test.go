@@ -2992,3 +2992,45 @@ func TestNamesRules(t *testing.T) {
 	}
 	checkClean(t, map[string]string{"a.prague": "revision 1;\nnamespace N;\nenum E [names(\"Es\")] { NONE = 0 [unlisted]; A = 1 [cs: System.Obsolete]; }\n"})
 }
+
+// An enum retires arm numbers with `reserved`, as a table retires tags, and an
+// arm may still be named reserved.
+func TestEnumReserved(t *testing.T) {
+	set, _, bag := checkSet(t, map[string]string{"a.prague": "revision 1;\nnamespace N;\nenum E { A = 0; reserved 2, 4..5; B = 4; }\n"})
+	assertCodes(t, set, bag, diag.EnumValueIsReserved)
+	checkClean(t, map[string]string{"a.prague": "revision 1;\nnamespace N;\nenum E { A = 0; reserved 2; reserved = 3; }\n"})
+}
+
+func TestShapeRules(t *testing.T) {
+	for _, tc := range []struct {
+		src  string
+		code diag.Code
+	}{
+		{`table T [readonly] { key int64 id = 1; }`, diag.AnnotationNotAllowed},
+		{`struct S [readonly(x)] { int64 a = 1; }`, diag.AnnotationNotAllowed},
+		{`record R { int64 a = 1 [array]; }`, diag.AnnotationNotAllowed},
+		{`record R { int64 a = 1 [readonly]; }`, diag.AnnotationNotAllowed},
+		{`record R { int32 a = 1 [default(x)]; }`, diag.MalformedDefault},
+		{`record R { uint8 a = 1 [default(300)]; }`, diag.MalformedDefault},
+		{`record R { string a = 1 [default(abc)]; }`, diag.MalformedDefault},
+		{`record R { list<string> a = 1 [default(1)]; }`, diag.MalformedDefault},
+		{`struct S { int32 a = 1 [default(1)]; }`, diag.MalformedDefault},
+		{"enum E { A = 0; }\nrecord R { E e = 1 [default(B)]; }", diag.MalformedDefault},
+	} {
+		set, _, bag := checkSet(t, map[string]string{"a.prague": "revision 1;\nnamespace N;\n" + tc.src + "\n"})
+		assertCodes(t, set, bag, tc.code)
+	}
+	checkClean(t, map[string]string{"a.prague": `revision 1;
+namespace N;
+enum E { A = 0; B = 1; }
+struct S [readonly] { int64 a = 1; }
+record R {
+  int32 a = 1 [default(3)];
+  list<string> b = 2 [array];
+  double c = 3 [default(1.5)];
+  bool d = 4 [default(true)];
+  string e = 5 [default("x")];
+  E f = 6 [default(B)];
+}
+`})
+}

@@ -1180,14 +1180,14 @@ func TestAScalarWithNoRowEmitsItsProtopKeyword(t *testing.T) {
 // `public sealed partial class`.
 func TestDeclarationShapes(t *testing.T) {
 	want := map[string]string{
-		"Venue":          "public struct Venue",
-		"StaticDataRef":  "public class StaticDataRef",
-		"Quote":          "public class Quote",
+		"Venue":          "public partial struct Venue : global::System.IEquatable<Venue>",
+		"StaticDataRef":  "public sealed partial class StaticDataRef",
+		"Quote":          "public sealed partial class Quote",
 		"Show":           "public sealed partial class Show",
 		"TicketType":     "public sealed partial class TicketType",
 		"SlimShow":       "public sealed partial class SlimShow",
 		"SlimTicketType": "public sealed partial class SlimTicketType",
-		"SlimQuote":      "public class SlimQuote",
+		"SlimQuote":      "public sealed partial class SlimQuote",
 		"EventStatus":    "public enum EventStatus",
 	}
 	seen := map[string]bool{}
@@ -1497,6 +1497,52 @@ view SlimRate of Rate { id; quote [index]; base [index]; }
 // [names("Class")] writes the enum's lookup tables over the listed arms, in
 // declaration order, private under fixed names for the hand-written half to
 // wrap, and gives the class no summary of its own.
+// A struct is a partial value with equality, readonly under `[readonly]`;
+// `[array]`, `[default]`, the topic and a header shape the class without
+// touching the wire.
+func TestShapes(t *testing.T) {
+	units := emitSource(t, map[string]string{"t.prague": `revision 1;
+namespace T;
+enum Kind { NONE = 0; ONE = 1; }
+struct Pair [readonly] { Kind kind = 1; string tenant_id = 2; }
+table Row [topic("rows.v1")] {
+  key string id = 1;
+  int32 schema_version = 2 [header("schema-version")] [default(1)];
+  list<string> tags = 3 [array];
+  Kind kind = 4 [default(ONE)];
+  decimal(2) rate = 5 [default(2)];
+}
+`})
+	src := map[string]string{}
+	for _, u := range units {
+		src[u.TypeName] = u.Source
+	}
+	for name, wants := range map[string][]string{
+		"Pair": {
+			"public readonly partial struct Pair : global::System.IEquatable<Pair>\n",
+			"    public Kind Kind { get; }\n",
+			"    [SerializationConstructor]\n    public Pair(Kind kind, string tenantId)\n",
+			"    public bool Equals(Pair other) => Kind == other.Kind\n        && TenantId == other.TenantId;\n",
+			"    public override int GetHashCode() => global::System.HashCode.Combine(Kind, TenantId);\n",
+			"    public static bool operator !=(Pair left, Pair right) => !left.Equals(right);\n",
+		},
+		"Row": {
+			"    public const string TopicName = \"rows.v1\";\n",
+			"    public const string SchemaVersionHeader = \"schema-version\";\n",
+			"    public int SchemaVersion { get; set; } = 1;\n",
+			"    public string[] Tags { get; set; } = [];\n",
+			"    public Kind Kind { get; set; } = global::T.Kind.One;\n",
+			"    public decimal Rate { get; set; } = 2m;\n",
+		},
+	} {
+		for _, want := range wants {
+			if !strings.Contains(src[name], want) {
+				t.Errorf("%s: missing %q in\n%s", name, want, src[name])
+			}
+		}
+	}
+}
+
 func TestAnEnumsNamesClass(t *testing.T) {
 	units := emitSource(t, map[string]string{"currency.prague": `revision 1;
 namespace Contracts;

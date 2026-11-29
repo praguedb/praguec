@@ -5,7 +5,7 @@ using MessagePack;
 namespace Common.EventApi.Cache.Prague.Models;
 
 [MessagePackObject]
-public class Quote
+public sealed partial class Quote
 {
     [Key(0)]
     public string Name { get; set; } = "";

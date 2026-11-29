@@ -435,7 +435,11 @@ func TestCorpusHeaders(t *testing.T) {
 			if got.Namespace != want.Namespace {
 				t.Errorf("namespace = %q, corpus has %q", got.Namespace, want.Namespace)
 			}
-			if got.Head != want.Head {
+			// N-partial: records and structs are partial, as tables are, so a
+			// hand-written half can add to them; the corpus's are not.
+			if gh, wh := got.Head, want.Head; gh != wh &&
+				gh != strings.Replace(wh, "public class ", "public sealed partial class ", 1) &&
+				gh != strings.Replace(wh, "public struct ", "public partial struct ", 1) {
 				t.Errorf("declaration = %q, corpus has %q", got.Head, want.Head)
 			}
 			if strings.Join(got.Attrs, "\n") != strings.Join(want.Attrs, "\n") {
@@ -1770,7 +1774,11 @@ func TestTheEmissionNeedsNoNormalisation(t *testing.T) {
 		// The one normalisation the emission may need: a non-optional
 		// reference member's default under `#nullable enable`, which praguec
 		// writes on purpose and the corpus spells its own way.
-		got.Sites = slices.DeleteFunc(got.Sites, func(s string) bool { return strings.HasPrefix(s, "initialiser:") })
+		// And a struct's value equality, which praguec writes on purpose and
+		// the corpus's structs lack.
+		got.Sites = slices.DeleteFunc(got.Sites, func(s string) bool {
+			return strings.HasPrefix(s, "initialiser:") || strings.HasPrefix(s, "equality:")
+		})
 		if len(got.Sites) > 0 {
 			t.Errorf("%s: the emission needs normalising to match the corpus: %v", r.Decl, got.Sites)
 		}
