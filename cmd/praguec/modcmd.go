@@ -81,12 +81,7 @@ func modCmd(args []string, stdout, stderr io.Writer) int {
 		if _, err := mod.Parse(f.Path, f.Format()); err != nil {
 			return fail(err)
 		}
-		if g, err := mod.Resolve(f, mod.Options{}); err != nil {
-			return fail(err)
-		} else {
-			lockNote(stderr, f, g)
-		}
-		if err := f.Write(); err != nil {
+		if err := commit(stderr, f, mod.Options{}); err != nil {
 			return fail(err)
 		}
 		fmt.Fprintf(stdout, "praguec: require %s %s\n", args[1], args[2])
@@ -98,7 +93,7 @@ func modCmd(args []string, stdout, stderr io.Writer) int {
 		if err := fl.Parse(args[1:]); err != nil || fl.NArg() > 0 {
 			return exitUsage
 		}
-		f, err := modFile()
+		f, err := rootFile()
 		if err != nil {
 			return fail(err)
 		}
@@ -132,20 +127,22 @@ func modCmd(args []string, stdout, stderr io.Writer) int {
 				fmt.Fprintf(stdout, "praguec: dropped %s %s, which nothing imports\n", r.Path, r.Ref)
 			}
 		}
+		root, err := rootFile()
+		if err != nil {
+			return fail(err)
+		}
+		local := workspacePaths(root)
 		var missing []string
 		for _, im := range imports {
-			if looksRemote(im) && !slices.ContainsFunc(kept, func(r mod.Require) bool { return strings.HasPrefix(im, r.Path+"/") }) {
+			provided := func(p string) bool { return strings.HasPrefix(im, p+"/") }
+			if looksRemote(im) && !slices.ContainsFunc(kept, func(r mod.Require) bool { return provided(r.Path) }) &&
+				!slices.ContainsFunc(local, provided) {
 				missing = append(missing, im)
 			}
 		}
 		f.Requires = kept
-		if err := f.Write(); err != nil {
+		if err := commit(stderr, f, mod.Options{}); err != nil {
 			return fail(err)
-		}
-		if g, err := mod.Resolve(f, mod.Options{}); err != nil {
-			return fail(err)
-		} else {
-			lockNote(stderr, f, g)
 		}
 		if len(missing) > 0 {
 			for _, im := range slices.Compact(missing) {
@@ -169,6 +166,59 @@ func modFile() (*mod.File, error) {
 		return nil, errors.New("no prague.mod here or above; write one with `praguec mod init`")
 	}
 	return mod.Read(path)
+}
+
+// rootFile is the prague.mod the working directory resolves against: the
+// workspace root above it, else the nearest prague.mod.
+func rootFile() (*mod.File, error) {
+	path, err := rootMod(filepath.Join(".", mod.FileName))
+	if err != nil {
+		return nil, err
+	}
+	if path == "" {
+		return nil, errors.New("no prague.mod here or above; write one with `praguec mod init`")
+	}
+	return mod.Read(path)
+}
+
+// workspacePaths is the module path of each module a root `use`s.
+func workspacePaths(root *mod.File) []string {
+	var out []string
+	if len(root.Uses) > 0 && root.Module != "" {
+		out = append(out, root.Module)
+	}
+	for _, u := range root.Uses {
+		if sub, err := mod.Read(filepath.Join(root.UseDir(u), mod.FileName)); err == nil && sub.Module != "" {
+			out = append(out, sub.Module)
+		}
+	}
+	return out
+}
+
+// commit writes f and resolves the graph it belongs to -- f's own, or, for a
+// used module, its workspace root's, whose lock is the one -- and puts f back
+// as it was when that fails.
+func commit(stderr io.Writer, f *mod.File, opt mod.Options) error {
+	old, readErr := os.ReadFile(f.Path)
+	if err := f.Write(); err != nil {
+		return err
+	}
+	restore := func(err error) error {
+		if readErr == nil {
+			os.WriteFile(f.Path, old, 0o644)
+		}
+		return err
+	}
+	root, err := rootFile()
+	if err != nil {
+		return restore(err)
+	}
+	g, err := mod.Resolve(root, opt)
+	if err != nil {
+		return restore(err)
+	}
+	lockNote(stderr, root, g)
+	return nil
 }
 
 // moduleImports is every import string of every .prague file under dir, a

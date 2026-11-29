@@ -274,3 +274,72 @@ func TestInputsOfTwoModulesAreRefused(t *testing.T) {
 		t.Errorf("exit %d\n%s", code, stderr)
 	}
 }
+
+// A workspace: a root prague.mod that `use`s a published module and a plain
+// directory of views, one graph and one lock at the root, imports of the used
+// module's path read locally, and each run generating exactly its files.
+func TestAWorkspaceResolvesItsModulesLocally(t *testing.T) {
+	producerRepo(t)
+	root := t.TempDir()
+	writeSchema(t, root, "prague.mod", "prague 1\n\nuse (\n\t./schemas/platform\n\t./funds\n)\n\nrequire "+modPath+" currency-manager-schemas/v1.0.0\n")
+	writeSchema(t, root, "schemas/platform/prague.mod", "module github.com/acme/bo/schemas/platform\n\nprague 1\n\nrequire "+modPath+" currency-manager-schemas/v1.0.0\n")
+	writeSchema(t, root, "schemas/platform/kind.prague", "revision 1;\nnamespace Platform;\nenum Kind { UNKNOWN = 0; B2B = 1; }\n")
+	writeSchema(t, root, "schemas/platform/operator.prague", `revision 1;
+namespace Platform;
+import "kind.prague";
+table OperatorInfo { key int64 id = 1; string name = 2; Kind kind = 3; }
+`)
+	writeSchema(t, root, "funds/funds.prague", `revision 1;
+namespace Funds;
+import "`+modPath+`/currency-info.prague";
+import "`+modPath+`/exchange-rate.prague";
+import "github.com/acme/bo/schemas/platform/operator.prague";
+view CurrencyInfo of Contracts.CurrencyInfo { number; name; }
+view ExchangeRate of Contracts.ExchangeRate { id; quote; }
+view OperatorInfo of Platform.OperatorInfo { id; kind; }
+`)
+
+	// Inputs from both used modules in one run, the platform file reached
+	// both by name and by its module path: one file, no duplicate.
+	if _, stderr, code := runIn(t, root, "check", "funds", "schemas/platform"); code != exitOK {
+		t.Fatalf("check: exit %d\n%s", code, stderr)
+	}
+	if _, err := os.Stat(filepath.Join(root, "schemas/platform/prague.lock")); err == nil {
+		t.Error("a used module got a lock of its own")
+	}
+	lock, _ := os.ReadFile(filepath.Join(root, "prague.lock"))
+	if !strings.Contains(string(lock), modPath+" ") || strings.Contains(string(lock), "acme/bo") {
+		t.Errorf("root lock:\n%s", lock)
+	}
+
+	gen := func(args ...string) []string {
+		t.Helper()
+		out := t.TempDir()
+		if _, stderr, code := runIn(t, root, append([]string{"generate", "-o", out}, args...)...); code != exitOK {
+			t.Fatalf("generate %v: exit %d\n%s", args, code, stderr)
+		}
+		entries, _ := os.ReadDir(out)
+		var names []string
+		for _, e := range entries {
+			names = append(names, e.Name())
+		}
+		return names
+	}
+	// Only the files given: not Currency (remote), not Kind (another file of
+	// the platform module), not the platform's table.
+	if got := strings.Join(gen("funds"), ","); got != "CurrencyInfo.cs,ExchangeRate.cs,OperatorInfo.cs" {
+		t.Errorf("generate funds: %s", got)
+	}
+	if got := strings.Join(gen("schemas/platform/operator.prague"), ","); got != "OperatorInfo.cs" {
+		t.Errorf("generate operator: %s", got)
+	}
+	// The opt-in for a remote module without a package.
+	writeSchema(t, root, "prague.mod", "prague 1\n\nuse (\n\t./schemas/platform\n\t./funds\n)\n\nrequire "+modPath+" currency-manager-schemas/v1.0.0 generate=used\n")
+	if got := strings.Join(gen("funds"), ","); got != "Currency.cs,CurrencyInfo.cs,ExchangeRate.cs,OperatorInfo.cs" {
+		t.Errorf("generate=used: %s", got)
+	}
+	// mod download from inside a used module resolves the workspace's graph.
+	if _, stderr, code := runIn(t, filepath.Join(root, "schemas/platform"), "mod", "download"); code != exitOK {
+		t.Errorf("mod download in a used module: exit %d\n%s", code, stderr)
+	}
+}

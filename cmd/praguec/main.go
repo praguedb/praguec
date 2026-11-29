@@ -256,7 +256,7 @@ func compile(name string, args []string, write bool, stdout, stderr io.Writer) i
 		fmt.Fprintf(stderr, "praguec: unknown --imports %q; praguec has none, used and all\n", *importsMode)
 		return exitUsage
 	}
-	decls, files := generated(schema, res, *importsMode)
+	decls, files := generated(schema, res, res.Graph != nil && res.Graph.Workspace, *importsMode)
 	var written []string
 	switch *lang {
 	case "go":

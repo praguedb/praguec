@@ -51,13 +51,40 @@ func loadSchemas(stderr io.Writer, inputs, roots []string, offline bool, replace
 	return load.LoadModules(inputs, roots, graph, bag)
 }
 
+// rootMod is the prague.mod an input resolves against: the nearest one above
+// it with a `use` -- a workspace root, which holds every file under it --
+// else the nearest one at all. "" when there is none.
+func rootMod(input string) (string, error) {
+	nearest, err := mod.Find(filepath.Dir(input))
+	if err != nil || nearest == "" {
+		return nearest, err
+	}
+	for p := nearest; p != ""; {
+		f, err := mod.Read(p)
+		if err != nil {
+			return "", err
+		}
+		if len(f.Uses) > 0 {
+			return p, nil
+		}
+		parent := filepath.Dir(filepath.Dir(p))
+		if parent == filepath.Dir(p) {
+			break
+		}
+		if p, err = mod.Find(parent); err != nil {
+			return "", err
+		}
+	}
+	return nearest, nil
+}
+
 func resolveModules(stderr io.Writer, inputs []string, opt mod.Options) (*mod.Graph, error) {
-	// One run is one module: every input that has a prague.mod above it must
-	// have the same one, or its imports would resolve against another
-	// module's requires.
+	// One run is one graph: every input that has a prague.mod above it must
+	// resolve against the same root -- one workspace, or one module outside
+	// any -- or its imports would resolve against another's requires.
 	path := ""
 	for _, in := range inputs {
-		p, err := mod.Find(filepath.Dir(in))
+		p, err := rootMod(in)
 		if err != nil {
 			return nil, err
 		}
@@ -65,7 +92,7 @@ func resolveModules(stderr io.Writer, inputs []string, opt mod.Options) (*mod.Gr
 			continue
 		}
 		if path != "" {
-			return nil, fmt.Errorf("the inputs belong to two modules, %s and %s; run each module separately", path, p)
+			return nil, fmt.Errorf("the inputs belong to two modules, %s and %s, and no workspace holds both; run each module separately, or `use` both from one root prague.mod", path, p)
 		}
 		path = p
 	}
@@ -76,7 +103,7 @@ func resolveModules(stderr io.Writer, inputs []string, opt mod.Options) (*mod.Gr
 	if err != nil {
 		return nil, err
 	}
-	if len(f.Requires) == 0 {
+	if len(f.Requires) == 0 && len(f.Uses) == 0 && len(opt.Replace) == 0 {
 		return nil, nil
 	}
 	g, err := mod.Resolve(f, opt)

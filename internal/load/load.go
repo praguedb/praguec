@@ -61,6 +61,10 @@ type Result struct {
 	// Modules is, for each file that came from a required module, the module.
 	// A target is never in it.
 	Modules map[string]*mod.Module
+
+	// Graph is the module graph the load resolved against, nil without a
+	// prague.mod.
+	Graph *mod.Graph
 }
 
 // Load reads inputs and everything they import, parsing each into bag.
@@ -91,7 +95,7 @@ func LoadModules(inputs, roots []string, graph *mod.Graph, bag *diag.Bag) (*Resu
 		nameByKey: make(map[string]string, len(inputs)),
 	}
 
-	res := &Result{Set: l.set, Roots: rs, Modules: l.modules}
+	res := &Result{Set: l.set, Roots: rs, Modules: l.modules, Graph: graph}
 	for _, in := range inputs {
 		key, err := l.load(in, l.key(in), in, nil)
 		if err != nil {
@@ -158,6 +162,24 @@ func (l *loader) load(path, key, name string, m *mod.Module) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("%s: %w", path, err)
 	}
+	// A file inside a local module -- a workspace's used one, or a replace --
+	// is that module's, however it was reached: named on the command line,
+	// found under -I, or imported by the module's path. It is keyed by the
+	// module's path, so all three are one file, and its own imports resolve
+	// inside the module first. A used directory without a module path keeps
+	// its -I key and is only marked as its module's.
+	ident := m
+	if m == nil {
+		if lm := l.graph.LocalFor(abs); lm != nil {
+			ident = lm
+			if lm.Path != "" {
+				if rel, err := filepath.Rel(lm.Dir, abs); err == nil {
+					key = lm.Path + "/" + filepath.ToSlash(rel)
+					m = lm
+				}
+			}
+		}
+	}
 	if had, ok := l.keyByPath[abs]; ok {
 		if had != key {
 			// One file, two import strings. `import "./b.prague"` and `import
@@ -212,8 +234,8 @@ func (l *loader) load(path, key, name string, m *mod.Module) (string, error) {
 	u := unit{key: key, path: path, src: src, ast: ast, mod: m, imports: map[string]string{}}
 
 	l.set[key] = check.Unit{Source: u.src, File: u.ast, Imports: u.imports}
-	if m != nil {
-		l.modules[key] = m
+	if ident != nil {
+		l.modules[key] = ident
 	}
 	l.keyByPath[abs] = key
 	l.nameByKey[key] = path
