@@ -23,12 +23,6 @@ type Module struct {
 	// "" when it was fetched. Dir is then that directory, Commit is empty,
 	// and nothing about it is locked.
 	Replace string
-	// Used is a module of the workspace, from a root `use` (or the root
-	// itself, when it is a module): local like a replace, but a module of the
-	// repository rather than a stand-in for a fetched one. Path is empty for
-	// a used directory with no prague.mod or no module line, which is then
-	// reached by -I alone.
-	Used bool
 	// Generate is the root prague.mod's generate= for this module: empty
 	// when its require says nothing, or the module is required only
 	// transitively, and generate then takes the default, used.
@@ -42,40 +36,6 @@ type Graph struct {
 	Modules []*Module
 	// LockWritten is whether resolving changed prague.lock.
 	LockWritten bool
-
-	// Workspace is whether the root has a `use`. Local holds its used
-	// modules, the root's own among them when it is one, pathless ones
-	// included.
-	Workspace bool
-	Local     []*Module
-}
-
-// LocalFor is the local module -- used or replaced -- whose directory holds
-// the file at abs, the innermost when they nest; nil for none.
-func (g *Graph) LocalFor(abs string) *Module {
-	if g == nil {
-		return nil
-	}
-	var best *Module
-	consider := func(m *Module) {
-		if m.Replace == "" {
-			return
-		}
-		rel, err := filepath.Rel(m.Dir, abs)
-		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-			return
-		}
-		if best == nil || len(m.Dir) > len(best.Dir) {
-			best = m
-		}
-	}
-	for _, m := range g.Modules {
-		consider(m)
-	}
-	for _, m := range g.Local {
-		consider(m)
-	}
-	return best
 }
 
 // Options say how much a resolve may do.
@@ -88,8 +48,7 @@ type Options struct {
 	Update bool
 	// ReadOnly keeps prague.lock as it is, for a resolve of something that is
 	// not the working tree -- breaking's baseline. It also ignores every
-	// replace: a local checkout is the working tree's, not the baseline's. A
-	// `use` still counts, since a used directory is part of the tree.
+	// replace: a local checkout is the working tree's, not the baseline's.
 	ReadOnly bool
 	// Replace adds replaces to the root prague.mod's, module path to
 	// directory, each overriding the file's for its module: --replace.
@@ -126,35 +85,6 @@ func Resolve(root *File, opt Options) (*Graph, error) {
 		return nil, err
 	}
 	r := &resolver{cache: cache, lock: lock, opt: opt, selected: map[string]*Module{}, replace: map[string]string{}}
-	g := &Graph{Root: root, Workspace: len(root.Uses) > 0}
-	queue := slices.Clone(root.Requires)
-	local := func(path, dir string) *Module {
-		m := &Module{Path: path, Dir: dir, Replace: dir, Used: true}
-		g.Local = append(g.Local, m)
-		if path != "" {
-			r.selected[path] = m
-		}
-		return m
-	}
-	for _, u := range root.Uses {
-		dir := root.UseDir(u)
-		if st, err := os.Stat(dir); err != nil || !st.IsDir() {
-			return nil, fmt.Errorf("%s:%d: use %s: no such directory", root.Path, u.Line, dir)
-		}
-		sub, err := Read(filepath.Join(dir, FileName))
-		switch {
-		case err == nil:
-			local(sub.Module, dir)
-			queue = append(queue, sub.Requires...)
-		case os.IsNotExist(err):
-			local("", dir)
-		default:
-			return nil, err
-		}
-	}
-	if g.Workspace && root.Module != "" {
-		local(root.Module, root.Dir())
-	}
 	for _, rp := range root.Replaces {
 		if opt.ReadOnly || opt.Replace[rp.Path] != "" {
 			continue
@@ -178,12 +108,11 @@ func Resolve(root *File, opt Options) (*Graph, error) {
 		}
 		r.replace[path] = abs
 	}
+	queue := slices.Clone(root.Requires)
 	for len(queue) > 0 {
 		req := queue[0]
 		queue = queue[1:]
-		if have, ok := r.selected[req.Path]; ok && have.Used {
-			continue // the workspace's own module: its files, not a version
-		} else if ok {
+		if have, ok := r.selected[req.Path]; ok {
 			if have.Ref == req.Ref {
 				continue
 			}
@@ -208,10 +137,11 @@ func Resolve(root *File, opt Options) (*Graph, error) {
 	}
 
 	for _, req := range root.Requires {
-		if m := r.selected[req.Path]; m != nil && !m.Used {
+		if m := r.selected[req.Path]; m != nil {
 			m.Generate = req.Generate
 		}
 	}
+	g := &Graph{Root: root}
 	for _, m := range r.selected {
 		g.Modules = append(g.Modules, m)
 	}
@@ -225,9 +155,6 @@ func Resolve(root *File, opt Options) (*Graph, error) {
 		for k := range lock.Entries {
 			if _, local := r.replace[k.Path]; local {
 				continue // kept for when the replace is removed
-			}
-			if m := r.selected[k.Path]; m != nil && m.Used {
-				continue
 			}
 			if m := r.selected[k.Path]; m == nil || m.Ref != k.Ref {
 				delete(lock.Entries, k) // a version nothing selects any more

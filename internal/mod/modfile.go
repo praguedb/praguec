@@ -42,30 +42,6 @@ type File struct {
 	// tested against a producer's unpushed checkout. As with Go, only the
 	// root prague.mod's apply; a fetched module's are ignored.
 	Replaces []Replace
-
-	// Uses make the root a workspace: each is a directory of this repository
-	// holding a local module, which imports reach by its module path without
-	// a fetch or a replace, and whose requires join the one version graph.
-	// Only the root prague.mod's count; a fetched module's are ignored.
-	Uses []Use
-}
-
-// Use is one `use <dir>`.
-type Use struct {
-	Dir  string
-	Line int
-}
-
-// UseDir is u's directory, resolved against the prague.mod.
-func (f *File) UseDir(u Use) string { return f.ReplaceDir(Replace{Dir: u.Dir}) }
-
-// localDir checks a directory written in prague.mod: absolute, or relative
-// and starting with ./ or ../ so it cannot be mistaken for a module path.
-func localDir(dir string) error {
-	if !filepath.IsAbs(dir) && !strings.HasPrefix(dir, "./") && !strings.HasPrefix(dir, "../") && dir != "." {
-		return fmt.Errorf("%q: a directory here is written absolute or starting with ./ or ../", dir)
-	}
-	return nil
 }
 
 // Replace is one `replace <module> => <dir>`.
@@ -92,8 +68,8 @@ func replace(fields []string, n int) (Replace, error) {
 		return Replace{}, fmt.Errorf("a replace is `replace <module> => <dir>`")
 	}
 	dir := fields[2]
-	if err := localDir(dir); err != nil {
-		return Replace{}, fmt.Errorf("a replace points at a directory: %v", err)
+	if !filepath.IsAbs(dir) && !strings.HasPrefix(dir, "./") && !strings.HasPrefix(dir, "../") {
+		return Replace{}, fmt.Errorf("%q: a replace points at a directory, written absolute or starting with ./ or ../", dir)
 	}
 	return Replace{Path: fields[0], Dir: dir, Line: n}, nil
 }
@@ -176,20 +152,6 @@ func Parse(path string, text []byte) (*File, error) {
 		if len(fields) == 0 {
 			continue
 		}
-		if block == "use" {
-			if fields[0] == ")" && len(fields) == 1 {
-				block = ""
-				continue
-			}
-			if len(fields) != 1 {
-				return nil, bad(n, "a use is `use <dir>`")
-			}
-			if err := localDir(fields[0]); err != nil {
-				return nil, bad(n, "%v", err)
-			}
-			f.Uses = append(f.Uses, Use{Dir: fields[0], Line: n})
-			continue
-		}
 		if block == "replace" {
 			if fields[0] == ")" && len(fields) == 1 {
 				block = ""
@@ -242,18 +204,6 @@ func Parse(path string, text []byte) (*File, error) {
 			default:
 				return nil, bad(n, "a require is `require <module> <ref> [generate=<mode>]`")
 			}
-		case "use":
-			if len(fields) == 2 && fields[1] == "(" {
-				block = "use"
-				continue
-			}
-			if len(fields) != 2 {
-				return nil, bad(n, "a use is `use <dir>`")
-			}
-			if err := localDir(fields[1]); err != nil {
-				return nil, bad(n, "%v", err)
-			}
-			f.Uses = append(f.Uses, Use{Dir: fields[1], Line: n})
 		case "replace":
 			if len(fields) == 2 && fields[1] == "(" {
 				block = "replace"
@@ -265,7 +215,7 @@ func Parse(path string, text []byte) (*File, error) {
 			}
 			f.Replaces = append(f.Replaces, r)
 		default:
-			return nil, bad(n, "unknown directive %q; prague.mod has module, prague, use, require and replace", fields[0])
+			return nil, bad(n, "unknown directive %q; prague.mod has module, prague, require and replace", fields[0])
 		}
 	}
 	if block != "" {
@@ -320,17 +270,6 @@ func (f *File) Format() []byte {
 		rev = 1
 	}
 	fmt.Fprintf(&b, "prague %d\n", rev)
-	switch len(f.Uses) {
-	case 0:
-	case 1:
-		fmt.Fprintf(&b, "\nuse %s\n", f.Uses[0].Dir)
-	default:
-		b.WriteString("\nuse (\n")
-		for _, u := range f.Uses {
-			fmt.Fprintf(&b, "\t%s\n", u.Dir)
-		}
-		b.WriteString(")\n")
-	}
 	switch len(f.Requires) {
 	case 0:
 	case 1:

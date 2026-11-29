@@ -89,46 +89,10 @@ both must end in a semantic version under the same prefix (`name/v1.2.0`, or
 commit id or a version under another prefix cannot be compared, and two such
 refs are an error.
 
-**Workspaces.** A repository that publishes some modules and consumes others
-lists its local modules with `use` in the root `prague.mod`:
-
-```
-prague 1
-
-use (
-	./schemas/platform
-	./src/Funds/Schemas
-)
-
-require github.com/acme/currency/schemas currency-manager-schemas/v1.0.0
-```
-
-- Each used directory is a local module. One with a `prague.mod` naming a
-  `module` path is imported by that path and read from the directory, never
-  fetched; its own requires are what a consumer reads once it is published. A
-  used directory without one is local files, reached by include roots.
-- The workspace is one version graph: the root's requires and every used
-  module's, settled by MVS, with one `prague.lock` at the root. A used
-  module's own `prague.lock` is ignored there, and nothing local is locked.
-- A schema file belongs to the innermost used module holding it, else to the
-  root, and is keyed by that module's path however it is reached. The root's
-  `module` line, when it has one, makes it a module of the workspace too.
-- `use` counts in the root `prague.mod` only, the nearest one above an input
-  that has a `use`; a fetched module's is ignored.
-- One run may take inputs from several modules of one workspace.
-- `generate` in a workspace writes exactly the files it was given. A
-  declaration of any other file -- the same module, another used one, or a
-  required one -- is not written by default: it comes from the project or
-  package that generates it. `generate=used|all` on a root require opts a
-  remote module without a package in, and `--imports` overrides.
-- `praguec mod` commands edit the nearest `prague.mod` and resolve and lock at
-  the workspace root.
-
-**One run is one graph.** Outside a workspace, every input with a `prague.mod`
-above it must have the same one. Inputs under two are refused ("the inputs
-belong to two modules"), since one module's imports would otherwise resolve
-against the other's requires: run each module separately, or `use` both from a
-root.
+**One run is one module.** Every input with a `prague.mod` above it must have
+the same one. Inputs under two are refused ("the inputs belong to two
+modules"), since one module's imports would otherwise resolve against the
+other's requires: run each module separately.
 
 **The cache** is `$PRAGUE_MODCACHE`, or `praguec/mod` under the user's cache
 directory, keyed by module path and commit. praguec fetches with git at depth 1

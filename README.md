@@ -162,12 +162,6 @@ replace github.com/acme/currency/schemas => ../currency/schemas
 
 or, for one run, `praguec check --replace github.com/acme/currency/schemas=../currency/schemas schemas`.
 
-A repository that publishes schema modules and consumes others makes its root
-`prague.mod` a workspace: `use ./schemas/platform` reads that module locally,
-under its module path, with one version graph and one `prague.lock` at the
-root. In a workspace `generate` writes exactly the files it is given; types
-from other files come from the project or package that generates them.
-
 Private repositories work through git's own credentials and ssh config, and
 `git config url.<base>.insteadOf` points a module at a mirror.
 
