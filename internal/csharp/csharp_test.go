@@ -1495,7 +1495,8 @@ view SlimRate of Rate { id; quote [index]; base [index]; }
 }
 
 // [names("Class")] writes the enum's lookup tables over the listed arms, in
-// value order, private under fixed names for the hand-written half to wrap.
+// declaration order, private under fixed names for the hand-written half to
+// wrap, and gives the class no summary of its own.
 func TestAnEnumsNamesClass(t *testing.T) {
 	units := emitSource(t, map[string]string{"currency.prague": `revision 1;
 namespace Contracts;
@@ -1507,9 +1508,9 @@ enum Currency : uint16 [keep_case] [names("Currencies")] {
 `})
 	src := units[0].Source
 	for _, want := range []string{
-		"public static partial class Currencies\n",
-		"    private static readonly Currency[] _all =\n    [\n        Currency.USD,\n        Currency.EUR,\n    ];\n",
-		"        Currency.USD => \"USD\",\n        Currency.EUR => \"EUR\",\n        _ => null,\n",
+		"#pragma warning disable CS1591\npublic static partial class Currencies\n#pragma warning restore CS1591\n",
+		"    private static readonly Currency[] _all =\n    [\n        Currency.EUR,\n        Currency.USD,\n    ];\n",
+		"        Currency.EUR => \"EUR\",\n        Currency.USD => \"USD\",\n        _ => null,\n",
 		"    private static bool TryParseArm(global::System.ReadOnlySpan<char> name, out Currency value)\n",
 		"            case \"EUR\":\n                value = Currency.EUR;\n                return true;\n",
 	} {

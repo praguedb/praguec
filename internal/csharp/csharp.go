@@ -20,7 +20,6 @@
 package csharp
 
 import (
-	"cmp"
 	"fmt"
 	"slices"
 	"strconv"
@@ -363,7 +362,8 @@ func writeEnum(b *strings.Builder, d *check.Decl) {
 
 // writeNames emits an enum's `[names("Class")]`: a static partial class of
 // that name beside the enum, holding its lookup tables over every arm not
-// `[unlisted]` -- the arms in value order, an arm's name, and a name's arm.
+// `[unlisted]` -- the arms in the order the schema declares them, an arm's
+// name, and a name's arm.
 // An arm's name is its C# identifier, so `[keep_case]` names an arm as
 // written. No reflection, no Enum.GetName, no allocation: a switch the
 // compiler checks and a span switch over the literals.
@@ -380,13 +380,15 @@ func writeNames(b *strings.Builder, d *check.Decl) {
 			arms = append(arms, m)
 		}
 	}
-	slices.SortStableFunc(arms, func(x, y *check.EnumMember) int { return cmp.Compare(x.Number, y.Number) })
 	arm := func(m *check.EnumMember) string { return d.Name + "." + keepName(keep, m.Name) }
 	name := func(m *check.EnumMember) string {
 		return strconv.Quote(strings.TrimPrefix(keepName(keep, m.Name), "@"))
 	}
 
-	fmt.Fprintf(b, "\n/// <summary>The names of <see cref=\"%s\"/>'s arms.</summary>\npublic static partial class %s\n{\n", d.Name, d.Names)
+	// No summary: C# concatenates the summaries of a partial class's parts,
+	// so the doc is the hand-written half's to give. CS1591 is held off for
+	// the declaration here, in case that half gives none.
+	fmt.Fprintf(b, "\n#pragma warning disable CS1591\npublic static partial class %s\n#pragma warning restore CS1591\n{\n", d.Names)
 	// Read by the hand-written half; CS0414 would flag a private field
 	// nothing in this file reads.
 	b.WriteString("#pragma warning disable CS0414\n")
