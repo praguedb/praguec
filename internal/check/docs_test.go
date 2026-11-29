@@ -208,3 +208,65 @@ table ExchangeRate {
 		}
 	}
 }
+
+// <inheritdoc/> copies the doc it names into the declaration, rebased there:
+// a view's from its source, and a cref's from any
+// declaration or member in scope.
+func TestInheritDocCopiesWhatItNames(t *testing.T) {
+	set, s, bag := checkSet(t, map[string]string{
+		"producer.prague": `revision 1;
+namespace B2Tech.CurrencyManager.Caches;
+/// <summary>An ISO-4217 currency, keyed by <see cref="Number"/>; see <see cref="ExchangeRate"/>.</summary>
+table CurrencyInfo {
+  /// <summary>The ISO number.</summary>
+  key uint16 number = 1;
+  string name = 2;
+}
+/// <summary>A rate.</summary>
+table ExchangeRate { key int64 id = 1; uint16 quote = 2 [references(CurrencyInfo)]; }
+`,
+		"bo.prague": `revision 1;
+namespace Bo.Funds.Caches;
+import "producer.prague";
+/// <inheritdoc/>
+view CurrencyInfo of B2Tech.CurrencyManager.Caches.CurrencyInfo {
+  /// <inheritdoc cref="B2Tech.CurrencyManager.Caches.CurrencyInfo.Number"/>
+  number;
+  name;
+}
+/// <inheritdoc/>
+view Slim of B2Tech.CurrencyManager.Caches.CurrencyInfo { name; }
+/// <inheritdoc cref="CurrencyInfo"/>
+record Note { string text = 1; }
+/// <inheritdoc/>
+record Lost { string text = 1; }
+/// <inheritdoc cref="Nope"/>
+record Unknown { string text = 1; }
+`,
+	})
+	if bag.HasErrors() {
+		t.Fatal(renderAll(set, bag))
+	}
+	bo := s.File("bo.prague")
+	want := `<summary>An ISO-4217 currency, keyed by <see cref="Number"/>; see <see cref="B2Tech.CurrencyManager.Caches.ExchangeRate"/>.</summary>`
+	if got := bo.Decl("CurrencyInfo").Doc; got != want {
+		t.Errorf("view doc =\n%s\nwant\n%s", got, want)
+	}
+	if got := bo.Decl("CurrencyInfo").Member("number").Doc; got != "<summary>The ISO number.</summary>" {
+		t.Errorf("member doc = %q", got)
+	}
+	// Slim leaves Number out, and the file has two views of CurrencyInfo.
+	if got := bo.Decl("Slim").Doc; !strings.Contains(got, "keyed by <c>Number</c>") {
+		t.Errorf("a second view's doc = %q", got)
+	}
+	// CurrencyInfo here is the file's own view, so Note takes the view's doc.
+	if got := bo.Decl("Note").Doc; !strings.Contains(got, `cref="Bo.Funds.Caches.CurrencyInfo.Number"`) {
+		t.Errorf("cref doc = %q", got)
+	}
+	for _, name := range []string{"Lost", "Unknown"} {
+		if got := bo.Decl(name).Doc; got != "" {
+			t.Errorf("%s doc = %q, want none", name, got)
+		}
+	}
+	assertCodes(t, set, bag, diag.InheritDocUnresolved, diag.InheritDocUnresolved)
+}

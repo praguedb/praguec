@@ -101,6 +101,7 @@ var wantCodeNumbers = []struct {
 	{"MalformedIndex", MalformedIndex, "PRAGUEC0407"},
 	{"MalformedDocComment", MalformedDocComment, "PRAGUEC0408"},
 	{"OrphanDocComment", OrphanDocComment, "PRAGUEC0409"},
+	{"InheritDocUnresolved", InheritDocUnresolved, "PRAGUEC0411"},
 	{"MalformedTopic", MalformedTopic, "PRAGUEC0410"},
 	{"DeclarationRemoved", DeclarationRemoved, "PRAGUEC1000"},
 	{"DeclarationKindChanged", DeclarationKindChanged, "PRAGUEC1001"},
@@ -348,6 +349,7 @@ var wantCodeSeverities = []struct {
 	{"MalformedIndex", MalformedIndex, Error},
 	{"MalformedDocComment", MalformedDocComment, Warning},
 	{"OrphanDocComment", OrphanDocComment, Warning},
+	{"InheritDocUnresolved", InheritDocUnresolved, Warning},
 	{"MalformedTopic", MalformedTopic, Error},
 	{"DeclarationRemoved", DeclarationRemoved, Error},
 	{"DeclarationKindChanged", DeclarationKindChanged, Error},
@@ -433,7 +435,7 @@ func TestEveryCodeKeepsItsSeverity(t *testing.T) {
 func TestTheAdvisoryCodesAreExactly(t *testing.T) {
 	// The doc-comment warnings follow C#, whose format they are: there a
 	// malformed or misplaced doc comment warns and the build goes on.
-	advisory := map[string]bool{"KeepCaseSpellingNotKept": true, "MalformedDocComment": true, "OrphanDocComment": true, "RelationViewAmbiguous": true, "IndexOnForeignKey": true}
+	advisory := map[string]bool{"KeepCaseSpellingNotKept": true, "MalformedDocComment": true, "OrphanDocComment": true, "RelationViewAmbiguous": true, "IndexOnForeignKey": true, "InheritDocUnresolved": true}
 	for _, c := range wantCodeSeverities {
 		got := c.code.Severity()
 		if got == Error && advisory[c.name] {

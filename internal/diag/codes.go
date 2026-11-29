@@ -77,6 +77,9 @@ func (c Code) Severity() Severity { return severities[c] }
 // IndexOnForeignKey is advisory: the index the member asked for exists, built
 // from its key; only the annotation is idle.
 //
+// InheritDocUnresolved is advisory for the same reason: the element is
+// dropped and the declaration is merely undocumented.
+//
 // MalformedDocComment and OrphanDocComment are advisory for the reason C#'s
 // own compiler gives (ECMA-334 D.3.1): a doc comment that is not well-formed
 // XML, or that documents nothing, is a warning there and the build goes on.
@@ -86,6 +89,7 @@ var severities = map[Code]Severity{
 	KeepCaseSpellingNotKept: Warning,
 	MalformedDocComment:     Warning,
 	OrphanDocComment:        Warning,
+	InheritDocUnresolved:    Warning,
 	RelationViewAmbiguous:   Warning,
 	IndexOnForeignKey:       Warning,
 }
@@ -379,6 +383,9 @@ const (
 	// OrphanDocComment is a doc comment above something it cannot document: a
 	// `revision`, an `import`, a `reserved` line, a closing brace.
 	OrphanDocComment Code = 409
+	// InheritDocUnresolved is an <inheritdoc/> that names nothing with a doc:
+	// no source, an unknown cref, a target without a doc, or a cycle.
+	InheritDocUnresolved Code = 411
 	// MalformedTopic is `topic` written in some shape other than
 	// `topic("name")` with a non-empty name, or written twice.
 	MalformedTopic Code = 410

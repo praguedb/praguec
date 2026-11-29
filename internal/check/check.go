@@ -121,6 +121,7 @@ func Check(files FileSet, bag *diag.Bag) *Schema {
 	for _, w := range c.work {
 		c.resolveDocs(w, true)
 	}
+	c.resolveInheritDocs()
 
 	schema := &Schema{Files: make([]*File, len(c.work))}
 	for i, w := range c.work {
@@ -138,6 +139,11 @@ type checker struct {
 	// qualified is every declaration by its namespace-qualified name, built
 	// on first use; see qualifiedDecls.
 	qualified map[string]*Decl
+
+	// implicitInherit is each view member that took an <inheritdoc/> its
+	// source member wrote: it inherits what that resolves to, and a failure
+	// is the source's to report.
+	implicitInherit map[*Member]bool
 }
 
 // fileWork is a model file beside the tree it came from. The AST is not kept on

@@ -29,6 +29,13 @@ A view member with no doc of its own takes its source member's, since it is the 
 
 An inherited doc is moved into the view, whose namespace and members may differ from its source's. A cref to the source declaration names the view; a cref to a member the view leaves out becomes `<c>Name</c>` (a `<seealso>` is dropped, a `<see>` with its own text keeps the text); a cref to another declaration names the view's file's one view of it when there is exactly one, as its foreign key does (a member of it stays on the view when the view selects that member), and otherwise the declaration, fully qualified, so several views of it name none, as PRAGUEC0336 declines to pick. A dotted cref (`Contracts.Currency`, `Currency.USD`) is resolved as C# would resolve it in the source's namespace (that namespace, then each enclosing one, then the global one) and written fully qualified. A prefixed cref (`T:`), a generic one, one naming nothing in the schemas, and a doc the consumer wrote itself are left as written.
 
+`<inheritdoc/>` asks for a doc explicitly, and praguec resolves it rather than emitting it, because a consumer generating with `generate=none` does not compile the source type and C# would have nothing to inherit from (Go and Rust have no inheritdoc). A doc that is exactly one `<inheritdoc/>`:
+
+- on a view takes its source's doc, and on a view member its source member's;
+- with `cref="T"` takes the doc of `T`, any declaration in scope, and with `cref="T.Member"` that member's. It may sit on any declaration or member.
+
+The text is rebased into where it now sits by the rules above. A view member whose source member's doc is an `<inheritdoc/>` gets what that resolves to. An `<inheritdoc/>` that names nothing with a doc (no source, an unknown cref, a target without a doc, or a cycle) warns `PRAGUEC0411` and documents nothing. An `<inheritdoc/>` mixed with other text, or on an enum arm or union arm, is left for C# as written.
+
 Two warnings, which do not stop the schema, as they do not stop C#'s compiler:
 
 - `PRAGUEC0408`: the comment uses tags and is not well-formed XML. C# drops it from its doc file; Go and Rust get its text with the tags removed. Escape `<` and `&` as `&lt;` and `&amp;`, and write a generic `cref` as `List{T}`.

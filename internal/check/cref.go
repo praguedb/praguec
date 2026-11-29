@@ -34,7 +34,18 @@ var reCrefElement = regexp.MustCompile(`<(see|seealso)\s+cref\s*=\s*"([^"]*)"\s*
 //
 // Only an XML doc has crefs; a plain one is returned as it is.
 func rebaseCrefs(text string, view *Decl, all map[string]*Decl, viewFor func(*Decl) *Decl) string {
-	src := view.Of
+	if view.Of == nil {
+		return text
+	}
+	return rebaseCrefsFrom(text, view.Of, view, all, viewFor)
+}
+
+// rebaseCrefsFrom moves a doc written on src into the declaration into. When
+// into is a view of src, src's name and members follow rebaseCrefs' rules for
+// the view; otherwise src is just another declaration, named like any other.
+func rebaseCrefsFrom(text string, src, into *Decl, all map[string]*Decl, viewFor func(*Decl) *Decl) string {
+	view := into
+	own := into.Kind == DeclView && into.Of == src
 	if src == nil || !doc.IsXML(text) || !strings.Contains(text, "cref") {
 		return text
 	}
@@ -57,13 +68,21 @@ func rebaseCrefs(text string, view *Decl, all map[string]*Decl, viewFor func(*De
 			switch {
 			case d == nil:
 				return el
-			case d != src:
+			case d != src || !own:
 				return other(d, tail)
 			case tail == "":
 				return rewrite(view.Name)
 			}
 			el = rewrite(tail[1:]) // a member of the source: the undotted rules below
 			ref = tail[1:]
+		}
+		if !own {
+			if ref == src.Name {
+				return other(src, "")
+			}
+			if memberSpelled(src, ref) != nil {
+				return other(src, "."+ref)
+			}
 		}
 		if ref == src.Name {
 			return rewrite(view.Name)

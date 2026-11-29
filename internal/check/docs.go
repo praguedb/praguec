@@ -43,7 +43,16 @@ func (c *checker) resolveDocs(w *fileWork, views bool) {
 		for _, m := range d.Members {
 			m.Doc = take(m.Span.Start)
 			if m.Doc == "" && m.From != nil {
-				m.Doc = rebaseCrefs(m.From.Doc, d, c.qualifiedDecls(), func(t *Decl) *Decl { return soleView(w, t) })
+				if _, inherit := isInheritDoc(m.From.Doc); inherit {
+					// Resolved later, from the source member's resolved doc.
+					m.Doc = "<inheritdoc/>"
+					if c.implicitInherit == nil {
+						c.implicitInherit = map[*Member]bool{}
+					}
+					c.implicitInherit[m] = true
+				} else {
+					m.Doc = rebaseCrefs(m.From.Doc, d, c.qualifiedDecls(), func(t *Decl) *Decl { return soleView(w, t) })
+				}
 			}
 		}
 		for _, m := range d.EnumMembers {
