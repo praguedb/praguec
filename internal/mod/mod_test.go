@@ -70,6 +70,13 @@ func TestNewerRef(t *testing.T) {
 		{"v2", "v1.9.9", true},
 		{"v1.0.0", "v1.0.0", false},
 		{"v1.0.0", "v1.0.1", false},
+		{"currency-manager-schemas/v1.0.0-rc.3", "currency-manager-schemas/v1.0.0-rc.2", true},
+		{"v1.0.0-rc.10", "v1.0.0-rc.9", true},
+		{"v1.0.0", "v1.0.0-rc.9", true},
+		{"v1.0.0-rc.9", "v1.0.0", false},
+		{"v1.0.0-alpha", "v1.0.0-1", true},
+		{"v1.0.0-rc.1.1", "v1.0.0-rc.1", true},
+		{"v1.0.0+build.2", "v1.0.0+build.1", false},
 	} {
 		if got, err := newerRef(tc.a, tc.b); err != nil || got != tc.newer {
 			t.Errorf("%s > %s: %v %v", tc.a, tc.b, got, err)
@@ -77,6 +84,12 @@ func TestNewerRef(t *testing.T) {
 	}
 	if _, err := newerRef("main", "v1.0.0"); err == nil {
 		t.Error("a branch compared with a version")
+	}
+	if _, err := newerRef("dev1", "dev2"); err == nil {
+		t.Error("a branch read as a version")
+	}
+	if _, err := newerRef("a/v1.0.0", "b/v1.1.0"); err == nil {
+		t.Error("two prefixes compared")
 	}
 }
 

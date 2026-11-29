@@ -52,12 +52,25 @@ func loadSchemas(stderr io.Writer, inputs, roots []string, offline bool, replace
 }
 
 func resolveModules(stderr io.Writer, inputs []string, opt mod.Options) (*mod.Graph, error) {
-	if len(inputs) == 0 {
-		return nil, nil
+	// One run is one module: every input that has a prague.mod above it must
+	// have the same one, or its imports would resolve against another
+	// module's requires.
+	path := ""
+	for _, in := range inputs {
+		p, err := mod.Find(filepath.Dir(in))
+		if err != nil {
+			return nil, err
+		}
+		if p == "" || p == path {
+			continue
+		}
+		if path != "" {
+			return nil, fmt.Errorf("the inputs belong to two modules, %s and %s; run each module separately", path, p)
+		}
+		path = p
 	}
-	path, err := mod.Find(filepath.Dir(inputs[0]))
-	if err != nil || path == "" {
-		return nil, err
+	if path == "" {
+		return nil, nil
 	}
 	f, err := mod.Read(path)
 	if err != nil {

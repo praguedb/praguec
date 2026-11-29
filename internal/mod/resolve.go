@@ -1,6 +1,7 @@
 package mod
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
@@ -250,21 +251,59 @@ func short(commit string) string {
 	return commit
 }
 
-var reVersion = regexp.MustCompile(`v(\d+)(?:\.(\d+))?(?:\.(\d+))?$`)
+// reVersion is a ref ending in a semantic version: a prefix ending in `/`,
+// or none, then vX[.Y[.Z]][-prerelease][+build].
+var reVersion = regexp.MustCompile(`^((?:.*/)?)v(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$`)
 
-// newerRef reports whether ref a is a later version than b, by the vX.Y.Z
-// each ends with.
+// newerRef reports whether ref a is a later version than b. Both must end in
+// a semantic version under the same prefix, and are ordered by semver
+// precedence: v1.0.0-rc.3 is after v1.0.0-rc.2 and before v1.0.0, and build
+// metadata is ignored. A branch, a commit id, or a version under another
+// prefix cannot be compared.
 func newerRef(a, b string) (bool, error) {
 	va, vb := reVersion.FindStringSubmatch(a), reVersion.FindStringSubmatch(b)
-	if va == nil || vb == nil {
-		return false, fmt.Errorf("neither ref is a version the other can be compared with; require one of them in prague.mod")
+	if va == nil || vb == nil || va[1] != vb[1] {
+		return false, fmt.Errorf("the two refs are not versions of one tag series, so neither can be picked over the other; require one of them in the root prague.mod")
 	}
-	for i := 1; i <= 3; i++ {
+	for i := 2; i <= 4; i++ {
 		x, _ := strconv.Atoi(va[i])
 		y, _ := strconv.Atoi(vb[i])
 		if x != y {
 			return x > y, nil
 		}
 	}
-	return false, nil
+	return comparePrerelease(va[5], vb[5]) > 0, nil
+}
+
+// comparePrerelease orders two prerelease strings by semver precedence; ""
+// (a release) is after any prerelease.
+func comparePrerelease(a, b string) int {
+	switch {
+	case a == b:
+		return 0
+	case a == "":
+		return 1
+	case b == "":
+		return -1
+	}
+	pa, pb := strings.Split(a, "."), strings.Split(b, ".")
+	for i := 0; i < len(pa) && i < len(pb); i++ {
+		x, xerr := strconv.ParseUint(pa[i], 10, 64)
+		y, yerr := strconv.ParseUint(pb[i], 10, 64)
+		var c int
+		switch {
+		case xerr == nil && yerr == nil:
+			c = cmp.Compare(x, y)
+		case xerr == nil:
+			c = -1 // a numeric identifier is before an alphanumeric one
+		case yerr == nil:
+			c = 1
+		default:
+			c = strings.Compare(pa[i], pb[i])
+		}
+		if c != 0 {
+			return c
+		}
+	}
+	return cmp.Compare(len(pa), len(pb))
 }

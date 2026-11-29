@@ -261,3 +261,16 @@ view CurrencyInfo of CurrencyInfo { number; name; symbol; }
 		t.Errorf("a bare replace dir: exit %d\n%s", code, stderr)
 	}
 }
+
+// One run is one module: inputs under two prague.mods are refused, rather
+// than the second resolving against the first's requires.
+func TestInputsOfTwoModulesAreRefused(t *testing.T) {
+	producerRepo(t)
+	dir := consumer(t)
+	writeSchema(t, dir, "platform/prague.mod", "module github.com/acme/bo/platform\n\nprague 1\n")
+	writeSchema(t, dir, "platform/p.prague", "revision 1;\nnamespace P;\nrecord R { string a = 1; }\n")
+	_, stderr, code := runIn(t, dir, "check", "caches", "platform")
+	if code != exitUsage || !strings.Contains(stderr, "belong to two modules") {
+		t.Errorf("exit %d\n%s", code, stderr)
+	}
+}

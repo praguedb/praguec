@@ -81,9 +81,18 @@ diagnostics name the checkout's own files. As with Go, only the root
 `prague.mod`'s own. `breaking`'s baseline ignores every replace: a local
 checkout belongs to the working tree, not to the revision compared against.
 
-**Transitive requires.** A fetched module may have its own `prague.mod`. Two
-requirements of one module select the newer ref, by the `vX.Y.Z` each ends with
-(Go's rule); two refs that cannot be compared are an error.
+**Transitive requires.** A fetched or replaced module may have its own
+`prague.mod`. Two requirements of one module select the newer ref (Go's rule):
+both must end in a semantic version under the same prefix (`name/v1.2.0`, or
+`v1.2.0`), ordered by semver precedence, so `v1.0.0-rc.3` is after
+`v1.0.0-rc.2` and before `v1.0.0`, and build metadata is ignored. A branch, a
+commit id or a version under another prefix cannot be compared, and two such
+refs are an error.
+
+**One run is one module.** Every input with a `prague.mod` above it must have
+the same one. Inputs under two are refused ("the inputs belong to two
+modules"), since one module's imports would otherwise resolve against the
+other's requires: run each module separately.
 
 **The cache** is `$PRAGUE_MODCACHE`, or `praguec/mod` under the user's cache
 directory, keyed by module path and commit. praguec fetches with git at depth 1
