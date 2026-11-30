@@ -60,7 +60,7 @@ deployment's choice, so it is a parameter and not part of the schema.
 **Calling it more than once is safe.** The first registration for a cluster
 creates its consumer, and later ones add to it. That holds for the same client
 again and for another client on the same cluster, and a cache two clients list
-is registered once. This is Prague.Kafka's behaviour from 0.13.0
+is registered once. This is Prague.Kafka's behaviour from 0.12.1
 (nanov/prague.net#141), which the emitted method relies on; before it, a
 second registration for a cluster was silently not consumed. A cache
 registered on two clusters fails at registration, and two caches on one topic
