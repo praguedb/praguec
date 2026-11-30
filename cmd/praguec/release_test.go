@@ -176,3 +176,42 @@ func TestReleaseRefusesWhatDoesNotCheck(t *testing.T) {
 		t.Errorf("tags: %s", tags)
 	}
 }
+
+// A table with several tagless header members, as tenancy's PlatformSetting:
+// a change to the headers' docs is a patch. The members all read tag 0, and
+// pairing them by it reported three breaks and released a major.
+func TestReleaseHeaderDocsAreAPatch(t *testing.T) {
+	const setting = "schemas/setting.prague"
+	for _, tc := range []struct {
+		name, old, new, bump, version string
+	}{
+		{"header docs", `doc: "The type."`, `doc: "Which type of setting."`, "patch", "1.1.1"},
+		{"a header string", `"setting-type"`, `"x-setting-type"`, "major", "2.0.0"},
+		{"a renamed header member", "uuid setting_type", "uuid kind", "major", "2.0.0"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo, gitRun := producerRepo(t)
+			writeSchema(t, repo, setting, `revision 1;
+namespace Contracts;
+table PlatformSetting {
+  key int64 id = 1;
+  string value = 2;
+  int32 schema_version [header("schema-version", doc: "The version.")];
+  uuid setting_type [header("setting-type", doc: "The type.")];
+  string tenant_id [header("tenant-id")];
+}
+`)
+			gitRun("add", "-A")
+			gitRun("commit", "-q", "-m", "settings")
+			gitRun("tag", "schemas/v1.1.0")
+			edit(t, repo, setting, tc.old, tc.new)
+			r, stderr, code := releaseJSON(t, repo)
+			if code != exitOK || len(r.Releases) != 1 {
+				t.Fatalf("exit %d, %d releases\n%s", code, len(r.Releases), stderr)
+			}
+			if p := r.Releases[0]; p.Bump != tc.bump || p.Version != tc.version {
+				t.Errorf("bump %s to %s, want %s to %s; breaks %v\n%s", p.Bump, p.Version, tc.bump, tc.version, p.Breaks, p.Message)
+			}
+		})
+	}
+}
