@@ -79,15 +79,44 @@ var reCommit = regexp.MustCompile(`^[0-9a-f]{40}$`)
 // bare repository per URL, fetched at depth 1 where the target is a name,
 // and only the module's schema files are extracted from it, with the
 // repository's prague.mod beside them -- which must publish the module.
-func fetch(cache, path, ref, want string) (commit, dir string, err error) {
+//
+// pin is the commit prague.lock holds, or "". A pinned commit already in the
+// cache is used as it is, with no fetch. Otherwise the ref is fetched, and the
+// pin itself when the ref no longer names it.
+//
+// Concurrent praguec processes share the cache, so all of it runs under the
+// repository's lock: one process fetches and extracts while the others wait,
+// and a waiter finds the work done.
+func fetch(cache, path, ref, pin string) (commit, dir string, err error) {
 	url, subdir, err := Repo(path)
 	if err != nil {
 		return "", "", err
 	}
-	bare, err := bareRepo(cache, url)
+	bare, unlock, err := openRepo(cache, url)
 	if err != nil {
 		return "", "", err
 	}
+	defer unlock()
+	if pin != "" {
+		if d := moduleDir(cache, path, pin); exists(d) {
+			return pin, d, nil
+		}
+	}
+	commit, dir, err = fetchLocked(cache, bare, url, subdir, path, ref, "")
+	if err == nil && pin != "" && commit != pin {
+		commit, dir, err = fetchLocked(cache, bare, url, subdir, path, ref, pin)
+	}
+	return commit, dir, err
+}
+
+func exists(p string) bool {
+	_, err := os.Stat(p)
+	return err == nil
+}
+
+// fetchLocked is fetch with the repository's lock held: want is a commit to
+// fetch by its id, or "" to fetch the ref.
+func fetchLocked(cache, bare, url, subdir, path, ref, want string) (commit, dir string, err error) {
 	target, pseudo, err := gitTarget(path, ref)
 	if err != nil {
 		return "", "", err
@@ -154,27 +183,55 @@ func fetch(cache, path, ref, want string) (commit, dir string, err error) {
 	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
 		return "", "", err
 	}
+	// Extracted beside the cache and renamed into place, so a reader never
+	// sees half a version. The lock makes this process the only writer.
 	if err := os.Rename(tmp, dir); err != nil && !errors.Is(err, fs.ErrExist) {
-		if _, statErr := os.Stat(dir); statErr != nil { // a concurrent fetch may have won
+		if !exists(dir) {
 			return "", "", err
 		}
 	}
 	return commit, dir, nil
 }
 
-// bareRepo is the cache's bare repository for url, made on first use.
-func bareRepo(cache, url string) (string, error) {
+// openRepo locks the cache's bare repository for url, making it on first
+// use, and returns it with the function that releases it. The lock is an OS
+// file lock on <repo>.lock beside it, which the OS releases if the process
+// dies, so a crashed praguec never wedges the cache. A process that waited
+// for it finds what the holder fetched and extracted.
+func openRepo(cache, url string) (bare string, unlock func(), err error) {
 	sum := sha256.Sum256([]byte(url))
-	bare := filepath.Join(cache, "git", hex.EncodeToString(sum[:8]))
-	if _, err := os.Stat(filepath.Join(bare, "HEAD")); err != nil {
+	bare = filepath.Join(cache, "git", hex.EncodeToString(sum[:8]))
+	if err := os.MkdirAll(filepath.Dir(bare), 0o755); err != nil {
+		return "", nil, err
+	}
+	f, err := os.OpenFile(bare+".lock", os.O_RDWR|os.O_CREATE, 0o644)
+	if err != nil {
+		return "", nil, err
+	}
+	if err := lockFile(f); err != nil {
+		f.Close()
+		return "", nil, fmt.Errorf("locking the module cache at %s: %w", bare, err)
+	}
+	unlock = func() {
+		unlockFile(f)
+		f.Close()
+	}
+	if !exists(filepath.Join(bare, "HEAD")) {
+		// A directory without HEAD is one a dead process left half made.
+		if err := os.RemoveAll(bare); err != nil {
+			unlock()
+			return "", nil, err
+		}
 		if err := os.MkdirAll(bare, 0o755); err != nil {
-			return "", err
+			unlock()
+			return "", nil, err
 		}
 		if _, err := git(bare, "init", "--bare", "-q"); err != nil {
-			return "", err
+			unlock()
+			return "", nil, err
 		}
 	}
-	return bare, nil
+	return bare, unlock, nil
 }
 
 // checkPublishes is Go's module-line check, for a repository that publishes

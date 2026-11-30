@@ -54,6 +54,12 @@ func modCmd(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "praguec mod:", err)
 		return exitUsage
 	}
+	// Help, asked for at `mod` or at any of its subcommands, several of which
+	// take no flags and would read `--help` as an argument.
+	if args[0] == "help" || isHelpFlag(args[0]) || args[0] != "release" && slices.ContainsFunc(args[1:], isHelpFlag) {
+		fmt.Fprint(stdout, modUsage)
+		return exitOK
+	}
 	switch args[0] {
 	case "init":
 		if len(args) > 2 {

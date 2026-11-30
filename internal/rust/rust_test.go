@@ -533,3 +533,29 @@ func TestBinEncode(t *testing.T) {
 	src := emitPlainOne(t, "revision 1;\nnamespace N;\ntable T { key string id = 1; uuid g = 2 [bin]; uuid h = 3; }\n")
 	assertHas(t, src, "        w.write_bin(&self.g.to_dotnet());\n", "        self.h.encode(w);\n")
 }
+
+// A view of an imported table whose members are enums of a third file names
+// that file's module, not the import's: a glob use does not re-export what the
+// imported module imports. And the view's source, which nothing is used from,
+// is not named, since under generate=used its module is not written.
+func TestAUseNamesTheModuleThatDeclaresTheType(t *testing.T) {
+	units, err := Emit(schemaOf(t, map[string]string{
+		"contracts.prague": "revision 1;\nnamespace C;\nenum Status { None = 0; Active = 1; }\n",
+		"caches.prague":    "revision 1;\nnamespace K;\nimport \"contracts.prague\";\ntable Brand { key int64 id = 1; string name = 2; C.Status status = 3; }\n",
+		"mine.prague":      "revision 1;\nnamespace M;\nimport \"caches.prague\";\nview Slim of K.Brand { id; status; }\n",
+	}), func(f *check.File) bool { return f.Path != "caches.prague" }, false, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := map[string]string{}
+	for _, u := range units {
+		names[u.Name] = u.Source
+	}
+	assertHas(t, names["mine.rs"], "use super::contracts::*;", "pub status: Status,")
+	if strings.Contains(names["mine.rs"], "use super::caches::*") {
+		t.Errorf("mine.rs names caches, which it uses nothing from:\n%s", names["mine.rs"])
+	}
+	if !strings.Contains(names["mine.rs"], "non_upper_case_globals") {
+		t.Error("enum constants keep the schema's case, so the lint is allowed")
+	}
+}

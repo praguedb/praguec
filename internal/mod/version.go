@@ -172,10 +172,11 @@ func Query(path, query string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	bare, err := bareRepo(cache, url)
+	bare, unlock, err := openRepo(cache, url)
 	if err != nil {
 		return "", err
 	}
+	defer unlock()
 	if err := fetchAll(bare, url); err != nil {
 		return "", err
 	}
