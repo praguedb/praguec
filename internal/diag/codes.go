@@ -349,10 +349,14 @@ const (
 	// (CACHE009); this reports it at the schema rather than in a consumer's
 	// build.
 	RelationTypeMismatch Code = 335
-	// RelationViewAmbiguous is a view member whose relation's target has
-	// more than one view in the view's file, so which of them the join
-	// names is undecided.
+	// RelationViewAmbiguous is retired and no longer raised: a join is now
+	// the cache a client consumes over the target, which one cache per topic
+	// makes unique. The number stays taken.
 	RelationViewAmbiguous Code = 336
+	// ClientJoinConflict is a declaration two clients consume with different
+	// caches over one relation's target. The join is on the type, so it has
+	// one target.
+	ClientJoinConflict Code = 350
 	// TopicOutsideTable is `[topic(...)]` anywhere but on a table. The topic
 	// is where a table's rows arrive; a view inherits its table's, and a
 	// record, struct, enum or member has none.

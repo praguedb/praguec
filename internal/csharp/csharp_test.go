@@ -1479,6 +1479,7 @@ table Rate {
   int64 base = 3;
 }
 view SlimRate of Rate { id; quote [index]; base [index]; }
+client C { consume SlimRate; consume CurrencyInfo; }
 `}, 1))
 	var src string
 	for _, u := range units {

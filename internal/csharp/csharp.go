@@ -877,18 +877,18 @@ func emitsStruct(d *check.Decl) bool {
 	return d.Kind == check.DeclStruct || d.Kind == check.DeclExtern && d.ExternStruct
 }
 
-// writeRelations emits each `[references(T)]` as Prague's foreign key, the
-// direct form on the member that holds the target's key. The target is the
-// view's file's own view of T when the relation was inherited by a view that
-// has one -- Prague joins caches, and a consumer's caches are its views --
-// and T otherwise. It is written `global::`, because the target is in some
-// namespace this file may not import and its short name may be taken.
-// Cardinality is the checker's, derived from the key.
+// writeRelations emits each relation a client joins as Prague's foreign key,
+// the direct form on the member that holds the target's key, naming the cache
+// the client joins it to. A relation no client joins emits nothing: Prague
+// registers a cache's whole foreign-key component, and a target no consumer
+// feeds would be an empty cache. It is written `global::`, because the target
+// is in some namespace this file may not import and its short name may be
+// taken. Cardinality is the checker's, derived from the key.
 func writeRelations(b *strings.Builder, m *check.Member) {
 	for _, r := range m.Relations {
-		t := r.Target
-		if r.Via != nil {
-			t = r.Via
+		t := r.Join
+		if t == nil {
+			continue
 		}
 		join := "ManyToOne"
 		if r.Cardinality == check.OneToOne {

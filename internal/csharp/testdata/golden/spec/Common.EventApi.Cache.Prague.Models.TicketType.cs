@@ -15,7 +15,6 @@ public sealed partial class TicketType
     public (long EventId, long TicketTypeId) Key => (EventId, TicketTypeId);
 
     [Key(1)]
-    [DataCacheForeignKey<global::Common.EventApi.Cache.Prague.Models.Show>(DataCacheJoinType.ManyToOne)]
     public long EventId { get; set; }
 
     [Key(2)]

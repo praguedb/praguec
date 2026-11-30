@@ -159,7 +159,13 @@ A protop declaration listing what one service reads and writes: each line
 `consume`s a table or view, `produce`s a table, or both. It declares no type.
 A backend emits the consumed lines as the registration for those caches, one
 cache per topic; in C#, `AddPrague<Name>Caches`. A produced line emits
-nothing yet.
+nothing yet. A client is also the scope of a **join**.
+
+## join
+
+Two caches one client consumes, wired along a relation: a consumed member
+whose `references(T)` points at a table the client also consumes, as `T` or
+a view of it. The relation is the schema's fact; the join is the client's.
 
 ## cluster
 

@@ -52,6 +52,41 @@ Producing emits nothing yet, in any backend. The line records what the
 service writes, and the check holds it to tables. Two produced tables may
 share a topic: nothing is loaded from them, so no cache conflicts.
 
+## Joins
+
+A client joins the caches it consumes. Relations are declared on tables
+(section 6), and a view inherits those of the members it lists; within a
+client, a consumed member whose relation points at table `T` joins the
+client's cache over `T`, whether that is `T` or a view of it:
+
+```protop
+table Ticket {
+  key key = 1 (show_id, seat);
+  int64 show_id = 2 [references(Show)] [references(LiveObject)];
+  int32 seat = 3;
+}
+
+view SlimShow   of Show   { id; name; }
+view SlimTicket of Ticket { key; show_id; }
+
+client BoxOffice {
+  consume SlimTicket;   // show_id joins SlimShow
+  consume SlimShow;     // LiveObject is not consumed: that relation joins nothing
+}
+```
+
+Nothing is written to ask for a join. The tables say what can be joined and
+the client says what is loaded; a view that leaves the foreign key out cannot
+join, and that is how a service opts out. One cache per topic means a client
+has at most one cache over `T`, so a join is never ambiguous. A relation whose
+target the client does not consume joins nothing, so no join points at a cache
+the service does not load. A table consumed directly joins the same way.
+
+The join is on the type in C#, so every client that consumes a declaration
+must join each of its relations to the same cache: `SlimTicket` joined to
+`SlimShow` in one client and to `TinyShow` in another is `PRAGUEC0350`. What a
+client produces joins nothing.
+
 ## C#
 
 A client that consumes emits a static class `<Name>Client` with one extension

@@ -232,8 +232,8 @@ func memberString(d *Decl, m *Member) string {
 	}
 	for _, r := range m.Relations {
 		fmt.Fprintf(&b, " [references(%s) %s", r.Target.Name, r.Cardinality)
-		if r.Via != nil {
-			fmt.Fprintf(&b, " via %s", r.Via.Name)
+		if r.Join != nil {
+			fmt.Fprintf(&b, " join %s", r.Join.Name)
 		}
 		b.WriteString("]")
 	}
@@ -296,7 +296,7 @@ func TestCheckSpecSections(t *testing.T) {
     field timestamp = 5 int64 from Quote.timestamp
   view SlimTicketType of TicketType
     key key id = 1 (event_id, ticket_type_id) from TicketType.key
-    field event_id = 2 int64 from TicketType.event_id [references(Show) many-to-one via SlimShow]
+    field event_id = 2 int64 from TicketType.event_id [references(Show) many-to-one]
     field ticket_type_id = 3 int64 from TicketType.id
     field name = 4 string from TicketType.name
     field status = 7 enum:TicketTypeStatus from TicketType.status
@@ -2302,7 +2302,7 @@ table U {
 // says that is why no rule is needed forbidding a view from declaring its own.
 // The view member gets its own copy, because two things about it are the
 // view's: the cardinality, derived against the key the view inherited, and the
-// join, which names the view's file's own view of the target.
+// join, which a client sets. With no client, it joins nothing.
 func TestAViewInheritsItsSourcesRelations(t *testing.T) {
 	schema := checkClean(t, map[string]string{
 		pragueFixture:   readFixture(t, pragueFixture),
@@ -2315,8 +2315,8 @@ func TestAViewInheritsItsSourcesRelations(t *testing.T) {
 	if len(m.Relations) != 1 || m.Relations[0].Target.Name != "Show" {
 		t.Fatalf("the view member carries %v, want the one it inherits", m.Relations)
 	}
-	if via := m.Relations[0].Via; via == nil || via.Name != "SlimShow" {
-		t.Errorf("the join names %v, want SlimShow, the consumer's view of Show", via)
+	if j := m.Relations[0].Join; j != nil {
+		t.Errorf("the relation joins %s, and no client consumes it", j.Name)
 	}
 }
 
@@ -2359,17 +2359,52 @@ func TestAForeignKeyHoldsItsTargetsKeyType(t *testing.T) {
 	}
 }
 
-// A view joins to its file's view of the target; with two, it names neither.
-func TestAViewsRelationJoinsTheFilesViewOfTheTarget(t *testing.T) {
-	src := relationSchema("Currency quote = 2 [references(CurrencyInfo)];")
-	src["a.prague"] += "view SlimRate of ExchangeRate { id; quote; }\nview SlimCurrency of CurrencyInfo { number; }\n"
-	rel := checkClean(t, src).File("a.prague").Decl("SlimRate").Member("quote").Relations
-	if len(rel) != 1 || rel[0].Via == nil || rel[0].Via.Name != "SlimCurrency" || rel[0].Cardinality != ManyToOne {
-		t.Errorf("relations %+v, want many-to-one via SlimCurrency", rel)
+// A client joins its caches: a consumed member's relation to T joins the
+// client's cache over T, a table or a view of it, and nothing when the client
+// has none.
+func TestAClientJoinsTheCachesItConsumes(t *testing.T) {
+	base := relationSchema("Currency quote = 2 [references(CurrencyInfo)];")
+	base["a.prague"] += "view SlimRate of ExchangeRate { id; quote; }\nview SlimCurrency of CurrencyInfo { number; }\nview OtherCurrency of CurrencyInfo { number; }\n"
+	for _, tc := range []struct{ client, want string }{
+		{"client C { consume SlimRate; consume SlimCurrency; }", "SlimCurrency"},
+		{"client C { consume SlimRate; consume OtherCurrency; }", "OtherCurrency"},
+		{"client C { consume SlimRate; consume CurrencyInfo; }", "CurrencyInfo"},
+		{"client C { consume SlimRate; }", ""},
+		{"client C { consume SlimRate; produce CurrencyInfo; }", ""},
+	} {
+		src := map[string]string{"a.prague": base["a.prague"] + tc.client + "\n"}
+		rel := checkClean(t, src).File("a.prague").Decl("SlimRate").Member("quote").Relations
+		got := ""
+		if len(rel) == 1 && rel[0].Join != nil {
+			got = rel[0].Join.Name
+		}
+		if len(rel) != 1 || got != tc.want || rel[0].Cardinality != ManyToOne {
+			t.Errorf("%s: joins %q, want %q", tc.client, got, tc.want)
+		}
 	}
-	src["a.prague"] += "view OtherCurrency of CurrencyInfo { number; }\n"
+}
+
+// A table's own relation joins too, when a client consumes the table, and a
+// self-reference joins the table to itself.
+func TestAConsumedTableJoins(t *testing.T) {
+	src := relationSchema("Currency quote = 2 [references(CurrencyInfo)];")
+	src["a.prague"] += "table Node { key int64 id = 1; int64 parent = 2 [references(Node)]; }\nclient C { consume ExchangeRate; consume CurrencyInfo; consume Node; }\n"
+	f := checkClean(t, src).File("a.prague")
+	if j := f.Decl("ExchangeRate").Member("quote").Relations[0].Join; j == nil || j.Name != "CurrencyInfo" {
+		t.Errorf("ExchangeRate.quote joins %v, want CurrencyInfo", j)
+	}
+	if j := f.Decl("Node").Member("parent").Relations[0].Join; j == nil || j.Name != "Node" {
+		t.Errorf("Node.parent joins %v, want Node", j)
+	}
+}
+
+// The join is on the declaration, so two clients must agree on it.
+func TestClientsMustAgreeOnAJoin(t *testing.T) {
+	src := relationSchema("Currency quote = 2 [references(CurrencyInfo)];")
+	src["a.prague"] += "view SlimRate of ExchangeRate { id; quote; }\nview SlimCurrency of CurrencyInfo { number; }\nview OtherCurrency of CurrencyInfo { number; }\n" +
+		"client A { consume SlimRate; consume SlimCurrency; }\nclient B { consume SlimRate; consume OtherCurrency; }\nclient D { consume SlimRate; consume SlimCurrency; }\n"
 	set, _, bag := checkSet(t, src)
-	assertCodes(t, set, bag, diag.RelationViewAmbiguous)
+	assertCodes(t, set, bag, diag.ClientJoinConflict)
 }
 
 // The checker is handed a map, and a map has no order. A compiler whose output

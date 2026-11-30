@@ -63,11 +63,7 @@ func generated(schema *check.Schema, res *load.Result, modular bool, imports str
 		for _, m := range d.Members {
 			typ(m.Type)
 			for _, r := range m.Relations {
-				if r.Via != nil {
-					visit(r.Via)
-				} else {
-					visit(r.Target)
-				}
+				visit(r.Join) // nil when no client joins it
 			}
 		}
 		visit(d.Discriminant)

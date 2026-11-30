@@ -564,11 +564,12 @@ type Relation struct {
 	// Cardinality is derived from the declaring type's key, never declared.
 	Cardinality Cardinality
 
-	// Via is, on a view member, the view of Target that the view's own file
-	// declares, when it declares exactly one: a consumer joins its views to
-	// each other. Nil on a table's member, and when the file has no such
-	// view, in which case the relation joins to Target itself.
-	Via *Decl
+	// Join is the cache this relation joins: the member over Target that a
+	// client consuming this declaration also consumes, a table or a view of
+	// it. Nil when no client consumes both ends, and then a backend emits no
+	// join. It is one per relation because a backend puts the join on the
+	// type, so every client that consumes the declaration agrees on it.
+	Join *Decl
 
 	// Span is the annotation the relation was written as, whole. A relation
 	// that resolved is a fact about the annotation rather than about the name

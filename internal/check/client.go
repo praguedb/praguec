@@ -95,6 +95,41 @@ func (c *checker) resolveClients(w *fileWork) {
 			d.Cached = true
 			cl.Consumes = append(cl.Consumes, d)
 		}
+		c.joinClient(w, cl, byTable)
+	}
+}
+
+// joinClient joins the client's caches to each other: a consumed member that
+// holds a foreign key to table T joins the client's cache over T, when it
+// has one. One cache per topic makes that cache unique. A relation whose
+// target the client does not consume joins nothing here.
+//
+// The join is on the declaration, so two clients consuming it must join each
+// relation to the same cache.
+func (c *checker) joinClient(w *fileWork, cl *Client, byTable map[*Decl]*Decl) {
+	if c.joinedBy == nil {
+		c.joinedBy = map[*Relation]*Client{}
+	}
+	for _, d := range cl.Consumes {
+		for _, m := range d.Members {
+			for _, r := range m.Relations {
+				target, ok := byTable[r.Target]
+				if !ok {
+					continue
+				}
+				if r.Join != nil && r.Join != target {
+					first := c.joinedBy[r]
+					w.sink.Raise(diag.ClientJoinConflict, cl.NameSpan,
+						"client `%s` joins `%s.%s` to `%s`, and client `%s` joins it to `%s`; the join is on `%s`, so it has one target: consume the same cache over `%s` in both",
+						cl.Name, d.Name, m.Name, target.Name, first.Name, r.Join.Name, d.Name, r.Target.Name)
+					continue
+				}
+				r.Join = target
+				if _, seen := c.joinedBy[r]; !seen {
+					c.joinedBy[r] = cl
+				}
+			}
+		}
 	}
 }
 

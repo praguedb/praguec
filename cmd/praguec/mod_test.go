@@ -76,6 +76,7 @@ import "`+modPath+`/exchange-rate.prague";
 import "`+modPath+`/currency-info.prague";
 view ExchangeRate of Contracts.ExchangeRate { id; quote [index]; }
 view CurrencyInfo of CurrencyInfo { number; name; }
+client Bo { consume ExchangeRate; consume CurrencyInfo; }
 `)
 	return dir
 }
@@ -111,7 +112,7 @@ func TestARemoteModuleResolvesAtItsTag(t *testing.T) {
 	if _, stderr, code := runIn(t, dir, "generate", "-o", none, "caches"); code != exitOK {
 		t.Fatalf("generate: exit %d\n%s", code, stderr)
 	}
-	if names, _ := os.ReadDir(none); len(names) != 2 {
+	if names, _ := os.ReadDir(none); len(names) != 3 {
 		t.Errorf("default wrote %v", names)
 	}
 	// generate=used on the require: no package, so the views and what they
@@ -126,7 +127,7 @@ func TestARemoteModuleResolvesAtItsTag(t *testing.T) {
 	for _, n := range names {
 		got = append(got, n.Name())
 	}
-	if strings.Join(got, ",") != "Currency.cs,CurrencyInfo.cs,ExchangeRate.cs" {
+	if strings.Join(got, ",") != "BoClient.cs,Currency.cs,CurrencyInfo.cs,ExchangeRate.cs" {
 		t.Errorf("generated %v", got)
 	}
 	cs, _ := os.ReadFile(filepath.Join(out, "ExchangeRate.cs"))
