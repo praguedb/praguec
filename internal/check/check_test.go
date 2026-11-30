@@ -435,7 +435,7 @@ func TestAnImportThatNamesNoFileInTheSetIsDiagnosed(t *testing.T) {
 // set, is parsed, and its table is still not visible to a file that did not ask
 // for it.
 func TestAFileSeesOnlyItsOwnDeclarationsAndItsImports(t *testing.T) {
-	const b = "revision 1;\nnamespace B;\ntable T {\n  key int64 id = 1;\n}\n"
+	const b = "revision 1;\nnamespace B;\nrecord T {\n  int64 id = 1;\n}\n"
 	set, _, bag := checkSet(t, map[string]string{
 		"a.prague": "revision 1;\nnamespace A;\nstruct S {\n  T t = 1;\n}\n",
 		"b.prague": b,
@@ -456,7 +456,7 @@ func TestScopeIsNotTransitive(t *testing.T) {
 	set, _, bag := checkSet(t, map[string]string{
 		"a.prague": "revision 1;\nnamespace A;\nimport \"b.prague\";\nstruct S {\n  T t = 1;\n}\n",
 		"b.prague": "revision 1;\nnamespace B;\nimport \"c.prague\";\n",
-		"c.prague": "revision 1;\nnamespace C;\ntable T {\n  key int64 id = 1;\n}\n",
+		"c.prague": "revision 1;\nnamespace C;\nrecord T {\n  int64 id = 1;\n}\n",
 	})
 	assertCodes(t, set, bag, diag.UnknownType)
 }
@@ -1080,7 +1080,7 @@ func TestAnUnknownTypeUnderlinesTheNameAndNotTheWholeTypeReference(t *testing.T)
 func TestAFilesDeclarationsAreItsOwnAndNotItsImports(t *testing.T) {
 	schema := checkClean(t, map[string]string{
 		"a.prague": "revision 1;\nnamespace A;\nimport \"b.prague\";\nstruct S {\n  T t = 1;\n}\n",
-		"b.prague": "revision 1;\nnamespace B;\ntable T {\n  key int64 id = 1;\n}\n",
+		"b.prague": "revision 1;\nnamespace B;\nrecord T {\n  int64 id = 1;\n}\n",
 	})
 	a, b := schema.File("a.prague"), schema.File("b.prague")
 	if a.Decl("T") != nil {
@@ -3143,4 +3143,22 @@ func TestATableNeedsAKey(t *testing.T) {
 	set, _, bag := checkSet(t, map[string]string{"a.prague": "revision 1;\nnamespace A;\ntable T { string n = 1; }\n"})
 	assertCodes(t, set, bag, diag.TableWithoutKey)
 	checkClean(t, map[string]string{"a.prague": "revision 1;\nnamespace A;\nrecord T { string n = 1; }\n"})
+}
+
+// A table is top-level: a member may not hold one, directly or in a
+// collection, but may point at it by key.
+func TestATableIsNotEmbedded(t *testing.T) {
+	const a = "revision 1;\nnamespace A;\ntable A { key int64 id = 1; }\n"
+	for name, body := range map[string]string{
+		"field":       "table T { key int64 id = 1; A a = 2; }\n",
+		"list":        "table T { key int64 id = 1; list<A> as = 2; }\n",
+		"in a record": "record R { list<A> as = 1; }\n",
+		"in a struct": "struct S { A a = 1; }\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			set, _, bag := checkSet(t, map[string]string{"a.prague": a + body})
+			assertCodes(t, set, bag, diag.TableEmbedded)
+		})
+	}
+	checkClean(t, map[string]string{"a.prague": a + "table T { key int64 id = 1; int64 a_id = 2 [references(A)]; }\n"})
 }

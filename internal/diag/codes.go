@@ -367,6 +367,11 @@ const (
 	// declaration with identity: every keyed table is a Prague cache, indexed
 	// by its key. A keyless one is a record.
 	TableWithoutKey Code = 352
+	// TableEmbedded is a table used as a member's type. A table is top-level:
+	// its rows arrive on its topic and live in its cache, and another
+	// declaration points at one by key with `references(T)`. A value held
+	// inline is a record or a struct.
+	TableEmbedded Code = 353
 	// TopicOutsideTable is `[topic(...)]` anywhere but on a table. The topic
 	// is where a table's rows arrive; a view inherits its table's, and a
 	// record, struct, enum or member has none.

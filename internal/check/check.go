@@ -563,6 +563,7 @@ func (c *checker) resolveDecls(w *fileWork) {
 			if m, ok := mw.ast.(*syntax.Field); ok {
 				mw.member.Type = c.resolveType(w, m.Type)
 				rejectRaw(w, mw.member.Type)
+				rejectEmbeddedTable(w, mw.member.Type)
 			}
 		}
 		for _, mw := range dw.members {
@@ -704,6 +705,20 @@ func (c *checker) expandViews(w *fileWork) {
 		}
 		c.checkViewKeyParts(w, dw)
 		c.checkViewTags(w, dw)
+	}
+}
+
+// rejectEmbeddedTable holds a member's type, and every collection argument in
+// it, to anything but a table. A table is top-level, on its own topic and in
+// its own cache; a member points at one by key with `references(T)`.
+func rejectEmbeddedTable(w *fileWork, t Type) {
+	if t.Kind == TypeDecl && t.Decl != nil && t.Decl.Kind == DeclTable {
+		w.sink.Raise(diag.TableEmbedded, t.Span,
+			"`%s` is a table, and a table is top-level: point at it by its key with `[references(%s)]`, or hold the value inline as a `record` or `struct`",
+			t.Name, t.Name)
+	}
+	for _, a := range t.Args {
+		rejectEmbeddedTable(w, a)
 	}
 }
 
