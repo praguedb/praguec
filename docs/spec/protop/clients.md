@@ -60,9 +60,11 @@ deployment's choice, so it is a parameter and not part of the schema.
 **Calling it more than once is safe.** The first registration for a cluster
 creates its consumer, and later ones add to it. That holds for the same client
 again and for another client on the same cluster, and a cache two clients list
-is registered once. This is Prague.Kafka's behaviour, which the
-emitted method relies on. A cache registered on two clusters, or two caches on
-one topic in one cluster, fail at registration.
+is registered once. This is Prague.Kafka's behaviour from 0.13.0
+(nanov/prague.net#141), which the emitted method relies on; before it, a
+second registration for a cluster was silently not consumed. A cache
+registered on two clusters fails at registration, and two caches on one topic
+in one cluster fail when the host starts.
 
 **Members become `[DataCache]` types.** A view is emitted with `[DataCache]` so
 that Prague's generator writes its cache. A table emitted in the same run gets
