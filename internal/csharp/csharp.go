@@ -37,7 +37,9 @@ import (
 // to re-derive from the model, because the two of them are what a file name is
 // built out of and #25 is the ticket that gets to build it.
 type Unit struct {
-	Decl      *check.Decl
+	Decl *check.Decl
+	// Client is set, and Decl nil, on a client's registration class.
+	Client    *check.Client
 	Namespace string
 	TypeName  string
 	Source    string
@@ -62,6 +64,17 @@ func Emit(s *check.Schema) []Unit {
 				Namespace: f.Namespace,
 				TypeName:  d.Name,
 				Source:    EmitDecl(d),
+			})
+		}
+		for _, cl := range f.Clients {
+			if len(cl.Consumes) == 0 {
+				continue // it only produces, and producing emits nothing yet
+			}
+			units = append(units, Unit{
+				Client:    cl,
+				Namespace: f.Namespace,
+				TypeName:  ClientClass(cl),
+				Source:    EmitClient(cl),
 			})
 		}
 	}
@@ -126,7 +139,7 @@ const pragueNamespace = "Prague.Core"
 // of Prague's attributes: the key, the topic, an index, a foreign key or an
 // enrichment.
 func usesPragueAttributes(d *check.Decl) bool {
-	if d.Key != nil || d.Topic != "" {
+	if d.Key != nil || d.Topic != "" || d.Cached {
 		return true
 	}
 	for _, m := range d.Members {
@@ -288,6 +301,11 @@ func writeType(b *strings.Builder, d *check.Decl) {
 		// protop's `[topic]`, on the table and inherited by every view. The
 		// name holds no quote or backslash, so it is a C# literal as written.
 		fmt.Fprintf(b, "[DataCacheTopic(%q)]\n", d.Topic)
+	}
+	if d.Cached && !hasDataCache(d) {
+		// A client lists it: the consumer loads it into a cache, and
+		// Prague's generator writes that cache for a [DataCache] type.
+		b.WriteString("[DataCache]\n")
 	}
 	writeAnnotations(b, "", d.Annotations)
 	b.WriteString(modifiers(d))
@@ -859,18 +877,18 @@ func emitsStruct(d *check.Decl) bool {
 	return d.Kind == check.DeclStruct || d.Kind == check.DeclExtern && d.ExternStruct
 }
 
-// writeRelations emits each `[references(T)]` as Prague's foreign key, the
-// direct form on the member that holds the target's key. The target is the
-// view's file's own view of T when the relation was inherited by a view that
-// has one -- Prague joins caches, and a consumer's caches are its views --
-// and T otherwise. It is written `global::`, because the target is in some
-// namespace this file may not import and its short name may be taken.
-// Cardinality is the checker's, derived from the key.
+// writeRelations emits each relation a client joins as Prague's foreign key,
+// the direct form on the member that holds the target's key, naming the cache
+// the client joins it to. A relation no client joins emits nothing: Prague
+// registers a cache's whole foreign-key component, and a target no consumer
+// feeds would be an empty cache. It is written `global::`, because the target
+// is in some namespace this file may not import and its short name may be
+// taken. Cardinality is the checker's, derived from the key.
 func writeRelations(b *strings.Builder, m *check.Member) {
 	for _, r := range m.Relations {
-		t := r.Target
-		if r.Via != nil {
-			t = r.Via
+		t := r.Join
+		if t == nil {
+			continue
 		}
 		join := "ManyToOne"
 		if r.Cardinality == check.OneToOne {

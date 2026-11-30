@@ -112,6 +112,9 @@ func Check(files FileSet, bag *diag.Bag) *Schema {
 		c.resolveTopics(w, true)
 	}
 	for _, w := range c.work {
+		c.resolveClients(w)
+	}
+	for _, w := range c.work {
 		c.resolveIndexes(w, false)
 	}
 	for _, w := range c.work {
@@ -151,6 +154,13 @@ type checker struct {
 	// namesClasses is each `[names(...)]` class by its qualified name, so
 	// two enums cannot write one.
 	namesClasses map[string]*Decl
+
+	// clients is each client by its qualified name, so two cannot emit one
+	// registration.
+	clients map[string]*Client
+	// readAs is, per table, the member the run's clients consume it as and
+	// the first client that did: one cache per table across a run.
+	readAs map[*Decl]clientRead
 }
 
 // fileWork is a model file beside the tree it came from. The AST is not kept on
@@ -167,6 +177,10 @@ type fileWork struct {
 
 	// imports is the unit's Imports.
 	imports map[string]string
+
+	// clients are the file's `client` declarations, resolved by
+	// resolveClients once every view knows its source and its topic.
+	clients []*syntax.Client
 }
 
 type declWork struct {
@@ -195,6 +209,10 @@ func (c *checker) declare(path string, u Unit) {
 	c.byPath[path] = w
 
 	for _, d := range u.File.Decls {
+		if cl, ok := d.(*syntax.Client); ok {
+			w.clients = append(w.clients, cl)
+			continue
+		}
 		dw := c.declareOne(w, d)
 		if dw == nil {
 			continue
@@ -807,8 +825,8 @@ func (c *checker) checkViewTags(w *fileWork, dw *declWork) {
 // The first sweep resolves the relations a member is written with. The second
 // gives a view member its source member's, section 6's "a view inherits the
 // relations of the members it lists", with the cardinality derived again
-// against the view's own key and the join pointed at the file's view of the
-// target when it has one.
+// against the view's own key. Which cache a relation joins is a client's
+// question, answered in resolveClients.
 func (c *checker) resolveRelations(w *fileWork, inherit bool) {
 	for _, dw := range w.decls {
 		for _, m := range dw.decl.Members {
@@ -825,7 +843,6 @@ func (c *checker) resolveRelations(w *fileWork, inherit bool) {
 				m.Relations = append(m.Relations, &Relation{
 					Target:      r.Target,
 					Cardinality: cardinality(dw.decl, m),
-					Via:         c.viewOf(w, dw.decl, m, r.Target),
 					Span:        r.Span,
 				})
 			}
@@ -846,29 +863,6 @@ func soleView(w *fileWork, target *Decl) *Decl {
 		}
 	}
 	return found
-}
-
-func (c *checker) viewOf(w *fileWork, view *Decl, m *Member, target *Decl) *Decl {
-	var found []*Decl
-	for _, dw := range w.decls {
-		if dw.decl.Kind == DeclView && dw.decl.Of == target {
-			found = append(found, dw.decl)
-		}
-	}
-	if len(found) > 1 {
-		names := make([]string, len(found))
-		for i, d := range found {
-			names[i] = "`" + d.Name + "`"
-		}
-		w.sink.Raise(diag.RelationViewAmbiguous, m.Span,
-			"`%s.%s` references `%s`, which this file views as %s; the join names none of them, and C# gets no foreign key for it",
-			view.Name, m.Name, target.Name, strings.Join(names, " and "))
-		return nil
-	}
-	if len(found) == 1 {
-		return found[0]
-	}
-	return nil
 }
 
 func (c *checker) resolveRelation(w *fileWork, dw *declWork, m *Member, a *syntax.Annotation) {

@@ -1,0 +1,142 @@
+# 10. Clients
+
+A service reads some tables and views as caches and writes some tables. A
+consuming service registers each cache by hand: one `AddCache<TCache, TKey,
+TValue>` line per view, with the key type and the cache class spelled out
+again. A `client` names what the service reads and writes once, and the
+backend writes the registration.
+
+```protop
+/// The back office: it edits shows and live objects.
+client BrandBackoffice {
+  consume SlimTicketType;
+  produce BPShowCacheItem;
+  consume, produce LiveObjectCacheItem;
+}
+```
+
+Each line opens with its verbs, `consume`, `produce`, or both joined by a
+comma in either order, and then names a table or a view, by its name or its
+namespace-qualified name, resolved the way a type is (section 2). A client
+declares no type and owns no tag; it is not in the type namespace, and nothing
+can name it.
+
+A line without a verb is `PRAGUEC0346`, and a verb written twice on one line is
+`PRAGUEC0347`. A member is written on one line with every verb it takes:
+listing it again, under the same verb or the other, is `PRAGUEC0349`. An
+unknown name is `PRAGUEC0341`. A client that lists nothing is `PRAGUEC0345`.
+Two clients of one name in one namespace would emit one class: `PRAGUEC0344`.
+
+## consume
+
+**A table, or a view of a table that selects its key.** A cache is keyed by
+identity, and only a table has one. A view has its table's, when it lists the
+key member. A record, a view of a record, a struct, an enum and a union are
+`PRAGUEC0342`, and so is a view that leaves the key out.
+
+**One cache per topic.** A cluster consumes a topic into one cache. Two
+consumed members over one table (two views of it, or the table and a view of
+it) are `PRAGUEC0343`, and so are two tables that name one `[topic]`.
+
+**One member per table across a run.** praguec sees every client it compiles
+in one run, and any of them may be registered on the same cluster, so across
+the run a table is consumed through one member: one client consuming
+`SlimShow` and another `TinyShow`, or one the view and another the table, is
+`PRAGUEC0350`. Two clients that consume the same member are fine: each is a
+registration, and the runtime registers the cache once (below). Clients
+compiled in separate runs are beyond the check; Prague fails at startup when
+two of them put two caches on one topic of one cluster.
+
+## produce
+
+**A table with a key.** A producer writes a table's rows by their key. A view
+is what a reader selects from those rows, so producing one is `PRAGUEC0348`,
+whose message names the view's table; so is producing a record, a struct, an
+enum, a union, or a table without a key. `consume, produce` holds the member
+to both rules, so it names a table.
+
+Producing emits nothing yet, in any backend. The line records what the
+service writes, and the check holds it to tables. Two produced tables may
+share a topic: nothing is loaded from them, so no cache conflicts.
+
+## Joins
+
+A client joins the caches it consumes. Relations are declared on tables
+(section 6), and a view inherits those of the members it lists; within a
+client, a consumed member whose relation points at table `T` joins the
+client's cache over `T`, whether that is `T` or a view of it:
+
+```protop
+table Ticket {
+  key key = 1 (show_id, seat);
+  int64 show_id = 2 [references(Show)] [references(LiveObject)];
+  int32 seat = 3;
+}
+
+view SlimShow   of Show   { id; name; }
+view SlimTicket of Ticket { key; show_id; }
+
+client BoxOffice {
+  consume SlimTicket;   // show_id joins SlimShow
+  consume SlimShow;     // LiveObject is not consumed: that relation joins nothing
+}
+```
+
+Nothing is written to ask for a join. The tables say what can be joined and
+the client says what is loaded; a view that leaves the foreign key out cannot
+join, and that is how a service opts out. One cache per topic means a client
+has at most one cache over `T`, so a join is never ambiguous. A relation whose
+target the client does not consume joins nothing, so no join points at a cache
+the service does not load. A table consumed directly joins the same way.
+
+The join is on the type in C#, so it must be the same in every client that
+consumes the declaration. One member per table across a run guarantees it:
+every client that reaches `Show` reaches it as the same cache. What a client
+produces joins nothing.
+
+## C#
+
+A client that consumes emits a static class `<Name>Client` with one extension
+method, `AddPrague<Name>Caches`:
+
+```csharp
+services.AddPragueBrandReaderCaches();                               // cluster "kafkaCaches"
+services.AddPragueBrandReaderCaches(o => o.BootstrapServers = "...");
+services.AddPragueBrandReaderCaches(cluster: "events");
+```
+
+It calls Prague.Kafka's `AddKafkaCaches` with one `AddCache` per consumed
+member. The key type is the member's key, or the tuple a composite key is. The
+cache class is the one Prague's generator writes: `[DataCache]`'s name when
+the declaration gives one, else the declaration's name and `Cache`. A client
+that only produces emits nothing: a registration with no caches would start a
+consumer that reads nothing.
+
+The only options are the broker's. `configure` sets `KafkaCachesOptions`
+(bootstrap servers, client settings, topic-template vars, OAuth), applied over
+the configuration section the cluster is named after. `cluster` names that
+section and the consumer the caches join. Where a service reads from is a
+deployment's choice, so it is a parameter and not part of the schema.
+
+**Calling it more than once is safe.** The first registration for a cluster
+creates its consumer, and later ones add to it. That holds for the same client
+again and for another client on the same cluster, and a cache two clients list
+is registered once. This is Prague.Kafka's behaviour from 0.12.1
+(nanov/prague.net#141), which the emitted method relies on; before it, a
+second registration for a cluster was silently not consumed. A cache
+registered on two clusters fails at registration, and two caches on one topic
+in one cluster fail when the host starts.
+
+**Consumed members become `[DataCache]` types.** A view is emitted with
+`[DataCache]` so that Prague's generator writes its cache. A table emitted in
+the same run gets the attribute too, unless it already writes
+`[cs: DataCache(...)]`, which is kept as written. A table emitted elsewhere has
+to be a cache there already. A table that is only produced is left as it is.
+
+A client is emitted only from a file the run names. An imported file's client
+is that file's consumer's registration, not this one's.
+
+## Go and Rust
+
+Nothing yet. Their consumers register caches through their own APIs, and a
+client emits no code there.

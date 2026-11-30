@@ -349,10 +349,16 @@ const (
 	// (CACHE009); this reports it at the schema rather than in a consumer's
 	// build.
 	RelationTypeMismatch Code = 335
-	// RelationViewAmbiguous is a view member whose relation's target has
-	// more than one view in the view's file, so which of them the join
-	// names is undecided.
+	// RelationViewAmbiguous is retired and no longer raised: a join is now
+	// the cache a client consumes over the target, which one cache per topic
+	// makes unique. The number stays taken.
 	RelationViewAmbiguous Code = 336
+	// ClientTableReadTwice is one table consumed through two different
+	// members across the clients of one run: one client consumes it as one
+	// view, another as another view or as the table. Clients may share a
+	// cluster, which consumes a topic into one cache, and a join on the type
+	// names one cache.
+	ClientTableReadTwice Code = 350
 	// TopicOutsideTable is `[topic(...)]` anywhere but on a table. The topic
 	// is where a table's rows arrive; a view inherits its table's, and a
 	// record, struct, enum or member has none.
@@ -367,6 +373,32 @@ const (
 	// NamesOutsideEnum is `[names(...)]` anywhere but on an enum, or
 	// `[unlisted]` anywhere but on an arm of an enum that has names.
 	NamesOutsideEnum Code = 340
+	// ClientMemberNotFound is a client member that names nothing in scope.
+	ClientMemberNotFound Code = 341
+	// ClientMemberNotACache is a client member that cannot be a cache: not a
+	// table or a view, a view of a record, or a view that leaves out its
+	// source's key.
+	ClientMemberNotACache Code = 342
+	// ClientTopicTwice is two consumed members of one client over one topic:
+	// two views of one table, a table and its view, or two tables writing one
+	// topic. A cluster consumes a topic into one cache.
+	ClientTopicTwice Code = 343
+	// DuplicateClient is two clients of one name in one namespace, which
+	// would emit one registration class twice.
+	DuplicateClient Code = 344
+	// ClientEmpty is a client that lists nothing.
+	ClientEmpty Code = 345
+	// ClientMemberNoVerb is a client member that says neither `consume` nor
+	// `produce`.
+	ClientMemberNoVerb Code = 346
+	// ClientVerbTwice is one verb written twice on one member line.
+	ClientVerbTwice Code = 347
+	// ClientCannotProduce is `produce` on anything but a table with a key: a
+	// view is a projection a reader selects, and a producer writes the table.
+	ClientCannotProduce Code = 348
+	// ClientMemberTwice is one declaration on two lines of a client. A member
+	// is written once, with every verb it takes.
+	ClientMemberTwice Code = 349
 
 	// AnnotationNotAllowed is an annotation written where the grammar has no
 	// slot for one. An annotation follows what it describes, and there is no

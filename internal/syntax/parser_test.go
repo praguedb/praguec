@@ -826,7 +826,7 @@ revision 1;
 			wantCodes: []diag.Code{diag.UnknownDeclaration},
 			wantMessageHas: []string{
 				"unknown declaration `widget`",
-				"`struct`, `enum`, `record`, `table`, `view`, `union`, `extern` or `import`",
+				"`struct`, `enum`, `record`, `table`, `view`, `union`, `extern`, `client` or `import`",
 			},
 			wantLine: 3, wantCol: 1,
 			wantSpan: underlines("widget"),

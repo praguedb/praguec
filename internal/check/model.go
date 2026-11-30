@@ -71,6 +71,11 @@ type File struct {
 	// Decls are this file's declarations in source order.
 	Decls []*Decl
 
+	// Clients are this file's `client` declarations in source order. They
+	// are not in Decls: a client declares no type, and a backend that emits
+	// types never sees one.
+	Clients []*Client
+
 	byName map[string]*Decl
 	scope  map[string]*Decl
 }
@@ -186,6 +191,10 @@ type Decl struct {
 	// a constructor over its members.
 	Readonly bool
 
+	// Cached is set on a table or view some client lists: the consumer loads
+	// it into a cache, so a backend emits it as one.
+	Cached bool
+
 	// Backing is the integer scalar an enum's `: scalar` named, "" where none
 	// was written. The empty default is int32 everywhere the word is spelled,
 	// so every schema written before widening checks and emits as it did.
@@ -235,6 +244,26 @@ func (m *Member) IsBin() bool {
 		}
 	}
 	return false
+}
+
+// Client is `client BrandReader { consume SlimShow; produce Show; }`: the
+// caches a service loads and the tables it writes. A backend emits the
+// consumed members as the registration that subscribes to each one's topic.
+type Client struct {
+	Name string
+	Doc  string
+	File *File
+
+	// Consumes are the members a `consume` line lists, resolved, in source
+	// order: the caches the service loads. Each is a table, or a view of a
+	// table that selects its key.
+	Consumes []*Decl
+	// Produces are the tables a `produce` line lists, in source order. No
+	// backend emits anything for them yet; the check holds them to tables.
+	Produces []*Decl
+
+	Span     source.Span
+	NameSpan source.Span
 }
 
 // UnionArm is one arm of a union: an arm of its enum, and the payload's type,
@@ -535,11 +564,12 @@ type Relation struct {
 	// Cardinality is derived from the declaring type's key, never declared.
 	Cardinality Cardinality
 
-	// Via is, on a view member, the view of Target that the view's own file
-	// declares, when it declares exactly one: a consumer joins its views to
-	// each other. Nil on a table's member, and when the file has no such
-	// view, in which case the relation joins to Target itself.
-	Via *Decl
+	// Join is the cache this relation joins: the member over Target that a
+	// client consuming this declaration also consumes, a table or a view of
+	// it. Nil when no client consumes both ends, and then a backend emits no
+	// join. It is one per relation because a backend puts the join on the
+	// type, so every client that consumes the declaration agrees on it.
+	Join *Decl
 
 	// Span is the annotation the relation was written as, whole. A relation
 	// that resolved is a fact about the annotation rather than about the name

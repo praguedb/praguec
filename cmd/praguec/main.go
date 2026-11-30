@@ -264,7 +264,7 @@ func compile(name string, args []string, write bool, stdout, stderr io.Writer) i
 	case "rust":
 		written, err = emitRust(*outDir, schema, files, *emitMode == "plain", wantViews)
 	default:
-		written, err = emit(*outDir, schema, decls)
+		written, err = emit(*outDir, schema, decls, res.Targets)
 	}
 	if err != nil {
 		fmt.Fprintln(stderr, "praguec:", err)
@@ -319,11 +319,17 @@ func report(w io.Writer, format diag.Format, res *load.Result, bag *diag.Bag) {
 // the name must not end .g.cs or .generated.cs, the path must not run through
 // obj/, bin/ or Generated/, and the first 500 bytes must not contain
 // "auto-generated". See TestEmittedFilesAreVisibleToTheDownstreamGenerator.
-func emit(dir string, schema *check.Schema, decls map[*check.Decl]bool) ([]string, error) {
+func emit(dir string, schema *check.Schema, decls map[*check.Decl]bool, targets []string) ([]string, error) {
 	var written []string
 	by := make(map[string]string)
 	for _, u := range csharp.Emit(schema) {
-		if !decls[u.Decl] {
+		// A client is the named file's own registration, and never an
+		// imported file's: what an import reads is that file's consumer's.
+		if u.Client != nil {
+			if !slices.Contains(targets, u.Client.File.Path) {
+				continue
+			}
+		} else if !decls[u.Decl] {
 			continue
 		}
 		path := filepath.Join(dir, u.TypeName+".cs")

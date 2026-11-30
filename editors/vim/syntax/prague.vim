@@ -29,7 +29,7 @@ syn match   pragueNamespace   contained "\h[0-9A-Za-z_.]*"
 syn match   pragueKeyword     "\<import\ze\s*\""
 
 " Declarations: shape keyword, then the declared name
-syn match   pragueStructure   "\<\(struct\|record\|table\|enum\|view\|union\)\ze\s\+\h" nextgroup=pragueDeclName skipwhite
+syn match   pragueStructure   "\<\(struct\|record\|table\|enum\|view\|union\|client\)\ze\s\+\h" nextgroup=pragueDeclName skipwhite
 syn match   pragueStorage     "\<extern\ze\s\+\(struct\|record\)\>"
 syn match   pragueDeclName    contained "\h\w*"
 syn match   pragueKeyword     "\(\<\(view\|union\)\s\+\h\w*\s\+\)\@<=of\ze\s\+\h" nextgroup=pragueDeclName skipwhite
@@ -40,6 +40,9 @@ syn match   pragueKeyword     "^\s*\zsalias\ze\s\+\h"
 syn match   pragueKeyword     "^\s*\zskey\ze\(\s\+as\s\)\@!\s\+\h\w*\s*\(?\|<\|(\|\s\h\|=\)"
 syn match   pragueKeyword     "\h\w*\s\+\zsas\ze\s\+\h"
 syn match   pragueBackend     "^\s*\zs\(cs\|go\|rust\)\ze\s\+\""
+" A client's verbs: `consume Name;`, `produce Name;`, `consume, produce Name;`
+syn match   pragueKeyword     "^\s*\zs\(consume\|produce\)\ze\s*\(,\|\s\h\)"
+syn match   pragueKeyword     "\(\<\(consume\|produce\)\s*,\s*\)\@<=\(consume\|produce\)\ze\s\+\h"
 
 " Types: a built-in only where a type can stand -- before `?`, `(`, `<`,
 " `>`, `,`, or the member's name -- so a field called `date` stays a name.
