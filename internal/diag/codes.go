@@ -359,6 +359,10 @@ const (
 	// cluster, which consumes a topic into one cache, and a join on the type
 	// names one cache.
 	ClientTableReadTwice Code = 350
+	// ViewKeyPartMissing is a view that selects a composite key without
+	// every member the key is made of. The key is its parts, so a view that
+	// drops one has an identity it cannot spell.
+	ViewKeyPartMissing Code = 351
 	// TopicOutsideTable is `[topic(...)]` anywhere but on a table. The topic
 	// is where a table's rows arrive; a view inherits its table's, and a
 	// record, struct, enum or member has none.

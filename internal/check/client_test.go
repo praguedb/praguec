@@ -148,3 +148,19 @@ import "shop.prague";
 client Writer { produce Product; produce Listing; }
 `))
 }
+
+// A view that keeps a composite key keeps every part of it: the key is a
+// name over its parts, and the C# tuple is built from them.
+func TestAViewKeepsEveryPartOfACompositeKey(t *testing.T) {
+	ticket := "revision 1;\nnamespace Shop;\n\ntable Ticket { key key = 1 (show_id, seat); int64 show_id = 2; int32 seat = 3; string row = 4; }\n"
+	checkClean(t, map[string]string{"a.prague": ticket + "view SlimTicket of Ticket { key; show_id; seat; }\n"})
+	checkClean(t, map[string]string{"a.prague": ticket + "view NoKey of Ticket { show_id; row; }\n"})
+	for _, view := range []string{
+		"view SlimTicket of Ticket { key; show_id; }\n",
+		"view SlimTicket of Ticket { key; }\n",
+		"view SlimTicket of Ticket { key as id; seat; }\n",
+	} {
+		set, _, bag := checkSet(t, map[string]string{"a.prague": ticket + view})
+		assertCodes(t, set, bag, diag.ViewKeyPartMissing)
+	}
+}

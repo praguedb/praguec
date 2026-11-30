@@ -699,8 +699,50 @@ func (c *checker) expandViews(w *fileWork) {
 		for _, mw := range dw.members {
 			c.expandViewMember(w, dw, mw)
 		}
+		c.checkViewKeyParts(w, dw)
 		c.checkViewTags(w, dw)
 	}
+}
+
+// checkViewKeyParts holds a view that selects a composite key to every part
+// of it. The key is a name over its parts, and a view that keeps the name but
+// drops a part has an identity it cannot spell: C# would build the key's tuple
+// from a member the view does not have.
+func (c *checker) checkViewKeyParts(w *fileWork, dw *declWork) {
+	key := dw.decl.Key
+	if key == nil || len(key.Parts) == 0 {
+		return
+	}
+	// An alias is the member it passes through to: a key part written as an
+	// alias is kept by a view that selects the member, under any name.
+	underlying := func(m *Member) *Member {
+		if m.Aliased != nil {
+			return m.Aliased
+		}
+		return m
+	}
+	selected := map[*Member]bool{}
+	for _, m := range dw.decl.Members {
+		if m.From != nil {
+			selected[underlying(m.From)] = true
+		}
+	}
+	var missing []string
+	for _, part := range key.Parts {
+		if !selected[underlying(part)] {
+			missing = append(missing, "`"+part.Name+"`")
+		}
+	}
+	if len(missing) == 0 {
+		return
+	}
+	parts := make([]string, len(key.Parts))
+	for i, part := range key.Parts {
+		parts[i] = part.Name
+	}
+	w.sink.Raise(diag.ViewKeyPartMissing, key.Span,
+		"`%s` selects the key `%s`, which is (%s), but not %s; a composite key is its parts, so a view that keeps it lists every one",
+		dw.decl.Name, key.Name, strings.Join(parts, ", "), strings.Join(missing, " or "))
 }
 
 func (c *checker) expandViewMember(w *fileWork, dw *declWork, mw *memberWork) {
