@@ -86,5 +86,34 @@ func (l *Lock) Write() (bool, error) {
 	if old, err := os.ReadFile(l.Path); err == nil && bytes.Equal(old, text) {
 		return false, nil
 	}
-	return true, os.WriteFile(l.Path, text, 0o644)
+	return true, writeAtomic(l.Path, text)
+}
+
+// writeAtomic writes text to path through a temporary file beside it and a
+// rename, so a concurrent praguec reading the lock sees the old text or the
+// new one, never a torn write.
+func writeAtomic(path string, text []byte) error {
+	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".tmp-*")
+	if err != nil {
+		return err
+	}
+	tmp := f.Name()
+	if _, err := f.Write(text); err != nil {
+		f.Close()
+		os.Remove(tmp)
+		return err
+	}
+	if err := f.Close(); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	if err := os.Chmod(tmp, 0o644); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	return nil
 }

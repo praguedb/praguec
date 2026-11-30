@@ -163,7 +163,13 @@ directory, keyed by module path and commit. praguec fetches with git at depth 1
 (in full only to find a pseudo-version's commit) and extracts only the
 folder's `*.prague` files, with the repository's `prague.mod` beside them;
 the lock's hash covers exactly those. Authentication, ssh and
-`url.<base>.insteadOf` are git's own.
+`url.<base>.insteadOf` are git's own. Concurrent praguec processes share the
+cache safely, as a parallel build starts them: each repository's fetches and
+extractions run under an OS file lock that the OS releases if the process
+dies, a version is extracted beside the cache and renamed into place, and a
+process that waited for the lock reuses what the holder fetched. A locked
+commit already in the cache is used with no fetch at all. `prague.lock` is
+written whole, through a rename.
 
 **What is generated.** `generate` writes every declaration of the files named
 on the command line, and of what they import whatever each imported file's mode

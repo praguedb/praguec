@@ -43,7 +43,7 @@ func affected(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	errFormat := fl.String("error-format", "gcc", "diagnostic format: gcc, msvs or github-actions")
 	offline, replace := modFlags(fl)
 	if err := fl.Parse(args); err != nil {
-		return exitUsage
+		return parseFailed(err)
 	}
 	ef, ok := diag.ParseFormat(*errFormat)
 	if !ok {

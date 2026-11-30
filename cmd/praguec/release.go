@@ -95,7 +95,10 @@ func modRelease(args []string, stdout, stderr io.Writer) int {
 	force := fl.Bool("force", false, "release a patch where nothing changed")
 	format := fl.String("format", "markdown", "markdown, json or github")
 	tag := fl.Bool("tag", false, "create the annotated tags")
-	if err := fl.Parse(args); err != nil || fl.NArg() > 0 {
+	if err := fl.Parse(args); err != nil {
+		return parseFailed(err)
+	}
+	if fl.NArg() > 0 {
 		return exitUsage
 	}
 	if *levelFlag != "source" && *levelFlag != "wire" {

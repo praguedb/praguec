@@ -146,6 +146,19 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 }
 
+// parseFailed is the exit code for a flag set's Parse error: success for
+// -h and --help, which the flag package reports as flag.ErrHelp once it has
+// printed the flags, and a usage error otherwise.
+func parseFailed(err error) int {
+	if errors.Is(err, flag.ErrHelp) {
+		return exitOK
+	}
+	return exitUsage
+}
+
+// isHelpFlag reports whether arg is a help flag.
+func isHelpFlag(arg string) bool { return arg == "-h" || arg == "--help" || arg == "-help" }
+
 // repeated is a flag that may be given more than once, keeping the order. The
 // order is the whole of what -I means, so it cannot be a set.
 type repeated []string
@@ -182,7 +195,7 @@ func compile(name string, args []string, write bool, stdout, stderr io.Writer) i
 	}
 
 	if err := fs.Parse(args); err != nil {
-		return exitUsage
+		return parseFailed(err)
 	}
 	errFormat, ok := diag.ParseFormat(*format)
 	if !ok {

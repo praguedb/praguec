@@ -251,10 +251,7 @@ func (r *resolver) materialize(req Require) (*Module, error) {
 			if r.opt.Offline {
 				return nil, fmt.Errorf("%s: locked to %s, which is not in the cache, and --offline forbids fetching it: %w", where, short(entry.Commit), ErrNotCached)
 			}
-			commit, d, err := fetch(r.cache, req.Path, req.Ref, "")
-			if err == nil && commit != entry.Commit {
-				commit, d, err = fetch(r.cache, req.Path, req.Ref, entry.Commit)
-			}
+			commit, d, err := fetch(r.cache, req.Path, req.Ref, entry.Commit)
 			if err != nil {
 				return nil, err
 			}
