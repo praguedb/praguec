@@ -444,6 +444,10 @@ func TestCorpusHeaders(t *testing.T) {
 				gh != strings.Replace(wh, "public struct ", "public partial struct ", 1) {
 				t.Errorf("declaration = %q, corpus has %q", got.Head, want.Head)
 			}
+			// [PragueReadOnly] is praguec's for a type a client consumes and
+			// none produces, which examples/prague's clients do; the corpus
+			// predates it.
+			got.Attrs = slices.DeleteFunc(got.Attrs, func(a string) bool { return a == "PragueReadOnly" })
 			if strings.Join(got.Attrs, "\n") != strings.Join(want.Attrs, "\n") {
 				t.Errorf("type attributes =\n%v\ncorpus has\n%v", got.Attrs, want.Attrs)
 			}

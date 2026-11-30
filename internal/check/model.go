@@ -201,6 +201,10 @@ type Decl struct {
 	// it. A backend emits it as a plain record, without its cache machinery.
 	EmbeddedOnly bool
 
+	// Produced is set on a table some client of the run produces. A cached
+	// table no client produces is read-only to the services that load it.
+	Produced bool
+
 	// Backing is the integer scalar an enum's `: scalar` named, "" where none
 	// was written. The empty default is int32 everywhere the word is spelled,
 	// so every schema written before widening checks and emits as it did.

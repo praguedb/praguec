@@ -133,6 +133,15 @@ client lists it, unless the run only embeds it (§4). A schema's own `[cs: DataC
 class, is kept as written instead. A client only decides which of those caches
 a service registers and joins.
 
+**A cache no service writes is `[PragueReadOnly]`.** A consumed view is only
+ever selected from its table, and a consumed table that no client of the run
+produces is written by someone else: only the consumer fills either. C# marks
+both `[PragueReadOnly]`, and Prague's generator writes them no `Add…` or
+`Remove…` methods, the `…AndProduce` ones included. A table some client of the
+run produces, `consume, produce` or another client's `produce`, stays
+writable. A type no client lists is not marked. The attribute is Prague's,
+from Prague.Attributes, so the emitted code needs a Prague that has it.
+
 A client is emitted only from a file the run names. An imported file's client
 is that file's consumer's registration, not this one's.
 

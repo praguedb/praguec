@@ -300,6 +300,15 @@ func isCache(d *check.Decl) bool {
 	return d.Cached || d.Key != nil && !d.EmbeddedOnly && (d.Kind == check.DeclTable || d.Kind == check.DeclView)
 }
 
+// readOnly reports whether d is a cache no service writes to, which Prague's
+// [PragueReadOnly] marks so its generator writes no Add or Remove methods: a
+// view a client consumes, which is only ever selected from its table, or a
+// table a client of the run consumes and none produces. Only the consumer
+// fills it. A type no client lists is not marked, whatever it writes itself.
+func readOnly(d *check.Decl) bool {
+	return d.Cached && (d.Kind == check.DeclView || !d.Produced)
+}
+
 func writeType(b *strings.Builder, d *check.Decl) {
 	writeDoc(b, "", d.Doc)
 	b.WriteString("[MessagePackObject]\n")
@@ -313,6 +322,9 @@ func writeType(b *strings.Builder, d *check.Decl) {
 		// writes it one for a [DataCache] type. A schema's own
 		// [cs: DataCache(...)], a cache class name, is written instead.
 		b.WriteString("[DataCache]\n")
+	}
+	if readOnly(d) {
+		b.WriteString("[PragueReadOnly]\n")
 	}
 	writeAnnotations(b, "", d.Annotations)
 	b.WriteString(modifiers(d))
