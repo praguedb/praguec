@@ -74,7 +74,7 @@ table Ticket {
 }
 
 view SlimShow   of Show   { id; name; }
-view SlimTicket of Ticket { key; show_id; }
+view SlimTicket of Ticket { key; show_id; seat; }
 
 client BoxOffice {
   consume SlimTicket;   // show_id joins SlimShow
