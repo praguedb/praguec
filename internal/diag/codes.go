@@ -373,15 +373,26 @@ const (
 	// table or a view, a view of a record, or a view that leaves out its
 	// source's key.
 	ClientMemberNotACache Code = 342
-	// ClientTopicTwice is two members of one client over one topic: the same
-	// declaration listed twice, two views of one table, or two tables writing
-	// one topic. A cluster consumes a topic into one cache.
+	// ClientTopicTwice is two consumed members of one client over one topic:
+	// two views of one table, a table and its view, or two tables writing one
+	// topic. A cluster consumes a topic into one cache.
 	ClientTopicTwice Code = 343
 	// DuplicateClient is two clients of one name in one namespace, which
 	// would emit one registration class twice.
 	DuplicateClient Code = 344
 	// ClientEmpty is a client that lists nothing.
 	ClientEmpty Code = 345
+	// ClientMemberNoVerb is a client member that says neither `consume` nor
+	// `produce`.
+	ClientMemberNoVerb Code = 346
+	// ClientVerbTwice is one verb written twice on one member line.
+	ClientVerbTwice Code = 347
+	// ClientCannotProduce is `produce` on anything but a table with a key: a
+	// view is a projection a reader selects, and a producer writes the table.
+	ClientCannotProduce Code = 348
+	// ClientMemberTwice is one declaration on two lines of a client. A member
+	// is written once, with every verb it takes.
+	ClientMemberTwice Code = 349
 
 	// AnnotationNotAllowed is an annotation written where the grammar has no
 	// slot for one. An annotation follows what it describes, and there is no

@@ -2,12 +2,14 @@ package check
 
 import (
 	"github.com/praguedb/praguec/internal/diag"
+	"github.com/praguedb/praguec/internal/syntax"
 )
 
-// resolveClients resolves each `client` of the file: every member names a
-// table, or a view of a table that selects its key, in scope the way a type
-// is. Each becomes a cache the consumer loads from the member's topic, and a
-// cluster consumes a topic into one cache, so no two members share one.
+// resolveClients resolves each `client` of the file, every member in scope the
+// way a type is. A consumed member is a table, or a view of a table that
+// selects its key, and becomes a cache the consumer loads from its topic; a
+// cluster consumes a topic into one cache, so no two consumed members share
+// one. A produced member is a table with a key.
 //
 // It runs after resolveTopics has given every view its table's topic.
 func (c *checker) resolveClients(w *fileWork) {
@@ -32,13 +34,15 @@ func (c *checker) resolveClients(w *fileWork) {
 
 		if len(ast.Members) == 0 {
 			w.sink.Raise(diag.ClientEmpty, cl.NameSpan,
-				"client `%s` lists nothing; a client names the tables and views it reads, as in `client %s { SlimShow; }`",
+				"client `%s` lists nothing; a client names the tables and views it reads and writes, as in `client %s { consume SlimShow; }`",
 				cl.Name, cl.Name)
 			continue
 		}
 
-		// Two members over one topic: by the table under them, and by the
-		// topic itself when two tables name the same one.
+		// A member is written once, with every verb it takes.
+		lines := map[*Decl]*syntax.ClientMember{}
+		// Two consumed members over one topic: by the table under them, and
+		// by the topic itself when two tables name the same one.
 		byTable := map[*Decl]*Decl{}
 		byTopic := map[string]*Decl{}
 		for _, m := range ast.Members {
@@ -49,6 +53,23 @@ func (c *checker) resolveClients(w *fileWork) {
 					m.Name.Text)
 				continue
 			}
+			if prev, twice := lines[d]; twice {
+				w.sink.Raise(diag.ClientMemberTwice, m.Name.Span,
+					"`%s` is already listed at %s; write it once, as `%s %s;`",
+					m.Name.Text, w.file.Source.Position(prev.Span.Start), verbs(prev.Consume || m.Consume, prev.Produce || m.Produce), m.Name.Text)
+				continue
+			}
+			lines[d] = m
+			if m.Produce {
+				if why := notProducible(d); why != "" {
+					w.sink.Raise(diag.ClientCannotProduce, m.Name.Span, "`%s` cannot be produced: %s", m.Name.Text, why)
+				} else {
+					cl.Produces = append(cl.Produces, d)
+				}
+			}
+			if !m.Consume {
+				continue
+			}
 			if why := notACache(d); why != "" {
 				w.sink.Raise(diag.ClientMemberNotACache, m.Name.Span,
 					"`%s` cannot be a cache: %s", m.Name.Text, why)
@@ -56,13 +77,9 @@ func (c *checker) resolveClients(w *fileWork) {
 			}
 			table := tableOf(d)
 			if prev, twice := byTable[table]; twice {
-				what := "both read table `" + table.Name + "`"
-				if prev == d {
-					what = "it is listed twice"
-				}
 				w.sink.Raise(diag.ClientTopicTwice, m.Name.Span,
-					"`%s` and `%s` would be two caches on one topic, and a cluster consumes a topic into one cache: %s",
-					prev.Name, d.Name, what)
+					"`%s` and `%s` would be two caches on one topic, and a cluster consumes a topic into one cache: both read table `%s`",
+					prev.Name, d.Name, table.Name)
 				continue
 			}
 			if table.Topic != "" {
@@ -76,9 +93,39 @@ func (c *checker) resolveClients(w *fileWork) {
 			}
 			byTable[table] = d
 			d.Cached = true
-			cl.Members = append(cl.Members, d)
+			cl.Consumes = append(cl.Consumes, d)
 		}
 	}
+}
+
+// verbs spells a member line's verbs in their written order.
+func verbs(consume, produce bool) string {
+	switch {
+	case consume && produce:
+		return "consume, produce"
+	case produce:
+		return "produce"
+	}
+	return "consume"
+}
+
+// notProducible says why d cannot be produced, or "" when it can. A producer
+// writes a table's rows by their key; a view is what a reader selects from
+// them.
+func notProducible(d *Decl) string {
+	switch d.Kind {
+	case DeclTable:
+		if d.Key == nil {
+			return "table `" + d.Name + "` has no key to write its rows by"
+		}
+		return ""
+	case DeclView:
+		if t := tableOf(d); t.Kind == DeclTable {
+			return "it is a view, which a reader selects; produce its table, `" + t.Name + "`"
+		}
+		return "it is a view of record `" + tableOf(d).Name + "`; a client produces tables"
+	}
+	return "it is a " + d.Kind.String() + "; a client produces tables"
 }
 
 // notACache says why d cannot be loaded as a cache, or "" when it can. A cache

@@ -48,7 +48,7 @@ resolves.
 | 7 | [`tag-ownership.md`](protop/tag-ownership.md) | `reserved`, and why single ownership is what makes it safe | you are working on `reserved` or cross-repo skew |
 | 8 | [`enrichment.md`](protop/enrichment.md) | `[header]`, `[from_timestamp]`, members without a tag | you are working on headers or the message timestamp |
 | 9 | [`unions.md`](protop/unions.md) | `union … of Enum`, `extern`, `[bin]`, and the `uuid`, `bytes`, `raw` scalars | you are working on unions, hand-written types or those scalars |
-| 10 | [`clients.md`](protop/clients.md) | `client`: the caches a service loads, and the registration a backend emits for them | you are working on `client` or on cache registration |
+| 10 | [`clients.md`](protop/clients.md) | `client`: what a service consumes and produces, and the cache registration a backend emits | you are working on `client` or on cache registration |
 | TBD | [`versioning.md`](protop/versioning.md) | sketched, not decided: two hashes, per-table versions, `protop.lock` | you are working on versioning or the breaking check |
 
 ## Out of scope

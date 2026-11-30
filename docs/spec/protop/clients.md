@@ -1,44 +1,61 @@
 # 10. Clients
 
-A consuming service declares the views it reads, and then registers each of
-them as a cache by hand: one `AddCache<TCache, TKey, TValue>` line per view,
-with the key type and the cache class spelled out again. A `client` names the
-set once, and the backend writes the registration.
+A service reads some tables and views as caches and writes some tables. A
+consuming service registers each cache by hand: one `AddCache<TCache, TKey,
+TValue>` line per view, with the key type and the cache class spelled out
+again. A `client` names what the service reads and writes once, and the
+backend writes the registration.
 
 ```protop
-/// What the brand reader loads.
-client BrandReader {
-  SlimShow;
-  SlimTicketType;
-  LiveObjectCacheItem;
+/// The back office: it edits shows and live objects.
+client BrandBackoffice {
+  consume SlimTicketType;
+  produce BPShowCacheItem;
+  consume, produce LiveObjectCacheItem;
 }
 ```
 
-Each line is a table or a view, by its name or its namespace-qualified name,
-resolved the way a type is (section 2). A client declares no type and owns no
-tag; it is not in the type namespace, and nothing can name it.
+Each line opens with its verbs, `consume`, `produce`, or both joined by a
+comma in either order, and then names a table or a view, by its name or its
+namespace-qualified name, resolved the way a type is (section 2). A client
+declares no type and owns no tag; it is not in the type namespace, and nothing
+can name it.
 
-## What a member may be
+A line without a verb is `PRAGUEC0346`, and a verb written twice on one line is
+`PRAGUEC0347`. A member is written on one line with every verb it takes:
+listing it again, under the same verb or the other, is `PRAGUEC0349`. An
+unknown name is `PRAGUEC0341`. A client that lists nothing is `PRAGUEC0345`.
+Two clients of one name in one namespace would emit one class: `PRAGUEC0344`.
+
+## consume
 
 **A table, or a view of a table that selects its key.** A cache is keyed by
 identity, and only a table has one. A view has its table's, when it lists the
 key member. A record, a view of a record, a struct, an enum and a union are
-`PRAGUEC0342`, and so is a view that leaves the key out. An unknown name is
-`PRAGUEC0341`. A client that lists nothing is `PRAGUEC0345`.
+`PRAGUEC0342`, and so is a view that leaves the key out.
 
 **One cache per topic.** A cluster consumes a topic into one cache. Two
-members over one table (the same declaration twice, two views of it, or the
-table and a view of it) are `PRAGUEC0343`, and so are two tables that name one
-`[topic]`. The check is within one client. Two clients that list the same
-member are fine: each is a registration, and the runtime registers the cache
-once (below).
+consumed members over one table (two views of it, or the table and a view of
+it) are `PRAGUEC0343`, and so are two tables that name one `[topic]`. The check
+is within one client. Two clients that consume the same member are fine: each
+is a registration, and the runtime registers the cache once (below).
 
-**One client of a name per namespace.** Two would emit one class: `PRAGUEC0344`.
+## produce
+
+**A table with a key.** A producer writes a table's rows by their key. A view
+is what a reader selects from those rows, so producing one is `PRAGUEC0348`,
+whose message names the view's table; so is producing a record, a struct, an
+enum, a union, or a table without a key. `consume, produce` holds the member
+to both rules, so it names a table.
+
+Producing emits nothing yet, in any backend. The line records what the
+service writes, and the check holds it to tables. Two produced tables may
+share a topic: nothing is loaded from them, so no cache conflicts.
 
 ## C#
 
-A client emits a static class `<Name>Client` with one extension method,
-`AddPrague<Name>Caches`:
+A client that consumes emits a static class `<Name>Client` with one extension
+method, `AddPrague<Name>Caches`:
 
 ```csharp
 services.AddPragueBrandReaderCaches();                               // cluster "kafkaCaches"
@@ -46,10 +63,12 @@ services.AddPragueBrandReaderCaches(o => o.BootstrapServers = "...");
 services.AddPragueBrandReaderCaches(cluster: "events");
 ```
 
-It calls Prague.Kafka's `AddKafkaCaches` with one `AddCache` per member. The
-key type is the member's key, or the tuple a composite key is. The cache class
-is the one Prague's generator writes: `[DataCache]`'s name when the declaration
-gives one, else the declaration's name and `Cache`.
+It calls Prague.Kafka's `AddKafkaCaches` with one `AddCache` per consumed
+member. The key type is the member's key, or the tuple a composite key is. The
+cache class is the one Prague's generator writes: `[DataCache]`'s name when
+the declaration gives one, else the declaration's name and `Cache`. A client
+that only produces emits nothing: a registration with no caches would start a
+consumer that reads nothing.
 
 The only options are the broker's. `configure` sets `KafkaCachesOptions`
 (bootstrap servers, client settings, topic-template vars, OAuth), applied over
@@ -66,10 +85,11 @@ second registration for a cluster was silently not consumed. A cache
 registered on two clusters fails at registration, and two caches on one topic
 in one cluster fail when the host starts.
 
-**Members become `[DataCache]` types.** A view is emitted with `[DataCache]` so
-that Prague's generator writes its cache. A table emitted in the same run gets
-the attribute too, unless it already writes `[cs: DataCache(...)]`, which is
-kept as written. A table emitted elsewhere has to be a cache there already.
+**Consumed members become `[DataCache]` types.** A view is emitted with
+`[DataCache]` so that Prague's generator writes its cache. A table emitted in
+the same run gets the attribute too, unless it already writes
+`[cs: DataCache(...)]`, which is kept as written. A table emitted elsewhere has
+to be a cache there already. A table that is only produced is left as it is.
 
 A client is emitted only from a file the run names. An imported file's client
 is that file's consumer's registration, not this one's.

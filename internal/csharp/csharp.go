@@ -67,6 +67,9 @@ func Emit(s *check.Schema) []Unit {
 			})
 		}
 		for _, cl := range f.Clients {
+			if len(cl.Consumes) == 0 {
+				continue // it only produces, and producing emits nothing yet
+			}
 			units = append(units, Unit{
 				Client:    cl,
 				Namespace: f.Namespace,

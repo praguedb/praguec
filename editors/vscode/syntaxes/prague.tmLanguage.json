@@ -273,6 +273,7 @@
       "endCaptures": { "0": { "name": "punctuation.section.block.end.prague" } },
       "patterns": [
         { "include": "#comments" },
+        { "name": "keyword.other.client-verb.prague", "match": "\\b(consume|produce)\\b(?=\\s*(,|\\s+[A-Za-z_]))" },
         { "name": "entity.name.type.prague", "match": "\\b[A-Za-z_][A-Za-z0-9_]*\\b" },
         { "include": "#punctuation" }
       ]

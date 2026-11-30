@@ -56,7 +56,7 @@ func EmitClient(cl *check.Client) string {
 	fmt.Fprintf(&b, "        string cluster = %s.DefaultConfigsSectionName)\n", kafkaDI)
 	fmt.Fprintf(&b, "        => %s.AddKafkaCaches(services, cluster, configure ?? (static _ => { }), static b =>\n", kafkaDI)
 	b.WriteString("        {\n")
-	for _, d := range cl.Members {
+	for _, d := range cl.Consumes {
 		fmt.Fprintf(&b, "            b.AddCache<%s, %s, %s>();\n", cacheClass(d), keyType(d), qualified(d))
 	}
 	b.WriteString("        });\n")
@@ -66,8 +66,8 @@ func EmitClient(cl *check.Client) string {
 
 // cacheList names the client's members for its doc comment.
 func cacheList(cl *check.Client) string {
-	names := make([]string, len(cl.Members))
-	for i, d := range cl.Members {
+	names := make([]string, len(cl.Consumes))
+	for i, d := range cl.Consumes {
 		names[i] = see(d.Name)
 	}
 	switch len(names) {

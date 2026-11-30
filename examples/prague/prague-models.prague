@@ -352,15 +352,26 @@ view SlimTicketType of BPTicketTypeCacheItem
 }
 
 // BrandReader is what a brand reader service loads. A client declares no type:
-// it names the caches one service consumes, and the C# backend emits
-// BrandReaderClient.AddPragueBrandReaderCaches, one AddCache per member, on a
-// cluster the call site chooses (section 10). SlimShow and SlimTicketType
-// already write their own [cs: DataCache(...)], which the registration reads
-// for the cache class.
+// it names what one service reads and writes, and the C# backend emits
+// BrandReaderClient.AddPragueBrandReaderCaches, one AddCache per `consume`
+// line, on a cluster the call site chooses (section 10). SlimShow and
+// SlimTicketType already write their own [cs: DataCache(...)], which the
+// registration reads for the cache class.
 
 /// The shows and ticket types a brand page reads, and the live objects.
 client BrandReader {
-  SlimShow;
-  SlimTicketType;
-  LiveObjectCacheItem;
+  consume SlimShow;
+  consume SlimTicketType;
+  consume LiveObjectCacheItem;
+}
+
+// BrandBackoffice writes shows and live objects, and reads ticket types. A
+// `produce` line names a table, never a view, and emits nothing yet; the C#
+// registration holds the two consumed caches.
+
+/// The back office: it edits shows and live objects.
+client BrandBackoffice {
+  consume SlimTicketType;
+  produce BPShowCacheItem;
+  consume, produce LiveObjectCacheItem;
 }

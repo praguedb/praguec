@@ -246,17 +246,21 @@ func (m *Member) IsBin() bool {
 	return false
 }
 
-// Client is `client BrandReader { SlimShow; Venue; }`: the caches a consuming
-// service loads, one per member. A backend emits it as the registration that
-// subscribes to each member's topic.
+// Client is `client BrandReader { consume SlimShow; produce Show; }`: the
+// caches a service loads and the tables it writes. A backend emits the
+// consumed members as the registration that subscribes to each one's topic.
 type Client struct {
 	Name string
 	Doc  string
 	File *File
 
-	// Members are the tables and views listed, resolved, in source order.
-	// Each is a table, or a view of a table that selects its key.
-	Members []*Decl
+	// Consumes are the members a `consume` line lists, resolved, in source
+	// order: the caches the service loads. Each is a table, or a view of a
+	// table that selects its key.
+	Consumes []*Decl
+	// Produces are the tables a `produce` line lists, in source order. No
+	// backend emits anything for them yet; the check holds them to tables.
+	Produces []*Decl
 
 	Span     source.Span
 	NameSpan source.Span

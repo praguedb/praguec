@@ -155,9 +155,11 @@ construction: a producer holds the table, so nothing narrow is ever written.
 
 ## client
 
-A protop declaration listing the tables and views a consuming service loads as
-caches, one cache per topic. It declares no type. A backend emits it as the
-registration for those caches; in C#, `AddPrague<Name>Caches`.
+A protop declaration listing what one service reads and writes: each line
+`consume`s a table or view, `produce`s a table, or both. It declares no type.
+A backend emits the consumed lines as the registration for those caches, one
+cache per topic; in C#, `AddPrague<Name>Caches`. A produced line emits
+nothing yet.
 
 ## cluster
 

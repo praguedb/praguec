@@ -40,6 +40,9 @@ syn match   pragueKeyword     "^\s*\zsalias\ze\s\+\h"
 syn match   pragueKeyword     "^\s*\zskey\ze\(\s\+as\s\)\@!\s\+\h\w*\s*\(?\|<\|(\|\s\h\|=\)"
 syn match   pragueKeyword     "\h\w*\s\+\zsas\ze\s\+\h"
 syn match   pragueBackend     "^\s*\zs\(cs\|go\|rust\)\ze\s\+\""
+" A client's verbs: `consume Name;`, `produce Name;`, `consume, produce Name;`
+syn match   pragueKeyword     "^\s*\zs\(consume\|produce\)\ze\s*\(,\|\s\h\)"
+syn match   pragueKeyword     "\(\<\(consume\|produce\)\s*,\s*\)\@<=\(consume\|produce\)\ze\s\+\h"
 
 " Types: a built-in only where a type can stand -- before `?`, `(`, `<`,
 " `>`, `,`, or the member's name -- so a field called `date` stays a name.

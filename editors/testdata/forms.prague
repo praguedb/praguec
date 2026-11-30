@@ -40,6 +40,6 @@ view SlimTicketType of TicketType {
 }
 
 client Storefront {
-  SlimTicketType;
-  Acme.Models.TicketType;
+  consume SlimTicketType;
+  consume, produce Acme.Models.TicketType;
 }

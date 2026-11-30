@@ -1472,8 +1472,9 @@ func (p *parser) parseUnion() *Union {
 	return u
 }
 
-// parseClient reads `client BrandReader { SlimShow; Contracts.Venue; }`: a
-// name, then one table or view per line, each a name or a qualified name.
+// parseClient reads `client BrandReader { consume SlimShow; produce Show; }`: a
+// name, then one member per line, each its verbs and then a name or a
+// qualified name.
 func (p *parser) parseClient() *Client {
 	kw := p.next()
 	c := &Client{Span: kw.Span}
@@ -1491,8 +1492,18 @@ func (p *parser) parseClient() *Client {
 	for !p.at(KindRBrace) && !p.at(KindEOF) {
 		tok := p.peek()
 		if tok.Kind != KindIdent {
-			p.raiseMemberStart(tok, "a client member")
+			p.raiseMemberStart(tok, "`consume` or `produce`")
 			p.next()
+			p.recoverStmt()
+			continue
+		}
+		m := &ClientMember{Span: tok.Span}
+		if !p.parseClientVerbs(m) {
+			p.recoverStmt()
+			continue
+		}
+		if !p.at(KindIdent) {
+			p.raiseMemberStart(p.peek(), "a table or view")
 			p.recoverStmt()
 			continue
 		}
@@ -1502,7 +1513,7 @@ func (p *parser) parseClient() *Client {
 			part := p.identOf(p.next())
 			member = Ident{Text: member.Text + "." + part.Text, Span: member.Span.To(part.Span)}
 		}
-		m := &ClientMember{Name: member, Span: member.Span}
+		m.Name = member
 		semi, ok := p.expect(KindSemi)
 		if !ok {
 			p.recoverStmt()
@@ -1515,6 +1526,46 @@ func (p *parser) parseClient() *Client {
 		c.Span = c.Span.To(closing.Span)
 	}
 	return c
+}
+
+// parseClientVerbs reads the verbs that open a client member, `consume`,
+// `produce` or both joined by a comma, into m. A line without one is
+// reported, and false says to skip it.
+func (p *parser) parseClientVerbs(m *ClientMember) bool {
+	first := p.peek()
+	if name := p.text(first); !p.isClientVerb(first) {
+		p.bag.Raise(diag.ClientMemberNoVerb, first.Span,
+			"`%s` says neither `consume` nor `produce`; write `consume %s;` for a cache the service reads, `produce %s;` for a table it writes, or `consume, produce %s;` for both",
+			name, name, name, name)
+		return false
+	}
+	for {
+		verb := p.next()
+		seen := &m.Consume
+		if p.text(verb) == "produce" {
+			seen = &m.Produce
+		}
+		if *seen {
+			p.bag.Raise(diag.ClientVerbTwice, verb.Span, "`%s` is already written on this line", p.text(verb))
+		}
+		*seen = true
+		if !p.at(KindComma) {
+			return true
+		}
+		p.next()
+		if next := p.peek(); !p.isClientVerb(next) {
+			p.raiseMemberStart(next, "`consume` or `produce` after the comma")
+			return false
+		}
+	}
+}
+
+func (p *parser) isClientVerb(t Token) bool {
+	if t.Kind != KindIdent {
+		return false
+	}
+	text := p.text(t)
+	return text == "consume" || text == "produce"
 }
 
 // parseExtern reads `extern struct X;` or `extern record X { cs "..."; go

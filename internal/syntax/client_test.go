@@ -11,8 +11,9 @@ func TestClientParsesItsMembers(t *testing.T) {
 namespace Shop;
 
 client Storefront {
-  SlimProduct;
-  Contracts.Offer;
+  consume SlimProduct;
+  consume, produce Contracts.Offer;
+  produce Price;
 }
 `)
 	if len(file.Decls) != 1 {
@@ -25,12 +26,22 @@ client Storefront {
 	if c.Name.Text != "Storefront" {
 		t.Errorf("name: got %q", c.Name.Text)
 	}
-	var got []string
-	for _, m := range c.Members {
-		got = append(got, m.Name.Text)
+	type line struct {
+		name             string
+		consume, produce bool
 	}
-	if len(got) != 2 || got[0] != "SlimProduct" || got[1] != "Contracts.Offer" {
-		t.Errorf("members: got %q, want [SlimProduct Contracts.Offer]", got)
+	var got []line
+	for _, m := range c.Members {
+		got = append(got, line{m.Name.Text, m.Consume, m.Produce})
+	}
+	want := []line{{"SlimProduct", true, false}, {"Contracts.Offer", true, true}, {"Price", false, true}}
+	if len(got) != len(want) {
+		t.Fatalf("members: got %+v, want %+v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("member %d: got %+v, want %+v", i, got[i], want[i])
+		}
 	}
 }
 
@@ -41,10 +52,10 @@ func TestClientRecoversFromABadMember(t *testing.T) {
 namespace Shop;
 
 client Storefront {
-  SlimProduct
-  Offer;
+  consume SlimProduct
+  consume Offer;
   42;
-  Price;
+  consume Price;
 }
 `)
 	if !bag.HasErrors() {
@@ -58,5 +69,36 @@ client Storefront {
 	c := file.Decls[0].(*Client)
 	if n := len(c.Members); n == 0 || c.Members[n-1].Name.Text != "Price" {
 		t.Errorf("the member after the errors was lost: %+v", c.Members)
+	}
+}
+
+func TestClientVerbDiagnostics(t *testing.T) {
+	cases := []struct {
+		name string
+		body string
+		want diag.Code
+	}{
+		{"no verb", "Offer;", diag.ClientMemberNoVerb},
+		{"a verb twice", "consume, consume Offer;", diag.ClientVerbTwice},
+		{"a comma and no verb", "consume, Offer;", diag.UnexpectedToken},
+		{"a verb and no member", "consume;", diag.UnexpectedToken},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f, _, bag := parse(t, "revision 1;\nnamespace Shop;\n\nclient C {\n  "+tc.body+"\n  consume Price;\n}\n")
+			all := bag.All()
+			if len(all) != 1 || all[0].Code != tc.want {
+				t.Errorf("want one %s, got:\n%s", tc.want, diag.RenderAll(f, bag))
+			}
+		})
+	}
+}
+
+// Either order of the two verbs is the same line.
+func TestClientVerbsInEitherOrder(t *testing.T) {
+	_, file := parseClean(t, "revision 1;\nnamespace Shop;\n\nclient C { produce, consume Offer; }\n")
+	m := file.Decls[0].(*Client).Members[0]
+	if !m.Consume || !m.Produce {
+		t.Errorf("got consume=%v produce=%v, want both", m.Consume, m.Produce)
 	}
 }

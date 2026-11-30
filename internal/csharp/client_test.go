@@ -37,9 +37,13 @@ view SlimProduct of Product {
 }
 
 client Storefront {
-  SlimProduct;
-  Offer;
-  Zone;
+  consume SlimProduct;
+  consume, produce Offer;
+  consume Zone;
+}
+
+client Writer {
+  produce Product;
 }
 `
 
@@ -51,6 +55,14 @@ func clientUnits(t *testing.T) map[string]Unit {
 		by[u.TypeName] = u
 	}
 	return by
+}
+
+// A client that only produces emits nothing: producing has no emission yet,
+// and a registration with no caches would start a consumer that reads nothing.
+func TestAProduceOnlyClientEmitsNothing(t *testing.T) {
+	if u, ok := clientUnits(t)["WriterClient"]; ok {
+		t.Errorf("WriterClient emitted:\n%s", u.Source)
+	}
 }
 
 func TestClientEmitsOneRegistrationPerMember(t *testing.T) {
@@ -94,7 +106,7 @@ func TestClientMarksItsMembersAsCaches(t *testing.T) {
 		t.Errorf("Offer: its own DataCache must be the only one:\n%s", offer)
 	}
 	if p := units["Product"].Source; strings.Contains(p, "[DataCache]") || strings.Contains(p, "[DataCache(") {
-		t.Errorf("Product is not listed and must not be a cache:\n%s", units["Product"].Source)
+		t.Errorf("Product is only produced and must not be a cache:\n%s", units["Product"].Source)
 	}
 }
 
