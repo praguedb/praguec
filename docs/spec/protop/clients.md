@@ -10,7 +10,7 @@ set once, and the backend writes the registration.
 client BrandReader {
   SlimShow;
   SlimTicketType;
-  Contracts.Venue;
+  LiveObjectCacheItem;
 }
 ```
 

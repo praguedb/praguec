@@ -289,6 +289,8 @@ func exampleDeclarations(t *testing.T) map[string]exampleDecl {
 				name, kind = d.Name.Text, "view"
 			case *syntax.Enum:
 				name, kind = d.Name.Text, "enum"
+			case *syntax.Client:
+				continue // declares no type and owns no tag
 			default:
 				t.Fatalf("%s declares a %T, which this census does not know how to read", e.Name(), d)
 			}
