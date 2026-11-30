@@ -294,6 +294,12 @@ func writeDoc(b *strings.Builder, indent, text string) {
 	}
 }
 
+// isCache reports whether d is a Prague cache: a keyed table or view, or one a
+// client consumes.
+func isCache(d *check.Decl) bool {
+	return d.Cached || d.Key != nil && (d.Kind == check.DeclTable || d.Kind == check.DeclView)
+}
+
 func writeType(b *strings.Builder, d *check.Decl) {
 	writeDoc(b, "", d.Doc)
 	b.WriteString("[MessagePackObject]\n")
@@ -302,9 +308,10 @@ func writeType(b *strings.Builder, d *check.Decl) {
 		// name holds no quote or backslash, so it is a C# literal as written.
 		fmt.Fprintf(b, "[DataCacheTopic(%q)]\n", d.Topic)
 	}
-	if d.Cached && !hasDataCache(d) {
-		// A client lists it: the consumer loads it into a cache, and
-		// Prague's generator writes that cache for a [DataCache] type.
+	if isCache(d) && !hasDataCache(d) {
+		// Every keyed table and view is a cache, and Prague's generator
+		// writes it one for a [DataCache] type. A schema's own
+		// [cs: DataCache(...)], a cache class name, is written instead.
 		b.WriteString("[DataCache]\n")
 	}
 	writeAnnotations(b, "", d.Annotations)

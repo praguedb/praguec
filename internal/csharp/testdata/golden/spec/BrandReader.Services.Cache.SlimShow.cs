@@ -7,6 +7,7 @@ using Prague.Core;
 namespace BrandReader.Services.Cache;
 
 [MessagePackObject]
+[DataCache]
 public sealed partial class SlimShow
 {
     [Key(0)]

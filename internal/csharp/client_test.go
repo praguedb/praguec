@@ -91,7 +91,7 @@ func TestClientEmitsOneRegistrationPerMember(t *testing.T) {
 
 // A listed declaration is a [DataCache] type, and one that already writes the
 // attribute keeps its own rather than gaining a second.
-func TestClientMarksItsMembersAsCaches(t *testing.T) {
+func TestEveryKeyedTypeIsACache(t *testing.T) {
 	units := clientUnits(t)
 	for _, name := range []string{"SlimProduct", "Zone"} {
 		if n := strings.Count(units[name].Source, "[DataCache]\n"); n != 1 {
@@ -105,8 +105,9 @@ func TestClientMarksItsMembersAsCaches(t *testing.T) {
 	if strings.Contains(offer, "[DataCache]\n") || strings.Count(offer, "[DataCache(") != 1 {
 		t.Errorf("Offer: its own DataCache must be the only one:\n%s", offer)
 	}
-	if p := units["Product"].Source; strings.Contains(p, "[DataCache]") || strings.Contains(p, "[DataCache(") {
-		t.Errorf("Product is only produced and must not be a cache:\n%s", units["Product"].Source)
+	// A keyed table is a cache whether or not a client lists it.
+	if n := strings.Count(units["Product"].Source, "[DataCache]\n"); n != 1 {
+		t.Errorf("Product: [DataCache] written %d times:\n%s", n, units["Product"].Source)
 	}
 }
 
