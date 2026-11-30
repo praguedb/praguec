@@ -127,11 +127,11 @@ second registration for a cluster was silently not consumed. A cache
 registered on two clusters fails at registration, and two caches on one topic
 in one cluster fail when the host starts.
 
-**Consumed members become `[DataCache]` types.** A view is emitted with
-`[DataCache]` so that Prague's generator writes its cache. A table emitted in
-the same run gets the attribute too, unless it already writes
-`[cs: DataCache(...)]`, which is kept as written. A table emitted elsewhere has
-to be a cache there already. A table that is only produced is left as it is.
+**Every keyed table and view is a `[DataCache]` type.** C# writes
+`[DataCache]` on it, so Prague's generator writes its cache, whether or not a
+client lists it. A schema's own `[cs: DataCache(...)]`, which names the cache
+class, is kept as written instead. A client only decides which of those caches
+a service registers and joins.
 
 A client is emitted only from a file the run names. An imported file's client
 is that file's consumer's registration, not this one's.

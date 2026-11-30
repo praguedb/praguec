@@ -1103,7 +1103,9 @@ func TestSection1AnnotatesOnlyWhatThePinCarries(t *testing.T) {
 	}
 	seen := map[csAnnotation]bool{}
 	for _, a := range got {
-		if n := attributeName(a.text); slices.Contains(emits, n) {
+		// [DataCache] is the exception: praguec writes its own only where the
+		// schema writes none, so a cache class name stands in for it.
+		if n := attributeName(a.text); n != "DataCache" && slices.Contains(emits, n) {
 			t.Errorf("section 1 writes %s and praguec emits [%s] on its own; "+
 				"the two land in the same attribute list and C# rejects the duplicate (CS0579), "+
 				"so this is not a form the block can carry however the pin writes it", a, n)
