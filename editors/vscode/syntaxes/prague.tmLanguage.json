@@ -1,0 +1,332 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "prague",
+  "scopeName": "source.prague",
+  "fileTypes": ["prague"],
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#annotation" },
+    { "include": "#revision" },
+    { "include": "#namespace" },
+    { "include": "#import" },
+    { "include": "#extern" },
+    { "include": "#enum" },
+    { "include": "#union" },
+    { "include": "#view" },
+    { "include": "#shape" },
+    { "include": "#strings" },
+    { "include": "#numbers" },
+    { "include": "#punctuation" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.documentation.prague",
+          "match": "(///)(?!/).*$",
+          "captures": { "1": { "name": "punctuation.definition.comment.prague" } }
+        },
+        {
+          "name": "comment.line.double-slash.prague",
+          "match": "(//).*$",
+          "captures": { "1": { "name": "punctuation.definition.comment.prague" } }
+        },
+        {
+          "name": "comment.block.documentation.prague",
+          "begin": "/\\*\\*(?![*/])",
+          "end": "\\*/",
+          "beginCaptures": { "0": { "name": "punctuation.definition.comment.begin.prague" } },
+          "endCaptures": { "0": { "name": "punctuation.definition.comment.end.prague" } }
+        },
+        {
+          "name": "comment.block.prague",
+          "begin": "/\\*",
+          "end": "\\*/",
+          "beginCaptures": { "0": { "name": "punctuation.definition.comment.begin.prague" } },
+          "endCaptures": { "0": { "name": "punctuation.definition.comment.end.prague" } }
+        }
+      ]
+    },
+
+    "strings": {
+      "name": "string.quoted.double.prague",
+      "begin": "\"",
+      "end": "\"|$",
+      "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.prague" } },
+      "endCaptures": { "0": { "name": "punctuation.definition.string.end.prague" } },
+      "patterns": [{ "name": "constant.character.escape.prague", "match": "\\\\." }]
+    },
+
+    "numbers": {
+      "name": "constant.numeric.integer.prague",
+      "match": "\\b[0-9]+\\b"
+    },
+
+    "punctuation": {
+      "patterns": [
+        { "name": "keyword.operator.range.prague", "match": "\\.\\." },
+        { "name": "keyword.operator.optional.prague", "match": "\\?" },
+        { "name": "keyword.operator.assignment.prague", "match": "=" },
+        { "name": "punctuation.terminator.prague", "match": ";" },
+        { "name": "punctuation.separator.comma.prague", "match": "," },
+        { "name": "punctuation.accessor.prague", "match": "\\." },
+        { "name": "punctuation.separator.colon.prague", "match": ":" },
+        { "name": "punctuation.section.block.begin.prague", "match": "\\{" },
+        { "name": "punctuation.section.parens.begin.prague", "match": "\\(" },
+        { "name": "punctuation.section.parens.end.prague", "match": "\\)" }
+      ]
+    },
+
+    "revision": {
+      "match": "\\b(revision)\\s+([0-9]+)",
+      "captures": {
+        "1": { "name": "keyword.other.revision.prague" },
+        "2": { "name": "constant.numeric.integer.prague" }
+      }
+    },
+
+    "namespace": {
+      "match": "\\b(namespace)\\s+([A-Za-z_][A-Za-z0-9_.]*)",
+      "captures": {
+        "1": { "name": "keyword.other.namespace.prague" },
+        "2": { "name": "entity.name.namespace.prague" }
+      }
+    },
+
+    "import": {
+      "match": "\\b(import)\\b",
+      "captures": { "1": { "name": "keyword.control.import.prague" } }
+    },
+
+    "annotation": {
+      "comment": "Square brackets do one job in Prague: annotations. A backend prefix (cs:, go:, rust:) passes its text through untouched; anything without a prefix is prague's own closed set.",
+      "name": "meta.annotation.prague",
+      "begin": "\\[",
+      "end": "\\]",
+      "beginCaptures": { "0": { "name": "punctuation.definition.annotation.begin.prague" } },
+      "endCaptures": { "0": { "name": "punctuation.definition.annotation.end.prague" } },
+      "patterns": [
+        {
+          "name": "meta.annotation.passthrough.prague",
+          "begin": "\\G\\s*(cs|go|rust)\\s*(:)",
+          "end": "(?=\\])",
+          "beginCaptures": {
+            "1": { "name": "entity.name.namespace.backend.prague" },
+            "2": { "name": "punctuation.separator.colon.prague" }
+          },
+          "patterns": [{ "include": "#passthrough" }]
+        },
+        {
+          "match": "\\G\\s*(references|header|from_timestamp|keep_case|index|unique|topic|names|unlisted|readonly|array|default|bin)\\b",
+          "captures": { "1": { "name": "support.function.annotation.prague" } }
+        },
+        {
+          "match": "\\G\\s*([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": { "1": { "name": "entity.name.function.annotation.prague" } }
+        },
+        { "include": "#strings" },
+        { "include": "#numbers" },
+        { "include": "#punctuation" },
+        {
+          "match": "(?<=references\\()\\s*([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": { "1": { "name": "entity.name.type.prague" } }
+        },
+        { "name": "variable.parameter.prague", "match": "\\b[A-Za-z_][A-Za-z0-9_]*\\b" }
+      ]
+    },
+
+    "passthrough": {
+      "patterns": [
+        { "include": "#strings" },
+        {
+          "begin": "\\[",
+          "end": "\\]",
+          "patterns": [{ "include": "#passthrough" }]
+        },
+        { "name": "constant.numeric.prague", "match": "\\b[0-9]+(?:\\.[0-9]+)?\\b" },
+        { "name": "keyword.other.passthrough.prague", "match": "\\b(nameof|typeof|new|true|false|null)\\b" },
+        { "name": "entity.name.type.passthrough.prague", "match": "\\b[A-Z][A-Za-z0-9_]*\\b" }
+      ]
+    },
+
+    "builtin-type": {
+      "comment": "Kept in step with scalarTypes and collectionTypes in internal/syntax/parser.go; grammar_test.go fails when they drift.",
+      "name": "storage.type.builtin.prague",
+      "match": "\\b(int8|int16|int32|int64|uint8|uint16|uint32|uint64|string|double|bool|uuid|bytes|raw|timestamp|date|decimal)\\b"
+    },
+
+    "generic": {
+      "name": "meta.type.generic.prague",
+      "begin": "\\b(list|map)\\s*(<)",
+      "end": ">",
+      "beginCaptures": {
+        "1": { "name": "storage.type.collection.prague" },
+        "2": { "name": "punctuation.definition.typeparameters.begin.prague" }
+      },
+      "endCaptures": { "0": { "name": "punctuation.definition.typeparameters.end.prague" } },
+      "patterns": [
+        { "include": "#generic" },
+        { "include": "#builtin-type" },
+        { "include": "#punctuation" },
+        { "name": "entity.name.type.prague", "match": "\\b[A-Za-z_][A-Za-z0-9_]*\\b" }
+      ]
+    },
+
+    "type": {
+      "comment": "A word is a type when what follows it can only follow a type: `?`, `(` (decimal(4)), or the member's name.",
+      "patterns": [
+        { "include": "#generic" },
+        {
+          "match": "\\b(int8|int16|int32|int64|uint8|uint16|uint32|uint64|string|double|bool|uuid|bytes|raw|timestamp|date|decimal)\\b(?=\\s*[?(]|\\s+[A-Za-z_])",
+          "captures": { "1": { "name": "storage.type.builtin.prague" } }
+        },
+        {
+          "match": "\\b([A-Za-z_][A-Za-z0-9_]*)\\b(?=\\s*\\?|\\s+[A-Za-z_])",
+          "captures": { "1": { "name": "entity.name.type.prague" } }
+        }
+      ]
+    },
+
+    "members": {
+      "patterns": [
+        { "include": "#comments" },
+        { "include": "#annotation" },
+        {
+          "match": "^\\s*(reserved)\\b",
+          "captures": { "1": { "name": "keyword.other.reserved.prague" } }
+        },
+        {
+          "match": "^\\s*(alias)\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*(=)\\s*([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "keyword.other.alias.prague" },
+            "2": { "name": "variable.other.property.prague" },
+            "3": { "name": "keyword.operator.assignment.prague" },
+            "4": { "name": "variable.other.property.prague" }
+          }
+        },
+        {
+          "match": "\\b([A-Za-z_][A-Za-z0-9_]*)\\s+(as)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "variable.other.property.prague" },
+            "2": { "name": "keyword.other.as.prague" },
+            "3": { "name": "variable.other.property.prague" }
+          }
+        },
+        {
+          "comment": "key key = 1 (a, b); -- the construct, then a member named key",
+          "match": "^\\s*(key)\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*(?==)",
+          "captures": {
+            "1": { "name": "keyword.other.key.prague" },
+            "2": { "name": "variable.other.property.prague" }
+          }
+        },
+        {
+          "match": "^\\s*(key)(?=\\s+[A-Za-z_])(?!\\s+as\\b)",
+          "captures": { "1": { "name": "keyword.other.key.prague" } }
+        },
+        { "include": "#type" },
+        {
+          "match": "\\b([A-Za-z_][A-Za-z0-9_]*)\\b",
+          "captures": { "1": { "name": "variable.other.property.prague" } }
+        },
+        { "include": "#strings" },
+        { "include": "#numbers" },
+        { "include": "#punctuation" }
+      ]
+    },
+
+    "shape": {
+      "name": "meta.declaration.prague",
+      "begin": "\\b(struct|record|table)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+      "end": "\\}",
+      "beginCaptures": {
+        "1": { "name": "storage.type.$1.prague" },
+        "2": { "name": "entity.name.type.prague" }
+      },
+      "endCaptures": { "0": { "name": "punctuation.section.block.end.prague" } },
+      "patterns": [{ "include": "#members" }]
+    },
+
+    "view": {
+      "name": "meta.declaration.view.prague",
+      "begin": "\\b(view)\\s+([A-Za-z_][A-Za-z0-9_]*)\\s+(of)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+      "end": "\\}",
+      "beginCaptures": {
+        "1": { "name": "storage.type.view.prague" },
+        "2": { "name": "entity.name.type.prague" },
+        "3": { "name": "keyword.other.of.prague" },
+        "4": { "name": "entity.name.type.prague" }
+      },
+      "endCaptures": { "0": { "name": "punctuation.section.block.end.prague" } },
+      "patterns": [{ "include": "#members" }]
+    },
+
+    "enum": {
+      "name": "meta.declaration.enum.prague",
+      "begin": "\\b(enum)\\s+([A-Za-z_][A-Za-z0-9_]*)(?:\\s*(:)\\s*([A-Za-z_][A-Za-z0-9_]*))?",
+      "end": "\\}",
+      "beginCaptures": {
+        "1": { "name": "storage.type.enum.prague" },
+        "2": { "name": "entity.name.type.enum.prague" },
+        "3": { "name": "punctuation.separator.colon.prague" },
+        "4": { "name": "storage.type.builtin.prague" }
+      },
+      "endCaptures": { "0": { "name": "punctuation.section.block.end.prague" } },
+      "patterns": [
+        { "include": "#comments" },
+        { "include": "#annotation" },
+        { "name": "variable.other.enummember.prague", "match": "\\b[A-Za-z_][A-Za-z0-9_]*\\b" },
+        { "include": "#numbers" },
+        { "include": "#punctuation" }
+      ]
+    },
+
+    "union": {
+      "name": "meta.declaration.union.prague",
+      "begin": "\\b(union)\\s+([A-Za-z_][A-Za-z0-9_]*)\\s+(of)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+      "end": "\\}",
+      "beginCaptures": {
+        "1": { "name": "storage.type.union.prague" },
+        "2": { "name": "entity.name.type.prague" },
+        "3": { "name": "keyword.other.of.prague" },
+        "4": { "name": "entity.name.type.enum.prague" }
+      },
+      "endCaptures": { "0": { "name": "punctuation.section.block.end.prague" } },
+      "patterns": [
+        { "include": "#comments" },
+        { "include": "#annotation" },
+        {
+          "comment": "An arm: the enum's member, then its payload type, if any.",
+          "match": "^\\s*([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": { "1": { "name": "variable.other.enummember.prague" } }
+        },
+        { "include": "#generic" },
+        { "include": "#builtin-type" },
+        { "name": "entity.name.type.prague", "match": "\\b[A-Za-z_][A-Za-z0-9_]*\\b" },
+        { "include": "#punctuation" }
+      ]
+    },
+
+    "extern": {
+      "name": "meta.declaration.extern.prague",
+      "begin": "\\b(extern)\\s+(struct|record)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+      "end": "\\}",
+      "beginCaptures": {
+        "1": { "name": "storage.modifier.extern.prague" },
+        "2": { "name": "storage.type.$2.prague" },
+        "3": { "name": "entity.name.type.prague" }
+      },
+      "endCaptures": { "0": { "name": "punctuation.section.block.end.prague" } },
+      "patterns": [
+        { "include": "#comments" },
+        { "include": "#annotation" },
+        {
+          "match": "^\\s*(cs|go|rust)\\b",
+          "captures": { "1": { "name": "entity.name.namespace.backend.prague" } }
+        },
+        { "include": "#strings" },
+        { "include": "#punctuation" }
+      ]
+    }
+  }
+}

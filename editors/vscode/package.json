@@ -1,0 +1,34 @@
+{
+  "name": "prague",
+  "displayName": "Prague",
+  "description": "Syntax highlighting for Prague schema files (.prague).",
+  "version": "0.1.0",
+  "publisher": "praguedb",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/praguedb/praguec" },
+  "engines": { "vscode": "^1.80.0" },
+  "categories": ["Programming Languages"],
+  "contributes": {
+    "languages": [
+      {
+        "id": "prague",
+        "aliases": ["Prague"],
+        "extensions": [".prague"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "prague",
+        "scopeName": "source.prague",
+        "path": "./syntaxes/prague.tmLanguage.json"
+      },
+      {
+        "scopeName": "markdown.prague.codeblock",
+        "path": "./syntaxes/prague.markdown.tmLanguage.json",
+        "injectTo": ["text.html.markdown"],
+        "embeddedLanguages": { "meta.embedded.block.prague": "prague" }
+      }
+    ]
+  }
+}
