@@ -131,6 +131,7 @@ func Check(files FileSet, bag *diag.Bag) *Schema {
 	}
 	c.resolveInheritDocs()
 	c.qualifyForeignCrefs()
+	c.markEmbeddedOnly()
 
 	schema := &Schema{Files: make([]*File, len(c.work))}
 	for i, w := range c.work {

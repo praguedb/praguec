@@ -139,7 +139,7 @@ const pragueNamespace = "Prague.Core"
 // of Prague's attributes: the key, the topic, an index, a foreign key or an
 // enrichment.
 func usesPragueAttributes(d *check.Decl) bool {
-	if d.Key != nil || d.Topic != "" || d.Cached {
+	if d.Key != nil && !d.EmbeddedOnly || d.Topic != "" || d.Cached {
 		return true
 	}
 	for _, m := range d.Members {
@@ -295,9 +295,9 @@ func writeDoc(b *strings.Builder, indent, text string) {
 }
 
 // isCache reports whether d is a Prague cache: a keyed table or view, or one a
-// client consumes.
+// client consumes. A table the run only embeds is a plain record.
 func isCache(d *check.Decl) bool {
-	return d.Cached || d.Key != nil && (d.Kind == check.DeclTable || d.Kind == check.DeclView)
+	return d.Cached || d.Key != nil && !d.EmbeddedOnly && (d.Kind == check.DeclTable || d.Kind == check.DeclView)
 }
 
 func writeType(b *strings.Builder, d *check.Decl) {
@@ -796,7 +796,7 @@ func writeMember(b *strings.Builder, d *check.Decl, m *check.Member) {
 // writeAlias instead.
 func writeField(b *strings.Builder, d *check.Decl, m *check.Member) {
 	writeKey(b, m)
-	if d.Key == m {
+	if d.Key == m && !d.EmbeddedOnly {
 		b.WriteString("    ")
 		b.WriteString(dataCacheKeyAttribute)
 	}
@@ -943,7 +943,7 @@ func writeIndex(b *strings.Builder, m *check.Member) {
 // already gives it -- and the language does not currently say whether it may.
 func writeCompositeKey(b *strings.Builder, d *check.Decl, m *check.Member) {
 	writeKey(b, m)
-	if d.Key == m {
+	if d.Key == m && !d.EmbeddedOnly {
 		b.WriteString("    ")
 		b.WriteString(dataCacheKeyAttribute)
 	}

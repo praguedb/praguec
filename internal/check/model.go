@@ -195,6 +195,12 @@ type Decl struct {
 	// it into a cache, so a backend emits it as one.
 	Cached bool
 
+	// EmbeddedOnly is set on a table that other declarations hold as a
+	// member and that nothing in the run uses as a table: no topic, no client
+	// consuming or producing it, no relation pointing at it and no view over
+	// it. A backend emits it as a plain record, without its cache machinery.
+	EmbeddedOnly bool
+
 	// Backing is the integer scalar an enum's `: scalar` named, "" where none
 	// was written. The empty default is int32 everywhere the word is spelled,
 	// so every schema written before widening checks and emits as it did.
