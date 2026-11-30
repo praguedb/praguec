@@ -65,6 +65,7 @@ func (c *checker) resolveClients(w *fileWork) {
 					w.sink.Raise(diag.ClientCannotProduce, m.Name.Span, "`%s` cannot be produced: %s", m.Name.Text, why)
 				} else {
 					cl.Produces = append(cl.Produces, d)
+					d.Produced = true
 				}
 			}
 			if !m.Consume {

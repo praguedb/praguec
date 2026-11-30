@@ -175,3 +175,36 @@ func TestATableOnlyEmbeddedIsAPlainRecord(t *testing.T) {
 		})
 	}
 }
+
+// A cache no service writes is [PragueReadOnly], so Prague writes it no Add
+// or Remove methods: a consumed view, and a consumed table no client of the
+// run produces. A table some client produces stays writable, and a type no
+// client lists is not marked.
+func TestReadOnlyCaches(t *testing.T) {
+	units := clientUnits(t)
+	for name, want := range map[string]bool{
+		"SlimProduct": true,  // a consumed view
+		"Zone":        true,  // a consumed table, produced by nobody
+		"Offer":       false, // consume, produce
+		"Product":     false, // only produced (by Writer): a writable cache
+	} {
+		if got := strings.Contains(units[name].Source, "[PragueReadOnly]\n"); got != want {
+			t.Errorf("%s: read-only %v, want %v:\n%s", name, got, want, units[name].Source)
+		}
+	}
+}
+
+// A table one client consumes and another produces is written by the run's
+// producer, so it is not read-only.
+func TestATableAnotherClientProducesIsWritable(t *testing.T) {
+	units := emitSource(t, map[string]string{
+		"shop.prague": clientShop,
+		"a.prague":    "revision 1;\nnamespace A;\nimport \"shop.prague\";\nclient Reader { consume Zone; }\n",
+		"b.prague":    "revision 1;\nnamespace B;\nimport \"shop.prague\";\nclient Writer { produce Zone; }\n",
+	})
+	for _, u := range units {
+		if u.TypeName == "Zone" && strings.Contains(u.Source, "[PragueReadOnly]") {
+			t.Errorf("Zone is produced by Writer and must stay writable:\n%s", u.Source)
+		}
+	}
+}
