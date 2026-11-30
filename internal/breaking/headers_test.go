@@ -135,12 +135,25 @@ func TestTopicDocIsAPatch(t *testing.T) {
 		{"doc added", replace(base, `const: "SettingsTopic")`, `const: "SettingsTopic", doc: "Where settings arrive.")`), "patch"},
 		{"empty doc added", replace(base, `const: "SettingsTopic")`, `const: "SettingsTopic", doc: "")`), "patch"},
 		{"constant renamed", replace(base, `"SettingsTopic"`, `"SettingTopic"`), "minor"},
-		{"topic changed", replace(base, `"settings"`, `"settings.v2"`), "minor"},
+		{"topic changed", replace(base, `"settings"`, `"settings.v2"`), "major"},
+		{"topic dropped", replace(base, ` [topic("settings", const: "SettingsTopic")]`, ""), "minor"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if bump, codes := bumpOf(t, base, tc.cur); bump != tc.bump {
 				t.Errorf("bump = %q (%v), want %q", bump, codes, tc.bump)
 			}
 		})
+	}
+}
+
+// A table moved to another topic breaks a running reader: the producer and
+// the consumer on different versions no longer meet.
+func TestATopicChangeBreaksAtTheWireLevel(t *testing.T) {
+	const base = head + "table T [topic(\"t\")] { key int64 id = 1; }\nview V of T { id; }\n"
+	cur := replace(base, `"t"`, `"t.v2"`)
+	for _, level := range []Level{Source, Wire} {
+		if got := codes(t, base, cur, level); !slices.Equal(got, []diag.Code{diag.TopicChanged}) {
+			t.Errorf("level %v: %v, want exactly one TopicChanged", level, got)
+		}
 	}
 }

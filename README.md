@@ -243,6 +243,7 @@ header's `doc:` is a doc change, so `mod release` cuts a patch for it.
 | PRAGUEC1012 | enum backing changed | wire |
 | PRAGUEC1013 / 1014 / 1015 | union arm removed / arm type changed / discriminant changed | wire |
 | PRAGUEC1016 | `header` or `from_timestamp` source changed | wire |
+| PRAGUEC1017 | table moved to another `topic` | wire |
 
 Additions never break: new tags, declarations, enum arms and reservations,
 and `T?` narrowed to `T`. Views are not compared, because a view belongs to

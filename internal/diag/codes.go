@@ -522,6 +522,10 @@ const (
 	// message timestamp where it was not. A reader looks where the producer no
 	// longer writes. Level: wire.
 	EnrichmentChanged Code = 1016
+	// TopicChanged is a table read from and written to another Kafka topic.
+	// A consumer on one version and a producer on the other stop seeing each
+	// other's rows, and nothing fails to say so. Level: wire.
+	TopicChanged Code = 1017
 
 	// NotYetImplemented is a construct the spec defines and this milestone does
 	// not read. Reporting it as its own code, rather than as a syntax error, is

@@ -61,7 +61,9 @@ func Changes(base, cur *check.Schema) []Change {
 		// `[topic(...)]` is compared by what it says, like the enrichment
 		// annotations: the topic and the constant naming it are the
 		// schema's, and the doc that constant carries is only a doc.
-		if o.Topic != n.Topic {
+		// A topic moved from one name to another is TopicChanged, a break;
+		// one added or dropped is the schema's.
+		if o.Topic != n.Topic && (o.Topic == "" || n.Topic == "") {
 			add("topic-changed", SchemaChange, n, n.NameSpan, "the topic of `%s` changed", n.Name)
 		}
 		if o.TopicConst != n.TopicConst {

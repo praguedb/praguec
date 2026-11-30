@@ -59,6 +59,7 @@ var wireCodes = map[diag.Code]bool{
 	diag.UnionArmTypeChanged:      true,
 	diag.UnionDiscriminantChanged: true,
 	diag.EnrichmentChanged:        true,
+	diag.TopicChanged:             true,
 }
 
 // IsWire reports whether code is a wire break.
@@ -100,6 +101,12 @@ func (c *comparer) decl(o, n *check.Decl) {
 		c.raise(at, diag.DeclarationKindChanged, n.NameSpan,
 			"`%s` was a %s and is a %s; its identity and its wire shape both changed", n.Name, o.Kind, n.Kind)
 		return
+	}
+	// A view inherits its table's topic, so the table reports it once.
+	if n.Kind == check.DeclTable && o.Topic != "" && n.Topic != "" && o.Topic != n.Topic {
+		c.raise(at, diag.TopicChanged, n.NameSpan,
+			"`%s` was on topic %q and is on %q; a consumer and a producer on different versions no longer see each other's rows",
+			n.Name, o.Topic, n.Topic)
 	}
 	switch n.Kind {
 	case check.DeclEnum:
