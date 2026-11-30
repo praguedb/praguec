@@ -58,6 +58,18 @@ func Changes(base, cur *check.Schema) []Change {
 		if annotations(o.Annotations) != annotations(n.Annotations) {
 			add("annotations-changed", SchemaChange, n, n.NameSpan, "the annotations on `%s` changed", n.Name)
 		}
+		// `[topic(...)]` is compared by what it says, like the enrichment
+		// annotations: the topic and the constant naming it are the
+		// schema's, and the doc that constant carries is only a doc.
+		if o.Topic != n.Topic {
+			add("topic-changed", SchemaChange, n, n.NameSpan, "the topic of `%s` changed", n.Name)
+		}
+		if o.TopicConst != n.TopicConst {
+			add("topic-constant-changed", SchemaChange, n, n.NameSpan, "the constant naming the topic of `%s` changed", n.Name)
+		}
+		if optDoc(o.TopicDoc) != optDoc(n.TopicDoc) {
+			add("doc-changed", DocChange, n, n.NameSpan, "the doc of the topic of `%s` changed", n.Name)
+		}
 		switch n.Kind {
 		case check.DeclEnum:
 			for _, nm := range n.EnumMembers {
@@ -178,36 +190,44 @@ func memberChanges(n *check.Decl, om, nm *check.Member, add adder) {
 		if oh.Const != nh.Const {
 			add("header-constant-changed", SchemaChange, n, nm.Span, "the constant naming the header of `%s.%s` changed", n.Name, nm.Name)
 		}
-		if headerDoc(oh) != headerDoc(nh) {
+		if optDoc(oh.Doc) != optDoc(nh.Doc) {
 			add("doc-changed", DocChange, n, nm.Span, "the doc of the header of `%s.%s` changed", n.Name, nm.Name)
 		}
 	}
 }
 
-func headerDoc(h *check.Header) string {
-	if h.Doc == nil {
+// optDoc is an annotation's `doc:` as a comparable string, telling an
+// absent doc from an empty one.
+func optDoc(doc *string) string {
+	if doc == nil {
 		return "\x00own"
 	}
-	return *h.Doc
+	return *doc
 }
 
 // annotations is a list of annotations as one comparable string, in written
 // order, each as `prefix: text` -- what a backend reads, without where it was.
 //
-// The enrichment annotations, `[header(...)]` and `[from_timestamp]`, are left
-// out: memberChanges and the breaks compare what they say.
+// The enrichment annotations, `[header(...)]` and `[from_timestamp]`, and
+// `[topic(...)]` are left out: Changes, memberChanges and the breaks compare
+// what they say.
 func annotations(anns []*syntax.Annotation) string {
 	var parts []string
 	for _, a := range anns {
 		p := ""
 		if a.Prefix != nil {
 			p = a.Prefix.Text + ":"
-		} else if isEnrichment(a) {
+		} else if isEnrichment(a) || isTopic(a) {
 			continue
 		}
 		parts = append(parts, p+strings.TrimSpace(a.Text))
 	}
 	return strings.Join(parts, "\x00")
+}
+
+func isTopic(a *syntax.Annotation) bool {
+	rest, ok := strings.CutPrefix(strings.TrimSpace(a.Text), syntax.TopicAnnotation)
+	return ok && strings.HasPrefix(strings.TrimSpace(rest), "(")
 }
 
 func isEnrichment(a *syntax.Annotation) bool {
