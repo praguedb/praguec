@@ -85,6 +85,9 @@ func Check(files FileSet, bag *diag.Bag) *Schema {
 		c.resolveDecls(w)
 	}
 	for _, w := range c.work {
+		c.checkTableKeys(w)
+	}
+	for _, w := range c.work {
 		c.expandViews(w)
 	}
 	// Relations in two sweeps, like enrichment below: a view member
@@ -701,6 +704,19 @@ func (c *checker) expandViews(w *fileWork) {
 		}
 		c.checkViewKeyParts(w, dw)
 		c.checkViewTags(w, dw)
+	}
+}
+
+// checkTableKeys holds every table to a key. A table is the declaration with
+// identity, and its emission is a cache indexed by that key; a declaration
+// without one is a record.
+func (c *checker) checkTableKeys(w *fileWork) {
+	for _, dw := range w.decls {
+		if d := dw.decl; d.Kind == DeclTable && d.Key == nil {
+			w.sink.Raise(diag.TableWithoutKey, d.NameSpan,
+				"table `%s` declares no key; a table is identified by its key and cached by it, so mark one member `key`, or declare it a `record`",
+				d.Name)
+		}
 	}
 }
 

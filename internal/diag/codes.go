@@ -363,6 +363,10 @@ const (
 	// every member the key is made of. The key is its parts, so a view that
 	// drops one has an identity it cannot spell.
 	ViewKeyPartMissing Code = 351
+	// TableWithoutKey is a table that declares no key. A table is the
+	// declaration with identity: every keyed table is a Prague cache, indexed
+	// by its key. A keyless one is a record.
+	TableWithoutKey Code = 352
 	// TopicOutsideTable is `[topic(...)]` anywhere but on a table. The topic
 	// is where a table's rows arrive; a view inherits its table's, and a
 	// record, struct, enum or member has none.

@@ -61,7 +61,7 @@ table Show {
   /// <summary>
   ///   indented
   /// </summary>
-  int64 a = 1;
+  key int64 a = 1;
   ///tight
   /// loose
   int64 b = 2;
@@ -94,7 +94,7 @@ func TestDocCommentWarnings(t *testing.T) {
 namespace A;
 table Show {
   /// <summary>a & b</summary>
-  int64 a = 1;
+  key int64 a = 1;
   /// detached by the blank line
 
   int64 b = 2;

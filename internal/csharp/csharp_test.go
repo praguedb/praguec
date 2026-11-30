@@ -1379,7 +1379,7 @@ func TestAViewIndexEmitsPraguesAttribute(t *testing.T) {
 	units := emitSource(t, map[string]string{"a.prague": `revision 1;
 namespace A;
 table Show {
-  int64 id = 1;
+  key int64 id = 1;
   string code = 2 [unique];
   int32 status = 3;
   int64 starts = 4;
@@ -1418,7 +1418,7 @@ enum Status {
 /// <remarks>Keyed by <c>id</c>.</remarks>
 table Show {
   /// Seats, a < b.
-  int32 seats = 1;
+  key int32 seats = 1;
 }
 view SlimShow of Show {
   seats;
@@ -1427,8 +1427,8 @@ view SlimShow of Show {
 	assertContains(t, units,
 		"/// <summary>The state.</summary>\npublic enum Status",
 		"    /// <summary>Not yet.</summary>\n    None = 0,",
-		"/// <summary>A show.</summary>\n/// <remarks>Keyed by <c>id</c>.</remarks>\n[MessagePackObject]\npublic sealed partial class Show",
-		"    /// <summary>Seats, a &lt; b.</summary>\n    [Key(0)]\n    public int Seats",
+		"/// <summary>A show.</summary>\n/// <remarks>Keyed by <c>id</c>.</remarks>\n[MessagePackObject]\n[DataCache]\npublic sealed partial class Show",
+		"    /// <summary>Seats, a &lt; b.</summary>\n    [Key(0)]\n    [DataCacheKey]\n    public int Seats",
 	)
 	for _, u := range units {
 		if u.TypeName == "SlimShow" && !strings.Contains(u.Source, "/// <summary>Seats, a &lt; b.</summary>") {

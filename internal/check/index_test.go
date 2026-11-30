@@ -14,7 +14,7 @@ func indexSchema(table, body string) map[string]string {
 namespace A;
 enum Status { NONE = 0; LIVE = 1; }
 table Show {
-  int64 id = 1;
+  key int64 id = 1;
   string code = 2 [unique];
   Status status = 3;
   int64 starts = 4;
@@ -101,7 +101,7 @@ func TestIndexOnADeclarationIsRejected(t *testing.T) {
 	set, _, bag := checkSet(t, map[string]string{"a.prague": `revision 1;
 namespace A;
 table Show [index] {
-  int64 id = 1;
+  key int64 id = 1;
 }
 `})
 	assertCodes(t, set, bag, diag.IndexOutsideView)
