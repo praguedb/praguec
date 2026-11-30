@@ -129,7 +129,7 @@ in one cluster fail when the host starts.
 
 **Every keyed table and view is a `[DataCache]` type.** C# writes
 `[DataCache]` on it, so Prague's generator writes its cache, whether or not a
-client lists it. A schema's own `[cs: DataCache(...)]`, which names the cache
+client lists it, unless the run only embeds it (§4). A schema's own `[cs: DataCache(...)]`, which names the cache
 class, is kept as written instead. A client only decides which of those caches
 a service registers and joins.
 

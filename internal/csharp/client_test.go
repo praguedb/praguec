@@ -140,3 +140,38 @@ func TestDataCacheAnnotationReading(t *testing.T) {
 		}
 	}
 }
+
+// A table the run only embeds is a plain record: no [DataCache], no
+// [DataCacheKey]. One the run also uses as a table -- a topic, a client, a
+// relation's target, a view's source -- keeps them, embedded or not.
+func TestATableOnlyEmbeddedIsAPlainRecord(t *testing.T) {
+	const head = "revision 1;\nnamespace E;\n"
+	cases := map[string]struct {
+		schema string
+		plain  bool
+	}{
+		"only embedded":     {"table A { key int64 id = 1; }\ntable T { key int64 id = 1; A a = 2; }\n", true},
+		"in a list":         {"table A { key int64 id = 1; }\nrecord R { list<A> as = 1; }\n", true},
+		"not embedded":      {"table A { key int64 id = 1; }\n", false},
+		"on a topic":        {"table A [topic(\"a\")] { key int64 id = 1; }\ntable T { key int64 id = 1; A a = 2; }\n", false},
+		"a relation target": {"table A { key int64 id = 1; }\ntable T { key int64 id = 1; A a = 2; int64 a_id = 3 [references(A)]; }\n", false},
+		"a view's source":   {"table A { key int64 id = 1; string n = 2; }\nview V of A { id; }\ntable T { key int64 id = 1; A a = 2; }\n", false},
+		"consumed":          {"table A { key int64 id = 1; }\ntable T { key int64 id = 1; A a = 2; }\nclient C { consume A; }\n", false},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			units := emitSource(t, map[string]string{"e.prague": head + tc.schema})
+			for _, u := range units {
+				if u.TypeName != "A" {
+					continue
+				}
+				cache := strings.Contains(u.Source, "[DataCache]") || strings.Contains(u.Source, "[DataCacheKey]")
+				if cache == tc.plain {
+					t.Errorf("A plain = %v, want %v:\n%s", !cache, tc.plain, u.Source)
+				}
+				return
+			}
+			t.Fatal("no unit for A")
+		})
+	}
+}
