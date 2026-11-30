@@ -122,3 +122,46 @@ table U {
 		t.Errorf("unchanged: %v", got)
 	}
 }
+
+// `[topic(...)]` is compared by what it says: its `doc:` is a doc change, a
+// patch, like a header's; its constant and the topic itself are the schema's.
+func TestTopicDocIsAPatch(t *testing.T) {
+	const base = head + `table Setting [topic("settings", const: "SettingsTopic")] {
+  key int64 id = 1;
+}
+`
+	for _, tc := range []struct{ name, cur, bump string }{
+		{"unchanged", base, ""},
+		{"doc added", replace(base, `const: "SettingsTopic")`, `const: "SettingsTopic", doc: "Where settings arrive.")`), "patch"},
+		{"empty doc added", replace(base, `const: "SettingsTopic")`, `const: "SettingsTopic", doc: "")`), "patch"},
+		{"constant renamed", replace(base, `"SettingsTopic"`, `"SettingTopic"`), "minor"},
+		{"topic changed", replace(base, `"settings"`, `"settings.v2"`), "major"},
+		{"topic dropped", replace(base, ` [topic("settings", const: "SettingsTopic")]`, ""), "major"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if bump, codes := bumpOf(t, base, tc.cur); bump != tc.bump {
+				t.Errorf("bump = %q (%v), want %q", bump, codes, tc.bump)
+			}
+		})
+	}
+}
+
+// A table moved to another topic breaks a running reader: the producer and
+// the consumer on different versions no longer meet.
+func TestATopicMovedOrDroppedBreaksAtTheWireLevel(t *testing.T) {
+	const base = head + "table T [topic(\"t\")] { key int64 id = 1; }\nview V of T { id; }\n"
+	for name, cur := range map[string]string{
+		"renamed": replace(base, `"t"`, `"t.v2"`),
+		"dropped": replace(base, ` [topic("t")]`, ""),
+	} {
+		for _, level := range []Level{Source, Wire} {
+			if got := codes(t, base, cur, level); !slices.Equal(got, []diag.Code{diag.TopicChanged}) {
+				t.Errorf("%s, level %v: %v, want exactly one TopicChanged", name, level, got)
+			}
+		}
+	}
+	// Added where there was none: nobody read it before, so no break.
+	if got := codes(t, replace(base, ` [topic("t")]`, ""), base, Wire); len(got) != 0 {
+		t.Errorf("a topic added: %v, want no break", got)
+	}
+}

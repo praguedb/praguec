@@ -139,6 +139,7 @@ var wantCodeNumbers = []struct {
 	{"UnionArmTypeChanged", UnionArmTypeChanged, "PRAGUEC1014"},
 	{"UnionDiscriminantChanged", UnionDiscriminantChanged, "PRAGUEC1015"},
 	{"EnrichmentChanged", EnrichmentChanged, "PRAGUEC1016"},
+	{"TopicChanged", TopicChanged, "PRAGUEC1017"},
 
 	{"NotYetImplemented", NotYetImplemented, "PRAGUEC0900"},
 }
@@ -406,6 +407,7 @@ var wantCodeSeverities = []struct {
 	{"UnionArmTypeChanged", UnionArmTypeChanged, Error},
 	{"UnionDiscriminantChanged", UnionDiscriminantChanged, Error},
 	{"EnrichmentChanged", EnrichmentChanged, Error},
+	{"TopicChanged", TopicChanged, Error},
 
 	{"NotYetImplemented", NotYetImplemented, Error},
 }
