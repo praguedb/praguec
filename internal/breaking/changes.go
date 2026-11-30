@@ -97,16 +97,27 @@ func Changes(base, cur *check.Schema) []Change {
 type adder func(kind string, level ChangeLevel, d *check.Decl, span source.Span, format string, args ...any)
 
 func fieldChanges(o, n *check.Decl, add adder) {
+	was := map[*check.Member]*check.Member{} // new tagless member -> old
+	for om, nm := range pairTagless(o, n) {
+		was[nm] = om
+	}
 	for _, nm := range n.Members {
 		var om *check.Member
-		if nm.Kind == check.MemberAlias {
+		switch {
+		case nm.Kind == check.MemberAlias:
 			om = o.Member(nm.Name)
-		} else {
+		case nm.HasTag():
 			om = byTag(o, nm.Tag)
+		default:
+			om = was[nm]
 		}
 		if om == nil {
-			if nm.Kind == check.MemberAlias || o.Member(nm.Name) == nil {
+			prev := o.Member(nm.Name)
+			switch {
+			case nm.Kind == check.MemberAlias || prev == nil:
 				add("field-added", SchemaChange, n, nm.Span, "`%s.%s` is new", n.Name, nm.Name)
+			case !prev.HasTag() && nm.HasTag():
+				add("field-gained-tag", SchemaChange, n, nm.Span, "`%s.%s` is on the wire now, at tag %d", n.Name, nm.Name, nm.Tag)
 			}
 			continue // otherwise moved: FieldTagChanged, a break
 		}
@@ -158,20 +169,55 @@ func memberChanges(n *check.Decl, om, nm *check.Member, add adder) {
 	if annotations(om.Annotations) != annotations(nm.Annotations) {
 		add("annotations-changed", SchemaChange, n, nm.Span, "the annotations on `%s.%s` changed", n.Name, nm.Name)
 	}
+	// The enrichment annotations are compared by what they say, not by their
+	// text: which header or timestamp writes the member is EnrichmentChanged,
+	// a break; the constant naming the header is the schema's; and the doc
+	// that constant carries is only a doc.
+	oh, nh := om.Header, nm.Header
+	if oh != nil && nh != nil && oh.Name == nh.Name {
+		if oh.Const != nh.Const {
+			add("header-constant-changed", SchemaChange, n, nm.Span, "the constant naming the header of `%s.%s` changed", n.Name, nm.Name)
+		}
+		if headerDoc(oh) != headerDoc(nh) {
+			add("doc-changed", DocChange, n, nm.Span, "the doc of the header of `%s.%s` changed", n.Name, nm.Name)
+		}
+	}
+}
+
+func headerDoc(h *check.Header) string {
+	if h.Doc == nil {
+		return "\x00own"
+	}
+	return *h.Doc
 }
 
 // annotations is a list of annotations as one comparable string, in written
 // order, each as `prefix: text` -- what a backend reads, without where it was.
+//
+// The enrichment annotations, `[header(...)]` and `[from_timestamp]`, are left
+// out: memberChanges and the breaks compare what they say.
 func annotations(anns []*syntax.Annotation) string {
-	parts := make([]string, len(anns))
-	for i, a := range anns {
+	var parts []string
+	for _, a := range anns {
 		p := ""
 		if a.Prefix != nil {
 			p = a.Prefix.Text + ":"
+		} else if isEnrichment(a) {
+			continue
 		}
-		parts[i] = p + strings.TrimSpace(a.Text)
+		parts = append(parts, p+strings.TrimSpace(a.Text))
 	}
 	return strings.Join(parts, "\x00")
+}
+
+func isEnrichment(a *syntax.Annotation) bool {
+	text := strings.TrimSpace(a.Text)
+	for _, word := range []string{syntax.HeaderAnnotation, syntax.FromTimestampAnnotation} {
+		if rest, ok := strings.CutPrefix(text, word); ok && (rest == "" || strings.HasPrefix(strings.TrimSpace(rest), "(")) {
+			return true
+		}
+	}
+	return false
 }
 
 // indexAll is index with views.

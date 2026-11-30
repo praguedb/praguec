@@ -176,6 +176,7 @@ func (c *comparer) union(o, n *check.Decl) {
 
 func (c *comparer) fields(o, n *check.Decl) {
 	at := n.File.Source
+	tagless := pairTagless(o, n)
 	for _, om := range o.Members {
 		if om.Kind == check.MemberAlias {
 			if n.Member(om.Name) == nil {
@@ -184,15 +185,20 @@ func (c *comparer) fields(o, n *check.Decl) {
 			}
 			continue
 		}
-		nm := byTag(n, om.Tag)
+		var nm *check.Member
+		if om.HasTag() {
+			nm = byTag(n, om.Tag)
+		} else {
+			nm = tagless[om]
+		}
 		if nm == nil {
 			c.removed(o, n, om)
 			continue
 		}
 		if om.Kind != nm.Kind || typeOf(om) != typeOf(nm) {
 			c.raise(at, diag.FieldTypeChanged, nm.Span,
-				"tag %d of `%s` held %s and holds %s; a reader decodes the old bytes as the new type",
-				om.Tag, n.Name, typeOf(om), typeOf(nm))
+				"%s of `%s` held %s and holds %s; a reader decodes the old bytes as the new type",
+				slot(om), n.Name, typeOf(om), typeOf(nm))
 			continue
 		}
 		if om.Kind == check.MemberField && !om.Type.Optional && nm.Type.Optional {
@@ -202,8 +208,8 @@ func (c *comparer) fields(o, n *check.Decl) {
 		}
 		if om.Name != nm.Name {
 			c.raise(at, diag.FieldRenamed, nm.Span,
-				"tag %d of `%s` was `%s` and is `%s`; the wire is unchanged, but consumers compile against the name",
-				om.Tag, n.Name, om.Name, nm.Name)
+				"%s of `%s` was `%s` and is `%s`; the wire is unchanged, but consumers compile against the name",
+				slot(om), n.Name, om.Name, nm.Name)
 		}
 		if was, is := enrichment(om), enrichment(nm); was != is {
 			c.raise(at, diag.EnrichmentChanged, nm.Span,
@@ -237,13 +243,24 @@ func (c *comparer) fields(o, n *check.Decl) {
 	}
 }
 
-// removed reports a member whose tag the version no longer holds: moved, if
-// the name is still there at another tag; removed, otherwise.
+// removed reports a member the version no longer holds: moved, if the name
+// is still there at another tag; removed, otherwise. A tagless member, one a
+// header or the timestamp writes, holds no tag to move or to reserve.
 func (c *comparer) removed(o, n *check.Decl, om *check.Member) {
-	if moved := n.Member(om.Name); moved != nil && moved.Kind == om.Kind && moved.Tag != 0 {
+	moved := n.Member(om.Name)
+	if moved != nil && moved.Kind == om.Kind && om.HasTag() && moved.HasTag() && moved.Tag != om.Tag {
 		c.raise(n.File.Source, diag.FieldTagChanged, moved.Span,
-			"`%s.%s` moved from tag %d to tag %d; a reader looks where the producer no longer writes",
-			n.Name, om.Name, om.Tag, moved.Tag)
+			"`%s.%s` moved from %s to tag %d; a reader looks where the producer no longer writes",
+			n.Name, om.Name, slot(om), moved.Tag)
+		return
+	}
+	if !om.HasTag() {
+		if moved != nil && moved.Kind == om.Kind && enrichment(moved) == enrichment(om) {
+			return // it gained a tag: still written from the message, now on the wire too
+		}
+		c.raise(o.File.Source, diag.FieldRemoved, om.Span,
+			"`%s.%s` (written from %s) is gone; every view listing it stops compiling",
+			n.Name, om.Name, enrichment(om))
 		return
 	}
 	hint := fmt.Sprintf("; reserve it with `reserved %d;` so the tag is never reused", om.Tag)
@@ -253,6 +270,55 @@ func (c *comparer) removed(o, n *check.Decl, om *check.Member) {
 	c.raise(o.File.Source, diag.FieldRemoved, om.Span,
 		"`%s.%s` (tag %d) is gone; no running reader breaks, but every view listing it stops compiling%s",
 		n.Name, om.Name, om.Tag, hint)
+}
+
+// slot names where a member lives on the message: its tag, or for a tagless
+// member the header or the timestamp that writes it.
+func slot(m *check.Member) string {
+	if m.HasTag() {
+		return fmt.Sprintf("tag %d", m.Tag)
+	}
+	return "the member written from " + enrichment(m)
+}
+
+// pairTagless pairs the tagless members of o and n, the ones that exist only
+// to hold a Kafka header or the message timestamp. They have no tag, so they
+// cannot be paired by one; a header's identity on the wire is its key. They
+// pair by header key, then by the timestamp, then, for a header renamed on
+// the same member, by name.
+func pairTagless(o, n *check.Decl) map[*check.Member]*check.Member {
+	var olds, news []*check.Member
+	for _, m := range o.Members {
+		if m.Kind != check.MemberAlias && !m.HasTag() {
+			olds = append(olds, m)
+		}
+	}
+	for _, m := range n.Members {
+		if m.Kind != check.MemberAlias && !m.HasTag() {
+			news = append(news, m)
+		}
+	}
+	pairs := map[*check.Member]*check.Member{}
+	taken := map[*check.Member]bool{}
+	match := func(same func(om, nm *check.Member) bool) {
+		for _, om := range olds {
+			if pairs[om] != nil {
+				continue
+			}
+			for _, nm := range news {
+				if !taken[nm] && same(om, nm) {
+					pairs[om], taken[nm] = nm, true
+					break
+				}
+			}
+		}
+	}
+	match(func(om, nm *check.Member) bool {
+		return om.Header != nil && nm.Header != nil && om.Header.Name == nm.Header.Name
+	})
+	match(func(om, nm *check.Member) bool { return om.FromTimestamp && nm.FromTimestamp })
+	match(func(om, nm *check.Member) bool { return om.Name == nm.Name })
+	return pairs
 }
 
 // index is every declaration a break can be about, by qualified name.
@@ -324,7 +390,13 @@ func armByName(d *check.Decl, name string) *check.UnionArm {
 	return nil
 }
 
+// byTag is the member holding tag. Only a tagged member holds one: the
+// tagless members all read 0, and pairing them by it would match them
+// arbitrarily; pairTagless pairs those.
 func byTag(d *check.Decl, tag uint64) *check.Member {
+	if tag == 0 {
+		return nil
+	}
 	for _, m := range d.Members {
 		if m.Tag == tag && m.Kind != check.MemberAlias {
 			return m
@@ -346,9 +418,14 @@ func reserves(d *check.Decl, tag uint64) bool {
 // of its parts, everything else its type.
 func typeOf(m *check.Member) string {
 	if m.Kind == check.MemberCompositeKey {
+		// A part is where it lives on the message: its tag, or, untagged,
+		// the header or timestamp that writes it, which all read tag 0.
 		tags := make([]string, len(m.Parts))
 		for i, p := range m.Parts {
 			tags[i] = fmt.Sprint(p.Tag)
+			if !p.HasTag() {
+				tags[i] = enrichment(p)
+			}
 		}
 		return "key(" + strings.Join(tags, ", ") + ")"
 	}
@@ -402,7 +479,7 @@ func keyOf(d *check.Decl) string {
 	if d.Key.Kind == check.MemberCompositeKey {
 		return typeOf(d.Key)
 	}
-	return fmt.Sprintf("tag %d", d.Key.Tag)
+	return slot(d.Key)
 }
 
 func enrichment(m *check.Member) string {

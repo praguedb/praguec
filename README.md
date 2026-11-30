@@ -222,6 +222,12 @@ so the working tree is untouched) or under another directory
 running reader, leaving out renames and removals that only break a consumer's
 compile.
 
+Members are matched by tag. A member with no tag, one that only holds a Kafka
+header or the message timestamp, is matched by its header's key instead, then
+by the timestamp, then by name: changing the header string is PRAGUEC1016,
+renaming the member over the same header is PRAGUEC1005, and editing a
+header's `doc:` is a doc change, so `mod release` cuts a patch for it.
+
 | Code | Change | Level |
 |---|---|---|
 | PRAGUEC1000 | declaration removed | source |
