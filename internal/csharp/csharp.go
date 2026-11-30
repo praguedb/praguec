@@ -37,7 +37,9 @@ import (
 // to re-derive from the model, because the two of them are what a file name is
 // built out of and #25 is the ticket that gets to build it.
 type Unit struct {
-	Decl      *check.Decl
+	Decl *check.Decl
+	// Client is set, and Decl nil, on a client's registration class.
+	Client    *check.Client
 	Namespace string
 	TypeName  string
 	Source    string
@@ -62,6 +64,14 @@ func Emit(s *check.Schema) []Unit {
 				Namespace: f.Namespace,
 				TypeName:  d.Name,
 				Source:    EmitDecl(d),
+			})
+		}
+		for _, cl := range f.Clients {
+			units = append(units, Unit{
+				Client:    cl,
+				Namespace: f.Namespace,
+				TypeName:  ClientClass(cl),
+				Source:    EmitClient(cl),
 			})
 		}
 	}
@@ -126,7 +136,7 @@ const pragueNamespace = "Prague.Core"
 // of Prague's attributes: the key, the topic, an index, a foreign key or an
 // enrichment.
 func usesPragueAttributes(d *check.Decl) bool {
-	if d.Key != nil || d.Topic != "" {
+	if d.Key != nil || d.Topic != "" || d.Cached {
 		return true
 	}
 	for _, m := range d.Members {
@@ -288,6 +298,11 @@ func writeType(b *strings.Builder, d *check.Decl) {
 		// protop's `[topic]`, on the table and inherited by every view. The
 		// name holds no quote or backslash, so it is a C# literal as written.
 		fmt.Fprintf(b, "[DataCacheTopic(%q)]\n", d.Topic)
+	}
+	if d.Cached && !hasDataCache(d) {
+		// A client lists it: the consumer loads it into a cache, and
+		// Prague's generator writes that cache for a [DataCache] type.
+		b.WriteString("[DataCache]\n")
 	}
 	writeAnnotations(b, "", d.Annotations)
 	b.WriteString(modifiers(d))

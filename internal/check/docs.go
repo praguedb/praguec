@@ -63,6 +63,9 @@ func (c *checker) resolveDocs(w *fileWork, views bool) {
 		}
 	}
 	if !views {
+		for _, cl := range w.file.Clients {
+			cl.Doc = take(cl.Span.Start)
+		}
 		return
 	}
 	// Every doc that documents nothing, in the order it was written: the ones

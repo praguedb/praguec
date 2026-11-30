@@ -1,0 +1,129 @@
+package csharp
+
+import (
+	"strings"
+	"testing"
+)
+
+const clientShop = `revision 1;
+namespace Shop.Contracts;
+
+enum Region { EU = 0; }
+
+table Product [topic("products")] {
+  key int64 id = 1;
+  string name = 2;
+}
+
+table Offer [cs: DataCache(CacheClassName = nameof(Shop.Contracts.OfferStore))] {
+  key key = 1 (product_id, seller_id);
+  int64 product_id = 2;
+  int64 seller_id = 3;
+}
+
+table Zone {
+  key Region region = 1;
+}
+`
+
+const clientReader = `revision 1;
+namespace Shop.Reader;
+
+import "shop.prague";
+
+view SlimProduct of Product {
+  id;
+  name;
+}
+
+client Storefront {
+  SlimProduct;
+  Offer;
+  Zone;
+}
+`
+
+func clientUnits(t *testing.T) map[string]Unit {
+	t.Helper()
+	units := emitSource(t, map[string]string{"shop.prague": clientShop, "reader.prague": clientReader})
+	by := map[string]Unit{}
+	for _, u := range units {
+		by[u.TypeName] = u
+	}
+	return by
+}
+
+func TestClientEmitsOneRegistrationPerMember(t *testing.T) {
+	u, ok := clientUnits(t)["StorefrontClient"]
+	if !ok {
+		t.Fatal("no StorefrontClient unit")
+	}
+	if u.Client == nil || u.Decl != nil || u.Namespace != "Shop.Reader" {
+		t.Fatalf("unit: %+v", u)
+	}
+	for _, want := range []string{
+		"namespace Shop.Reader;",
+		"public static class StorefrontClient",
+		"AddPragueStorefrontCaches(",
+		"string cluster = global::Prague.Kafka.KafkaDataCachesDependencyInjection.DefaultConfigsSectionName)",
+		"global::Prague.Kafka.KafkaDataCachesDependencyInjection.AddKafkaCaches(services, cluster, configure ?? (static _ => { }), static b =>",
+		"b.AddCache<global::Shop.Reader.SlimProductCache, long, global::Shop.Reader.SlimProduct>();",
+		"b.AddCache<global::Shop.Contracts.OfferStore, (long, long), global::Shop.Contracts.Offer>();",
+		"b.AddCache<global::Shop.Contracts.ZoneCache, global::Shop.Contracts.Region, global::Shop.Contracts.Zone>();",
+	} {
+		if !strings.Contains(u.Source, want) {
+			t.Errorf("missing %q in:\n%s", want, u.Source)
+		}
+	}
+}
+
+// A listed declaration is a [DataCache] type, and one that already writes the
+// attribute keeps its own rather than gaining a second.
+func TestClientMarksItsMembersAsCaches(t *testing.T) {
+	units := clientUnits(t)
+	for _, name := range []string{"SlimProduct", "Zone"} {
+		if n := strings.Count(units[name].Source, "[DataCache]\n"); n != 1 {
+			t.Errorf("%s: [DataCache] written %d times:\n%s", name, n, units[name].Source)
+		}
+		if !strings.Contains(units[name].Source, "using Prague.Core;") {
+			t.Errorf("%s: no using for [DataCache]", name)
+		}
+	}
+	offer := units["Offer"].Source
+	if strings.Contains(offer, "[DataCache]\n") || strings.Count(offer, "[DataCache(") != 1 {
+		t.Errorf("Offer: its own DataCache must be the only one:\n%s", offer)
+	}
+	if p := units["Product"].Source; strings.Contains(p, "[DataCache]") || strings.Contains(p, "[DataCache(") {
+		t.Errorf("Product is not listed and must not be a cache:\n%s", units["Product"].Source)
+	}
+}
+
+func TestDataCacheAnnotationReading(t *testing.T) {
+	cases := []struct {
+		text  string
+		is    bool
+		cache string
+	}{
+		{"DataCache", true, ""},
+		{"DataCache()", true, ""},
+		{`DataCache("Orders")`, true, "Orders"},
+		{`DataCache(CacheClassName = "Orders")`, true, "Orders"},
+		{"DataCache(CacheClassName = nameof(Prague.Models.BPShowCache))", true, "BPShowCache"},
+		{"global::Prague.Core.DataCacheAttribute(nameof(X))", true, "X"},
+		{"Prague.Core.DataCache", true, ""},
+		{`DataCacheTopic("x")`, false, ""},
+		{"DataCacheKey", false, ""},
+		{"DataCache<Foo>(nameof(Foo.Id))", false, ""},
+	}
+	for _, tc := range cases {
+		if got := isDataCache(tc.text); got != tc.is {
+			t.Errorf("isDataCache(%q) = %v, want %v", tc.text, got, tc.is)
+		}
+		if !tc.is {
+			continue
+		}
+		if got := dataCacheName(tc.text); got != tc.cache {
+			t.Errorf("dataCacheName(%q) = %q, want %q", tc.text, got, tc.cache)
+		}
+	}
+}

@@ -333,11 +333,13 @@ func (p *parser) parseDecl(file *File) {
 		file.Decls = append(file.Decls, p.parseUnion())
 	case "extern":
 		file.Decls = append(file.Decls, p.parseExtern())
+	case "client":
+		file.Decls = append(file.Decls, p.parseClient())
 	case "import":
 		p.parseImport(file)
 	default:
 		p.bag.Raise(diag.UnknownDeclaration, tok.Span,
-			"unknown declaration `%s`; expected `struct`, `enum`, `record`, `table`, `view`, `union`, `extern` or `import`", word)
+			"unknown declaration `%s`; expected `struct`, `enum`, `record`, `table`, `view`, `union`, `extern`, `client` or `import`", word)
 		p.recoverDecl()
 	}
 }
@@ -1468,6 +1470,51 @@ func (p *parser) parseUnion() *Union {
 		u.Span = u.Span.To(closing.Span)
 	}
 	return u
+}
+
+// parseClient reads `client BrandReader { SlimShow; Contracts.Venue; }`: a
+// name, then one table or view per line, each a name or a qualified name.
+func (p *parser) parseClient() *Client {
+	kw := p.next()
+	c := &Client{Span: kw.Span}
+	name, ok := p.expectIdent()
+	if !ok {
+		p.recoverDecl()
+		return c
+	}
+	c.Name = name
+	c.Span = c.Span.To(name.Span)
+	if _, ok := p.expect(KindLBrace); !ok {
+		p.recoverDecl()
+		return c
+	}
+	for !p.at(KindRBrace) && !p.at(KindEOF) {
+		tok := p.peek()
+		if tok.Kind != KindIdent {
+			p.raiseMemberStart(tok, "a client member")
+			p.next()
+			p.recoverStmt()
+			continue
+		}
+		member := p.identOf(p.next())
+		for p.at(KindDot) && p.peekAt(1).Kind == KindIdent {
+			p.next()
+			part := p.identOf(p.next())
+			member = Ident{Text: member.Text + "." + part.Text, Span: member.Span.To(part.Span)}
+		}
+		m := &ClientMember{Name: member, Span: member.Span}
+		semi, ok := p.expect(KindSemi)
+		if !ok {
+			p.recoverStmt()
+			continue
+		}
+		m.Span = m.Span.To(semi.Span)
+		c.Members = append(c.Members, m)
+	}
+	if closing, ok := p.expect(KindRBrace); ok {
+		c.Span = c.Span.To(closing.Span)
+	}
+	return c
 }
 
 // parseExtern reads `extern struct X;` or `extern record X { cs "..."; go

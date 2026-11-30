@@ -29,7 +29,7 @@ syn match   pragueNamespace   contained "\h[0-9A-Za-z_.]*"
 syn match   pragueKeyword     "\<import\ze\s*\""
 
 " Declarations: shape keyword, then the declared name
-syn match   pragueStructure   "\<\(struct\|record\|table\|enum\|view\|union\)\ze\s\+\h" nextgroup=pragueDeclName skipwhite
+syn match   pragueStructure   "\<\(struct\|record\|table\|enum\|view\|union\|client\)\ze\s\+\h" nextgroup=pragueDeclName skipwhite
 syn match   pragueStorage     "\<extern\ze\s\+\(struct\|record\)\>"
 syn match   pragueDeclName    contained "\h\w*"
 syn match   pragueKeyword     "\(\<\(view\|union\)\s\+\h\w*\s\+\)\@<=of\ze\s\+\h" nextgroup=pragueDeclName skipwhite

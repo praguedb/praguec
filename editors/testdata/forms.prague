@@ -38,3 +38,8 @@ view SlimTicketType of TicketType {
   event_id as eid [index];
   status [index(range)];
 }
+
+client Storefront {
+  SlimTicketType;
+  Acme.Models.TicketType;
+}

@@ -253,6 +253,24 @@ type Extern struct {
 
 func (*Extern) isDecl() {}
 
+// Client is `client BrandReader { SlimShow; Venue; }`: the caches a service
+// reads, by the tables and views it reads them as. It declares no type; a
+// backend turns it into the registration that loads those caches.
+type Client struct {
+	Name    Ident
+	Members []*ClientMember
+	Span    source.Span
+}
+
+func (*Client) isDecl() {}
+
+// ClientMember is one line of a client body: a table or view, by its name or
+// its namespace-qualified name.
+type ClientMember struct {
+	Name Ident
+	Span source.Span
+}
+
 // ExternSpelling is `cs "global::Ns.Type";` in an extern's body.
 type ExternSpelling struct {
 	Backend Ident

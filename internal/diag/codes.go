@@ -367,6 +367,21 @@ const (
 	// NamesOutsideEnum is `[names(...)]` anywhere but on an enum, or
 	// `[unlisted]` anywhere but on an arm of an enum that has names.
 	NamesOutsideEnum Code = 340
+	// ClientMemberNotFound is a client member that names nothing in scope.
+	ClientMemberNotFound Code = 341
+	// ClientMemberNotACache is a client member that cannot be a cache: not a
+	// table or a view, a view of a record, or a view that leaves out its
+	// source's key.
+	ClientMemberNotACache Code = 342
+	// ClientTopicTwice is two members of one client over one topic: the same
+	// declaration listed twice, two views of one table, or two tables writing
+	// one topic. A cluster consumes a topic into one cache.
+	ClientTopicTwice Code = 343
+	// DuplicateClient is two clients of one name in one namespace, which
+	// would emit one registration class twice.
+	DuplicateClient Code = 344
+	// ClientEmpty is a client that lists nothing.
+	ClientEmpty Code = 345
 
 	// AnnotationNotAllowed is an annotation written where the grammar has no
 	// slot for one. An annotation follows what it describes, and there is no

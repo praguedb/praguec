@@ -112,6 +112,9 @@ func Check(files FileSet, bag *diag.Bag) *Schema {
 		c.resolveTopics(w, true)
 	}
 	for _, w := range c.work {
+		c.resolveClients(w)
+	}
+	for _, w := range c.work {
 		c.resolveIndexes(w, false)
 	}
 	for _, w := range c.work {
@@ -151,6 +154,10 @@ type checker struct {
 	// namesClasses is each `[names(...)]` class by its qualified name, so
 	// two enums cannot write one.
 	namesClasses map[string]*Decl
+
+	// clients is each client by its qualified name, so two cannot emit one
+	// registration.
+	clients map[string]*Client
 }
 
 // fileWork is a model file beside the tree it came from. The AST is not kept on
@@ -167,6 +174,10 @@ type fileWork struct {
 
 	// imports is the unit's Imports.
 	imports map[string]string
+
+	// clients are the file's `client` declarations, resolved by
+	// resolveClients once every view knows its source and its topic.
+	clients []*syntax.Client
 }
 
 type declWork struct {
@@ -195,6 +206,10 @@ func (c *checker) declare(path string, u Unit) {
 	c.byPath[path] = w
 
 	for _, d := range u.File.Decls {
+		if cl, ok := d.(*syntax.Client); ok {
+			w.clients = append(w.clients, cl)
+			continue
+		}
 		dw := c.declareOne(w, d)
 		if dw == nil {
 			continue

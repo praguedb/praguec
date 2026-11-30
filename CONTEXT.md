@@ -153,6 +153,18 @@ A protop declaration naming a subset of a table's or record's members, pinned to
 that source's tags. The declared form of a **projection**. Read-only by
 construction: a producer holds the table, so nothing narrow is ever written.
 
+## client
+
+A protop declaration listing the tables and views a consuming service loads as
+caches, one cache per topic. It declares no type. A backend emits it as the
+registration for those caches; in C#, `AddPrague<Name>Caches`.
+
+## cluster
+
+A Kafka cluster as Prague.Kafka addresses it: by the name of its configuration
+section, with one consumer per cluster. A **client** registers its caches on
+the cluster it is given.
+
 ## annotation
 
 A bracketed clause following what it describes — `[cs: DataCacheTopic("...")]`.

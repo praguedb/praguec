@@ -71,6 +71,11 @@ type File struct {
 	// Decls are this file's declarations in source order.
 	Decls []*Decl
 
+	// Clients are this file's `client` declarations in source order. They
+	// are not in Decls: a client declares no type, and a backend that emits
+	// types never sees one.
+	Clients []*Client
+
 	byName map[string]*Decl
 	scope  map[string]*Decl
 }
@@ -186,6 +191,10 @@ type Decl struct {
 	// a constructor over its members.
 	Readonly bool
 
+	// Cached is set on a table or view some client lists: the consumer loads
+	// it into a cache, so a backend emits it as one.
+	Cached bool
+
 	// Backing is the integer scalar an enum's `: scalar` named, "" where none
 	// was written. The empty default is int32 everywhere the word is spelled,
 	// so every schema written before widening checks and emits as it did.
@@ -235,6 +244,22 @@ func (m *Member) IsBin() bool {
 		}
 	}
 	return false
+}
+
+// Client is `client BrandReader { SlimShow; Venue; }`: the caches a consuming
+// service loads, one per member. A backend emits it as the registration that
+// subscribes to each member's topic.
+type Client struct {
+	Name string
+	Doc  string
+	File *File
+
+	// Members are the tables and views listed, resolved, in source order.
+	// Each is a table, or a view of a table that selects its key.
+	Members []*Decl
+
+	Span     source.Span
+	NameSpan source.Span
 }
 
 // UnionArm is one arm of a union: an arm of its enum, and the payload's type,
