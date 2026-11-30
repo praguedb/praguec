@@ -1,3 +1,9 @@
 # LF everywhere, Windows checkouts included: the tests compare spec text and
 # golden files byte for byte.
 * text=auto eol=lf
+
+# GitHub has no Prague grammar until Linguist registers the language (see
+# editors/README.md). Protocol Buffers is the nearest relative: it colours the
+# comments, strings, numbers and scalar names. GitHub's language statistics
+# count these files as Protocol Buffer as a result.
+*.prague linguist-language=protobuf

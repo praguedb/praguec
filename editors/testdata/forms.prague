@@ -1,0 +1,40 @@
+revision 1;
+namespace Acme.Models;
+import "github.com/acme/currency/schemas/exchange-rate.prague";
+
+/// A doc comment.
+/** A block doc. */
+enum Currency : uint16 [keep_case] {
+  USD = 1;
+  NONE = 0 [unlisted];
+}
+
+extern struct SettingValue {
+  cs   "global::B2Tech.Platform.Settings.SettingValue";
+  rust "crate::settings::SettingValue";
+}
+
+union Setting of SettingKind {
+  NIL;
+  INT int64;
+  OBJECT raw;
+  LIST list<Quote>;
+}
+
+table TicketType [topic("tickets.v1")] {
+  reserved 5, 6, 10..21;
+  key key = 1 (event_id, ticket_type_id);
+  int64 event_id = 2 [references(Show)];
+  alias ticket_type_id = id [cs: JsonIgnore];
+  map<string, list<Quote?>>? by_name = 3;
+  date date = 4;
+  uuid tenant = 5 [header("tenant-id")] [bin];
+  int32 schema_version [header("schema-version")];
+  int64 timestamp = 6 [cs: DataCacheIndex(DataCacheIndexType.Range)] [from_timestamp];
+}
+
+view SlimTicketType of TicketType {
+  key as id;
+  event_id as eid [index];
+  status [index(range)];
+}
