@@ -54,7 +54,7 @@ syn match   pragueEnumBase    "\(\<enum\s\+\h\w*\s*:\s*\)\@<=\h\w*"
 syn region  pragueAnnotation  matchgroup=pragueAnnotDelim start="\[" end="\]" contains=pragueAnnotName,pragueAnnotBackend,pragueString,pragueNumber,pragueAnnotNested
 syn region  pragueAnnotNested contained transparent start="\[" end="\]" contains=pragueString,pragueAnnotNested
 syn match   pragueAnnotBackend contained "\[\@1<=\s*\(cs\|go\|rust\)\s*:"
-syn match   pragueAnnotName    contained "\[\@1<=\s*\(references\|header\|from_timestamp\|keep_case\|index\|unique\|topic\|names\|unlisted\|readonly\|array\|default\|bin\)\>"
+syn match   pragueAnnotName    contained "\[\@1<=\s*\(references\|header\|from_timestamp\|keep_case\|index\|unique\|topic\|names\|unlisted\|readonly\|array\|default\|bin\|intern\)\>"
 
 hi def link pragueTodo         Todo
 hi def link pragueComment      Comment

@@ -246,6 +246,28 @@ type Decl struct {
 // because that is what the view calls it and the rename is the view's alone.
 func (d *Decl) Member(name string) *Member { return d.byName[name] }
 
+// Intern is whether a string member's decoded values are interned.
+type Intern int
+
+const (
+	// InternDefault is a member with no `[intern]`: each backend's default.
+	InternDefault Intern = iota
+	// InternOn is `[intern]`.
+	InternOn
+	// InternOff is `[intern(false)]`.
+	InternOff
+)
+
+// Interned is m's `[intern]`, or that of the member a view selects.
+func (m *Member) Interned() Intern {
+	for ; m != nil; m = m.From {
+		if m.Intern != InternDefault {
+			return m.Intern
+		}
+	}
+	return InternDefault
+}
+
 // IsBin reports `[bin]` on m or on the member a view selects.
 func (m *Member) IsBin() bool {
 	for ; m != nil; m = m.From {
@@ -400,6 +422,9 @@ type Member struct {
 	// it is the wire's fact, so a view member reads it through From; see
 	// IsBin.
 	Bin bool
+	// Intern is `[intern]` or `[intern(false)]` on a string member. A view
+	// member reads its source's through From; see Interned.
+	Intern Intern
 	// Default is `[default(...)]`'s literal as written, "" for none;
 	// DefaultArm is the arm it names when the member is an enum.
 	Default    string

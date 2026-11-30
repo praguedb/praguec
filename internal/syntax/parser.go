@@ -205,6 +205,13 @@ const (
 // HeadersSerDe writes a header Guid, rather than the 36-character string.
 const BinAnnotation = "bin"
 
+// InternAnnotation is `[intern]` or `[intern(false)]` on a string member:
+// whether a reader shares one instance among equal decoded values. Prague .NET
+// interns every string by default and `[intern(false)]` opts a member out, for
+// ids and free text that would only churn the pool; Rust emits wire::IStr for
+// an interned member.
+const InternAnnotation = "intern"
+
 // UnlistedAnnotation is protop's `[unlisted]` on an enum arm: the arm is left
 // out of the names tables, as an enum's `None = 0` is.
 const UnlistedAnnotation = "unlisted"
@@ -234,6 +241,7 @@ var protopAnnotations = map[string]bool{
 	ArrayAnnotation:         true,
 	DefaultAnnotation:       true,
 	BinAnnotation:           true,
+	InternAnnotation:        true,
 }
 
 // ofWord and asWord are the two words that read as keywords inside a view and
