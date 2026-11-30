@@ -477,7 +477,7 @@ func TestPlainModeNeverEncodesAView(t *testing.T) {
 	src := emitPlainOne(t, `revision 1;
 namespace A;
 table Show {
-  int64 id = 1;
+  key int64 id = 1;
   string name = 2;
 }
 view SlimShow of Show {

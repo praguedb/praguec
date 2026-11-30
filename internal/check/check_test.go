@@ -1712,8 +1712,8 @@ view V of T {
 // kind of bug for a compiler to have.
 func TestAnAliasResolvesItsTypeWhereverItsTargetIsWritten(t *testing.T) {
 	for _, tt := range []struct{ name, body string }{
-		{"below", "  int64 id = 1;\n  alias other = id;\n"},
-		{"above", "  alias other = id;\n  int64 id = 1;\n"},
+		{"below", "  key int64 id = 1;\n  alias other = id;\n"},
+		{"above", "  alias other = id;\n  key int64 id = 1;\n"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			schema := checkClean(t, map[string]string{
@@ -3135,4 +3135,12 @@ view W of T { g; h; }
 		set, _, bag := checkSet(t, map[string]string{"a.prague": "revision 1;\nnamespace N;\ntable T { key string id = 1; " + m + " }\n"})
 		assertCodes(t, set, bag, diag.AnnotationNotAllowed)
 	}
+}
+
+// A table is the declaration with identity, cached by its key, so one without
+// a key is an error; the same members as a record are fine.
+func TestATableNeedsAKey(t *testing.T) {
+	set, _, bag := checkSet(t, map[string]string{"a.prague": "revision 1;\nnamespace A;\ntable T { string n = 1; }\n"})
+	assertCodes(t, set, bag, diag.TableWithoutKey)
+	checkClean(t, map[string]string{"a.prague": "revision 1;\nnamespace A;\nrecord T { string n = 1; }\n"})
 }
