@@ -353,10 +353,12 @@ const (
 	// the cache a client consumes over the target, which one cache per topic
 	// makes unique. The number stays taken.
 	RelationViewAmbiguous Code = 336
-	// ClientJoinConflict is a declaration two clients consume with different
-	// caches over one relation's target. The join is on the type, so it has
-	// one target.
-	ClientJoinConflict Code = 350
+	// ClientTableReadTwice is one table consumed through two different
+	// members across the clients of one run: one client consumes it as one
+	// view, another as another view or as the table. Clients may share a
+	// cluster, which consumes a topic into one cache, and a join on the type
+	// names one cache.
+	ClientTableReadTwice Code = 350
 	// TopicOutsideTable is `[topic(...)]` anywhere but on a table. The topic
 	// is where a table's rows arrive; a view inherits its table's, and a
 	// record, struct, enum or member has none.

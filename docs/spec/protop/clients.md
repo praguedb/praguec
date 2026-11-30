@@ -36,9 +36,16 @@ key member. A record, a view of a record, a struct, an enum and a union are
 
 **One cache per topic.** A cluster consumes a topic into one cache. Two
 consumed members over one table (two views of it, or the table and a view of
-it) are `PRAGUEC0343`, and so are two tables that name one `[topic]`. The check
-is within one client. Two clients that consume the same member are fine: each
-is a registration, and the runtime registers the cache once (below).
+it) are `PRAGUEC0343`, and so are two tables that name one `[topic]`.
+
+**One member per table across a run.** praguec sees every client it compiles
+in one run, and any of them may be registered on the same cluster, so across
+the run a table is consumed through one member: one client consuming
+`SlimShow` and another `TinyShow`, or one the view and another the table, is
+`PRAGUEC0350`. Two clients that consume the same member are fine: each is a
+registration, and the runtime registers the cache once (below). Clients
+compiled in separate runs are beyond the check; Prague fails at startup when
+two of them put two caches on one topic of one cluster.
 
 ## produce
 
@@ -82,10 +89,10 @@ has at most one cache over `T`, so a join is never ambiguous. A relation whose
 target the client does not consume joins nothing, so no join points at a cache
 the service does not load. A table consumed directly joins the same way.
 
-The join is on the type in C#, so every client that consumes a declaration
-must join each of its relations to the same cache: `SlimTicket` joined to
-`SlimShow` in one client and to `TinyShow` in another is `PRAGUEC0350`. What a
-client produces joins nothing.
+The join is on the type in C#, so it must be the same in every client that
+consumes the declaration. One member per table across a run guarantees it:
+every client that reaches `Show` reaches it as the same cache. What a client
+produces joins nothing.
 
 ## C#
 

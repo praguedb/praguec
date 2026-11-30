@@ -158,8 +158,9 @@ type checker struct {
 	// clients is each client by its qualified name, so two cannot emit one
 	// registration.
 	clients map[string]*Client
-	// joinedBy is the client that first gave a relation its join.
-	joinedBy map[*Relation]*Client
+	// readAs is, per table, the member the run's clients consume it as and
+	// the first client that did: one cache per table across a run.
+	readAs map[*Decl]clientRead
 }
 
 // fileWork is a model file beside the tree it came from. The AST is not kept on

@@ -2367,7 +2367,6 @@ func TestAClientJoinsTheCachesItConsumes(t *testing.T) {
 	base["a.prague"] += "view SlimRate of ExchangeRate { id; quote; }\nview SlimCurrency of CurrencyInfo { number; }\nview OtherCurrency of CurrencyInfo { number; }\n"
 	for _, tc := range []struct{ client, want string }{
 		{"client C { consume SlimRate; consume SlimCurrency; }", "SlimCurrency"},
-		{"client C { consume SlimRate; consume OtherCurrency; }", "OtherCurrency"},
 		{"client C { consume SlimRate; consume CurrencyInfo; }", "CurrencyInfo"},
 		{"client C { consume SlimRate; }", ""},
 		{"client C { consume SlimRate; produce CurrencyInfo; }", ""},
@@ -2398,13 +2397,31 @@ func TestAConsumedTableJoins(t *testing.T) {
 	}
 }
 
-// The join is on the declaration, so two clients must agree on it.
-func TestClientsMustAgreeOnAJoin(t *testing.T) {
+// One run reads a table through one member: two clients consuming different
+// views of it, or one the view and another the table, may share a cluster.
+// The same member in both is fine.
+func TestARunReadsATableThroughOneMember(t *testing.T) {
 	src := relationSchema("Currency quote = 2 [references(CurrencyInfo)];")
-	src["a.prague"] += "view SlimRate of ExchangeRate { id; quote; }\nview SlimCurrency of CurrencyInfo { number; }\nview OtherCurrency of CurrencyInfo { number; }\n" +
-		"client A { consume SlimRate; consume SlimCurrency; }\nclient B { consume SlimRate; consume OtherCurrency; }\nclient D { consume SlimRate; consume SlimCurrency; }\n"
-	set, _, bag := checkSet(t, src)
-	assertCodes(t, set, bag, diag.ClientJoinConflict)
+	src["a.prague"] += "view SlimRate of ExchangeRate { id; quote; }\nview SlimCurrency of CurrencyInfo { number; }\nview OtherCurrency of CurrencyInfo { number; }\n"
+	for _, tc := range []struct {
+		clients string
+		want    []diag.Code
+	}{
+		{"client A { consume SlimRate; consume SlimCurrency; }\nclient B { consume SlimRate; consume OtherCurrency; }", []diag.Code{diag.ClientTableReadTwice}},
+		{"client A { consume SlimCurrency; }\nclient B { consume CurrencyInfo; }", []diag.Code{diag.ClientTableReadTwice}},
+		{"client A { consume SlimRate; consume SlimCurrency; }\nclient B { consume SlimCurrency; }", nil},
+		{"client A { consume SlimCurrency; }\nclient B { produce CurrencyInfo; }", nil},
+	} {
+		set, _, bag := checkSet(t, map[string]string{"a.prague": src["a.prague"] + tc.clients + "\n"})
+		assertCodes(t, set, bag, tc.want...)
+	}
+	// Across files of one run too.
+	set, _, bag := checkSet(t, map[string]string{
+		"a.prague": src["a.prague"],
+		"b.prague": "revision 1;\nnamespace B;\nimport \"a.prague\";\nclient One { consume A.SlimCurrency; }\n",
+		"c.prague": "revision 1;\nnamespace C;\nimport \"a.prague\";\nclient Two { consume A.OtherCurrency; }\n",
+	})
+	assertCodes(t, set, bag, diag.ClientTableReadTwice)
 }
 
 // The checker is handed a map, and a map has no order. A compiler whose output
