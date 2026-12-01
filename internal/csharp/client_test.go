@@ -224,3 +224,26 @@ func TestInternInCSharp(t *testing.T) {
 		}
 	}
 }
+
+// A client in one namespace over tables in another names them in its docs
+// from their own namespace, or C# cannot resolve the cref (CS1574) -- both
+// the generated summary and a `///` the client carries.
+func TestAClientInAnotherNamespaceQualifiesItsCrefs(t *testing.T) {
+	units := emitSource(t, map[string]string{
+		"t.prague": "revision 1;\nnamespace B.Caches;\ntable OperatorInfo [topic(\"op\")] { key int64 id = 1; }\n",
+		"c.prague": "revision 1;\nnamespace A.Legal;\nimport \"t.prague\";\n/// Reads <see cref=\"OperatorInfo\"/>.\nclient Legal { consume OperatorInfo; }\n",
+	})
+	for _, u := range units {
+		if u.TypeName != "LegalClient" {
+			continue
+		}
+		if !strings.Contains(u.Source, `<see cref="B.Caches.OperatorInfo">OperatorInfo</see>`) {
+			t.Errorf("the summary's cref is not qualified:\n%s", u.Source)
+		}
+		if strings.Contains(u.Source, `cref="OperatorInfo"`) {
+			t.Errorf("an unqualified cref is left:\n%s", u.Source)
+		}
+		return
+	}
+	t.Fatal("no LegalClient unit")
+}
