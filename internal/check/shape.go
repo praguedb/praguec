@@ -61,9 +61,44 @@ func (c *checker) resolveShape(w *fileWork) {
 					default:
 						m.Bin = true
 					}
+				case syntax.InternAnnotation:
+					internOf(w, d, m, a)
 				}
 			}
+			if m.Intern == InternOff && (m.Default != "" || d.Readonly) {
+				w.sink.Raise(diag.AnnotationNotAllowed, m.Span,
+					"`%s` is `[%s(false)]`, which C# writes as a partial property Prague implements; it cannot also start at a value or be a readonly struct's",
+					m.Name, syntax.InternAnnotation)
+			}
 		}
+	}
+}
+
+// internOf reads `[intern]` and `[intern(false)]` on a string member of a
+// table, record or struct. A view member is its source's: a view and its
+// table key the same cache, so they agree on the key's type.
+func internOf(w *fileWork, d *Decl, m *Member, a *syntax.Annotation) {
+	bad := func(format string, args ...any) { w.sink.Raise(diag.AnnotationNotAllowed, a.Span, format, args...) }
+	arg := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(a.Text), syntax.InternAnnotation))
+	var mode Intern
+	switch strings.ReplaceAll(arg, " ", "") {
+	case "", "(true)":
+		mode = InternOn
+	case "(false)":
+		mode = InternOff
+	default:
+		bad("`%s` is `[%s]` or `[%s(false)]`", syntax.InternAnnotation, syntax.InternAnnotation, syntax.InternAnnotation)
+		return
+	}
+	switch {
+	case d.Kind == DeclView:
+		bad("`%s` is the source's to intern; write `[%s]` on the member `%s` selects", m.Name, syntax.InternAnnotation, m.Name)
+	case m.Kind != MemberField || m.Type.Kind != TypeScalar || m.Type.Name != "string":
+		bad("`%s` interns a string, and `%s` is `%s`", syntax.InternAnnotation, m.Name, typeText(m.Type))
+	case m.Intern != InternDefault:
+		bad("`%s` already says whether it is interned", m.Name)
+	default:
+		m.Intern = mode
 	}
 }
 

@@ -361,7 +361,7 @@ func (e *emitter) writeType(b *strings.Builder, d *check.Decl) {
 	for _, m := range fields(d) {
 		writeDoc(b, "    ", m.Doc)
 		writeAttrs(b, "    ", m.Annotations)
-		fmt.Fprintf(b, "    pub %s: %s,\n", Ident(m.Name), TypeName(m.Type))
+		fmt.Fprintf(b, "    pub %s: %s,\n", Ident(m.Name), e.fieldType(m))
 	}
 	b.WriteString("}\n")
 
@@ -375,7 +375,7 @@ func (e *emitter) writeType(b *strings.Builder, d *check.Decl) {
 	if e.plain && d.Kind != check.DeclView {
 		e.writeEncoder(b, d)
 	} else if !e.plain {
-		writeCacheKey(b, d)
+		e.writeCacheKey(b, d)
 	}
 	var aliases []*check.Member
 	for _, m := range d.Members {
@@ -388,7 +388,7 @@ func (e *emitter) writeType(b *strings.Builder, d *check.Decl) {
 		for _, m := range aliases {
 			f := fieldFor(d, m)
 			fmt.Fprintf(b, "    /// An alias of `%s`.\n", Ident(f.Name))
-			fmt.Fprintf(b, "    pub fn %s(&self) -> &%s {\n        &self.%s\n    }\n", Ident(m.Name), TypeName(f.Type), Ident(f.Name))
+			fmt.Fprintf(b, "    pub fn %s(&self) -> &%s {\n        &self.%s\n    }\n", Ident(m.Name), e.fieldType(f), Ident(f.Name))
 		}
 		b.WriteString("}\n")
 	}
@@ -501,7 +501,7 @@ func (e *emitter) writeKeyType(b *strings.Builder, d *check.Decl) {
 	b.WriteString("#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]\n")
 	fmt.Fprintf(b, "pub struct %s {\n", name)
 	for _, p := range d.Key.Parts {
-		fmt.Fprintf(b, "    pub %s: %s,\n", Ident(p.Name), TypeName(fieldFor(d, p).Type))
+		fmt.Fprintf(b, "    pub %s: %s,\n", Ident(p.Name), e.fieldType(fieldFor(d, p)))
 	}
 	b.WriteString("}\n")
 	fmt.Fprintf(b, "\nimpl Decode for %s {\n", name)
@@ -520,7 +520,7 @@ func (e *emitter) writeKeyType(b *strings.Builder, d *check.Decl) {
 // writeCacheKey emits Keyed when the declaration has identity. A composite key
 // is built from the parts, not decoded from its own slot (which duplicates
 // them), so the value and the message key agree by construction.
-func writeCacheKey(b *strings.Builder, d *check.Decl) {
+func (e *emitter) writeCacheKey(b *strings.Builder, d *check.Decl) {
 	k := d.Key
 	if k == nil {
 		return
@@ -540,7 +540,7 @@ func writeCacheKey(b *strings.Builder, d *check.Decl) {
 		return
 	}
 	f := fieldFor(d, k)
-	t := TypeName(f.Type)
+	t := e.fieldType(f)
 	fmt.Fprintf(b, "\nimpl Keyed for %s {\n    type Key = %s;\n", d.Name, t)
 	fmt.Fprintf(b, "    fn cache_key(&self) -> %s {\n        self.%s.clone()\n    }\n}\n", t, Ident(f.Name))
 }
@@ -635,6 +635,20 @@ func (e *emitter) typeHashable(t check.Type) bool {
 }
 
 // ---- names and types ------------------------------------------------------------
+
+// fieldType is the Rust type of a field: TypeName, except that an `[intern]`
+// string is prague's interned wire::IStr. Plain mode has no interning, and a
+// string with no `[intern]` stays String.
+func (e *emitter) fieldType(m *check.Member) string {
+	t := m.Type
+	if e.plain || m.Interned() != check.InternOn || t.Kind != check.TypeScalar || t.Name != "string" {
+		return TypeName(t)
+	}
+	if t.Optional {
+		return "Option<wire::IStr>"
+	}
+	return "wire::IStr"
+}
 
 // TypeName is a resolved protop type as Rust spells it. Presence is Option; a
 // list is a Vec.

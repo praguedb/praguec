@@ -208,3 +208,19 @@ func TestATableAnotherClientProducesIsWritable(t *testing.T) {
 		}
 	}
 }
+
+// `[intern(false)]` opts a string out of Prague's default interning: a
+// partial property Prague implements, with no initializer. `[intern]` is the
+// default, so C# writes nothing for it, and a view member takes its source's.
+func TestInternInCSharp(t *testing.T) {
+	units := emitSource(t, map[string]string{"a.prague": "revision 1;\nnamespace A;\ntable T { key int64 id = 1; string a = 2 [intern]; string? b = 3 [intern(false)]; }\nview V of T { id; b; }\n"})
+	assertContains(t, units,
+		"    [Key(1)]\n    public string A { get; set; } = \"\";",
+		"    [Key(2)]\n    [DataCacheStringIntern(false)]\n    public partial string? B { get; set; }\n",
+	)
+	for _, u := range units {
+		if u.TypeName == "V" && !strings.Contains(u.Source, "[DataCacheStringIntern(false)]\n    public partial string? B { get; set; }\n") {
+			t.Errorf("the view's B lost its source's [intern(false)]:\n%s", u.Source)
+		}
+	}
+}

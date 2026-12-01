@@ -559,3 +559,22 @@ func TestAUseNamesTheModuleThatDeclaresTheType(t *testing.T) {
 		t.Error("enum constants keep the schema's case, so the lint is allowed")
 	}
 }
+
+// An `[intern]` string is prague's wire::IStr, in the struct, the key and a
+// view of it; every other string stays String, and plain mode never interns.
+func TestInternInRust(t *testing.T) {
+	files := map[string]string{"a.prague": "revision 1;\nnamespace A;\ntable T { key string code = 1 [intern]; string? b = 2 [intern]; string c = 3; string d = 4 [intern(false)]; }\nview V of T { code; b; }\n"}
+	units, err := Emit(schemaOf(t, files), func(*check.File) bool { return true }, false, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := units[0].Source
+	assertHas(t, src, "pub code: wire::IStr,", "pub b: Option<wire::IStr>,", "pub c: String,", "pub d: String,", "type Key = wire::IStr;")
+	plain, err := Emit(schemaOf(t, files), func(*check.File) bool { return true }, true, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(plain[0].Source, "IStr") {
+		t.Errorf("plain mode interned:\n%s", plain[0].Source)
+	}
+}

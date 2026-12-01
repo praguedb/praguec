@@ -118,7 +118,7 @@
           "patterns": [{ "include": "#passthrough" }]
         },
         {
-          "match": "\\G\\s*(references|header|from_timestamp|keep_case|index|unique|topic|names|unlisted|readonly|array|default|bin)\\b",
+          "match": "\\G\\s*(references|header|from_timestamp|keep_case|index|unique|topic|names|unlisted|readonly|array|default|bin|intern)\\b",
           "captures": { "1": { "name": "support.function.annotation.prague" } }
         },
         {
