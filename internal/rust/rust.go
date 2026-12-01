@@ -9,7 +9,7 @@
 // newer producer appended all read as nothing.
 //
 // Two emission modes share this file. The default, prague, emits code against
-// the `prague` crate (prague.rs): its `wire::Decode` and `Keyed` traits, its
+// the `praguedb` crate (prague.rs): its `wire::Decode` and `Keyed` traits, its
 // wire types, and the enrich machinery that folds Kafka headers in. Plain
 // mode emits against `prague_serde::wire`, the same wire conventions without
 // the Prague machinery: every type also gets an `Encode`, and nothing reads a
@@ -117,8 +117,8 @@ func (e *emitter) file(f *check.File) string {
 		// is its prague sibling minus the machinery.
 		b.WriteString("use prague_serde::wire::{self, Decode, Encode, Reader, Writer};\n")
 	} else {
-		b.WriteString("use prague::wire::{self, Decode, Reader};\n")
-		b.WriteString("use prague::Keyed;\n")
+		b.WriteString("use praguedb::wire::{self, Decode, Reader};\n")
+		b.WriteString("use praguedb::Keyed;\n")
 	}
 	for _, m := range e.uses(f) {
 		fmt.Fprintf(&b, "use super::%s::*;\n", m)
