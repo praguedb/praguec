@@ -30,7 +30,9 @@ package load
 
 import (
 	"fmt"
+	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -307,15 +309,17 @@ func (l *loader) follow(u unit) error {
 		found := l.search(key)
 		switch len(found) {
 		case 0:
-			if first, _, ok := strings.Cut(key, "/"); ok && strings.Contains(first, ".") && !strings.HasSuffix(first, ".prague") {
+			if first, _, ok := strings.Cut(key, "/"); ok && first != "." && first != ".." && strings.Contains(first, ".") && !strings.HasSuffix(first, ".prague") {
 				sink.Raise(diag.ImportNotFound, im.Span,
 					"%q names a remote module, and no module in prague.mod provides it; add it with `praguec mod require <module> <ref>`",
 					key)
 				continue
 			}
-			sink.Raise(diag.ImportNotFound, im.Span,
-				"no file named %q was found under any include root; searched %s",
-				key, quoteList(l.roots))
+			msg := fmt.Sprintf("no file named %q was found under any include root; searched %s; an import is resolved against the include roots, not against the importing file's folder", key, quoteList(l.roots))
+			if hint := l.ownModuleFile(key); hint != "" {
+				msg += fmt.Sprintf("; this repository publishes it as %q", hint)
+			}
+			sink.Raise(diag.ImportNotFound, im.Span, "%s", msg)
 			continue
 		case 1:
 		default:
@@ -324,11 +328,47 @@ func (l *loader) follow(u unit) error {
 					"remove a root, or rename one of the files",
 				key, quoteList(found))
 		}
-		if _, err := l.load(found[0], key, found[0], nil); err != nil {
+		// A file found under a root that lies in a published folder is keyed
+		// by its module path, not by this import string; the import is
+		// resolved to that key, as an import inside the module is.
+		got, err := l.load(found[0], key, found[0], nil)
+		if err != nil {
 			return err
+		}
+		if got != key {
+			u.imports[key] = got
 		}
 	}
 	return nil
+}
+
+// ownModuleFile is the module path of a file in one of this repository's
+// published folders whose name ends the import string key, for a hint on an
+// import that found nothing: "" when there is none, or more than one.
+func (l *loader) ownModuleFile(key string) string {
+	if l.graph == nil {
+		return ""
+	}
+	base := path.Base(key)
+	var found []string
+	for _, m := range l.graph.Modules {
+		if !m.Own {
+			continue
+		}
+		_ = filepath.WalkDir(m.Dir, func(p string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() || d.Name() != base {
+				return nil
+			}
+			if rel, err := filepath.Rel(m.Dir, p); err == nil {
+				found = append(found, m.Path+"/"+filepath.ToSlash(rel))
+			}
+			return nil
+		})
+	}
+	if len(found) != 1 {
+		return ""
+	}
+	return found[0]
 }
 
 // search returns every include root that provides key, in the user's root

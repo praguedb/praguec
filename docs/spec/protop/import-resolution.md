@@ -112,6 +112,12 @@ under an include root. A fetched module never sees the consumer's include
 roots. A file in a module importing its sibling `currency-info.prague` and a
 consumer importing it by its full path reach one file: a file of a published
 folder is keyed by its module path however it is reached.
+An unpublished file that finds such a file under an include root -- a
+service's `clients.prague` importing `currency-info.prague` with `-I schemas`
+-- reaches that same file. An import string is resolved against the include
+roots, never against the importing file's folder, so `../../schemas/x.prague`
+is found only if a root reaches it; PRAGUEC0107 then names the module path a
+published file can be imported by.
 
 A published folder imports its own files and remote modules, nothing else
 (PRAGUEC0109): not another published folder of the repository, which a

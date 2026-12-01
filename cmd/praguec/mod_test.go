@@ -447,3 +447,32 @@ func TestFetchFailuresNameTheirCause(t *testing.T) {
 		t.Errorf("unreachable: exit %d\n%s", code, stderr)
 	}
 }
+
+// An unpublished file next to a published folder imports its sibling schema
+// by the name an include root finds it under, as a consumer project's
+// clients.prague does. The file is keyed by its module path; the import must
+// still resolve to it, however the run names it. A relative import the roots
+// do not reach says so, and names the module path.
+func TestAnUnpublishedFileImportsAPublishedOneThroughARoot(t *testing.T) {
+	root := t.TempDir()
+	writeSchema(t, root, "prague.mod", "module github.com/acme/cm\n\nprague 1\n\npublish schemas\n")
+	writeSchema(t, root, "schemas/currency-info.prague", "revision 1;\nnamespace Contracts;\ntable CurrencyInfo [topic(\"ci\")] { key uint16 number = 1; string code = 2; }\n")
+	client := func(imp string) {
+		writeSchema(t, root, "src/App/clients.prague", "revision 1;\nnamespace App;\nimport \""+imp+"\";\nview Slim of CurrencyInfo { number; }\nclient App { consume Slim; }\n")
+	}
+	client("currency-info.prague")
+	for _, args := range [][]string{
+		{"check", "-I", "schemas", "schemas/currency-info.prague", "src/App/clients.prague"},
+		{"check", "-I", "schemas", "src/App/clients.prague"},
+		{"check", "schemas/currency-info.prague", "src/App/clients.prague"},
+	} {
+		if _, stderr, code := runIn(t, root, args...); code != exitOK {
+			t.Errorf("%v: exit %d\n%s", args, code, stderr)
+		}
+	}
+	client("../../schemas/currency-info.prague")
+	_, stderr, code := runIn(t, root, "check", "-I", "schemas", "src/App/clients.prague")
+	if code == exitOK || !strings.Contains(stderr, `publishes it as "github.com/acme/cm/schemas/currency-info.prague"`) || strings.Contains(stderr, "remote module") {
+		t.Errorf("exit %d, want PRAGUEC0107 naming the module path:\n%s", code, stderr)
+	}
+}
