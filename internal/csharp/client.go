@@ -68,7 +68,13 @@ func EmitClient(cl *check.Client) string {
 func cacheList(cl *check.Client) string {
 	names := make([]string, len(cl.Consumes))
 	for i, d := range cl.Consumes {
-		names[i] = see(d.Name)
+		// The client's namespace need not be its members': a cref names the
+		// member from its own namespace, or C# cannot resolve it (CS1574).
+		ref := d.Name
+		if d.File != nil && d.File.Namespace != "" && d.File.Namespace != cl.File.Namespace {
+			ref = d.File.Namespace + "." + d.Name
+		}
+		names[i] = `<see cref="` + ref + `">` + d.Name + `</see>`
 	}
 	switch len(names) {
 	case 1:

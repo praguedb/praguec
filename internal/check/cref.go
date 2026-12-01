@@ -222,5 +222,8 @@ func (c *checker) qualifyForeignCrefs() {
 				a.Doc = fix(a.Doc)
 			}
 		}
+		for _, cl := range f.Clients {
+			cl.Doc = fix(cl.Doc)
+		}
 	}
 }
