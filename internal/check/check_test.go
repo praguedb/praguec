@@ -3149,10 +3149,10 @@ func TestATableNeedsAKey(t *testing.T) {
 // member takes its source's, and `[intern(false)]` cannot start at a value.
 func TestInternRules(t *testing.T) {
 	const head = "revision 1;\nnamespace A;\n"
-	checkClean(t, map[string]string{"a.prague": head + "table T { key int64 id = 1; string a = 2 [intern]; string? b = 3 [intern(false)]; }\nview V of T { id; a; }\n"})
+	checkClean(t, map[string]string{"a.prague": head + "table T { key int64 id = 1; string a = 2 [intern]; string? b = 3 [intern(false)]; list<string> c = 4 [intern(false)]; }\nview V of T { id; a; }\n"})
 	for name, body := range map[string]string{
 		"not a string":    "table T { key int64 id = 1 [intern]; }\n",
-		"a list":          "table T { key int64 id = 1; list<string> a = 2 [intern]; }\n",
+		"a list of ints":  "table T { key int64 id = 1; list<int64> a = 2 [intern]; }\n",
 		"bad argument":    "table T { key int64 id = 1; string a = 2 [intern(no)]; }\n",
 		"on a view":       "table T { key int64 id = 1; string a = 2; }\nview V of T { id; a [intern]; }\n",
 		"with a default":  "record R { string a = 1 [intern(false)] [default(\"x\")]; }\n",

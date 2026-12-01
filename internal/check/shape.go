@@ -65,13 +65,23 @@ func (c *checker) resolveShape(w *fileWork) {
 					internOf(w, d, m, a)
 				}
 			}
-			if m.Intern == InternOff && (m.Default != "" || d.Readonly) {
+			if m.Intern == InternOff && m.Type.Kind == TypeScalar && (m.Default != "" || d.Readonly) {
 				w.sink.Raise(diag.AnnotationNotAllowed, m.Span,
 					"`%s` is `[%s(false)]`, which C# writes as a partial property Prague implements; it cannot also start at a value or be a readonly struct's",
 					m.Name, syntax.InternAnnotation)
 			}
 		}
 	}
+}
+
+// IsStringOrStringList is a `string` or `list<string>`, optional or not,
+// the types `[intern]` applies to.
+func IsStringOrStringList(t Type) bool {
+	if t.Kind == TypeCollection && t.Name == "list" && len(t.Args) == 1 {
+		t = t.Args[0]
+		return t.Kind == TypeScalar && t.Name == "string" && !t.Optional
+	}
+	return t.Kind == TypeScalar && t.Name == "string"
 }
 
 // internOf reads `[intern]` and `[intern(false)]` on a string member of a
@@ -93,8 +103,8 @@ func internOf(w *fileWork, d *Decl, m *Member, a *syntax.Annotation) {
 	switch {
 	case d.Kind == DeclView:
 		bad("`%s` is the source's to intern; write `[%s]` on the member `%s` selects", m.Name, syntax.InternAnnotation, m.Name)
-	case m.Kind != MemberField || m.Type.Kind != TypeScalar || m.Type.Name != "string":
-		bad("`%s` interns a string, and `%s` is `%s`", syntax.InternAnnotation, m.Name, typeText(m.Type))
+	case m.Kind != MemberField || !IsStringOrStringList(m.Type):
+		bad("`%s` interns a string or a list of strings, and `%s` is `%s`", syntax.InternAnnotation, m.Name, typeText(m.Type))
 	case m.Intern != InternDefault:
 		bad("`%s` already says whether it is interned", m.Name)
 	default:

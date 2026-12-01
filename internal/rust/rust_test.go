@@ -564,13 +564,14 @@ func TestAUseNamesTheModuleThatDeclaresTheType(t *testing.T) {
 // the struct, the key and a view of it; `[intern(false)]` keeps String, and
 // plain mode never interns.
 func TestInternInRust(t *testing.T) {
-	files := map[string]string{"a.prague": "revision 1;\nnamespace A;\ntable T { key string code = 1 [intern]; string? b = 2 [intern]; string c = 3; string d = 4 [intern(false)]; }\nview V of T { code; b; }\n"}
+	files := map[string]string{"a.prague": "revision 1;\nnamespace A;\ntable T { key string code = 1 [intern]; string? b = 2 [intern]; string c = 3; string d = 4 [intern(false)]; list<string> tags = 5; list<string> raw_tags = 6 [intern(false)]; list<string>? opt_tags = 7; }\nview V of T { code; b; }\n"}
 	units, err := Emit(schemaOf(t, files), func(*check.File) bool { return true }, false, true)
 	if err != nil {
 		t.Fatal(err)
 	}
 	src := units[0].Source
-	assertHas(t, src, "pub code: wire::IStr,", "pub b: Option<wire::IStr>,", "pub c: wire::IStr,", "pub d: String,", "type Key = wire::IStr;")
+	assertHas(t, src, "pub code: wire::IStr,", "pub b: Option<wire::IStr>,", "pub c: wire::IStr,", "pub d: String,", "type Key = wire::IStr;",
+		"pub tags: wire::IList,", "pub raw_tags: Vec<String>,", "pub opt_tags: Option<wire::IList>,")
 	plain, err := Emit(schemaOf(t, files), func(*check.File) bool { return true }, true, true)
 	if err != nil {
 		t.Fatal(err)

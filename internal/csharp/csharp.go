@@ -143,7 +143,7 @@ func usesPragueAttributes(d *check.Decl) bool {
 		return true
 	}
 	for _, m := range d.Members {
-		if m.Index != check.IndexNone || m.Header != nil || m.FromTimestamp || len(m.Relations) > 0 || m.Interned() == check.InternOff {
+		if m.Index != check.IndexNone || m.Header != nil || m.FromTimestamp || len(m.Relations) > 0 || m.OptsOutOfInterning() {
 			return true
 		}
 	}
@@ -817,7 +817,7 @@ func writeField(b *strings.Builder, d *check.Decl, m *check.Member) {
 	writeIndex(b, m)
 	writeRelations(b, m)
 	writeAnnotations(b, "    ", m.Annotations)
-	if m.Interned() == check.InternOff {
+	if m.OptsOutOfInterning() {
 		// Prague interns every string it reads; this one opts out. Prague's
 		// generator implements the partial property with its plain
 		// formatter, so the declaration has no initializer.

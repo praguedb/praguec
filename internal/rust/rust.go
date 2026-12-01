@@ -637,17 +637,23 @@ func (e *emitter) typeHashable(t check.Type) bool {
 // ---- names and types ------------------------------------------------------------
 
 // fieldType is the Rust type of a field: TypeName, except that a string is
-// prague's interned wire::IStr, as Prague .NET interns every string it reads,
-// unless it is `[intern(false)]`. Plain mode has no interning.
+// prague's interned wire::IStr and a list of strings wire::IList, as Prague
+// .NET interns every string it reads, unless it is `[intern(false)]`. Plain
+// mode has no interning.
 func (e *emitter) fieldType(m *check.Member) string {
 	t := m.Type
-	if e.plain || m.Interned() == check.InternOff || t.Kind != check.TypeScalar || t.Name != "string" {
+	if e.plain || m.Interned() == check.InternOff || !check.IsStringOrStringList(t) {
 		return TypeName(t)
 	}
-	if t.Optional {
-		return "Option<wire::IStr>"
+	name := "wire::IStr"
+	if t.Kind == check.TypeCollection {
+		// A list of strings is one shared slice of interned strings.
+		name = "wire::IList"
 	}
-	return "wire::IStr"
+	if t.Optional {
+		return "Option<" + name + ">"
+	}
+	return name
 }
 
 // TypeName is a resolved protop type as Rust spells it. Presence is Option; a
