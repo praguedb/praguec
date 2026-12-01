@@ -121,7 +121,7 @@ func TestPresenceIsAnOptionAndAListIsAVec(t *testing.T) {
 		"pub history: Vec<Option<Price>>,",
 		"pub status: Option<Status>,",
 		"pub amount: wire::Decimal,",
-		"use prague::wire::{self, Decode, Reader};",
+		"use praguedb::wire::{self, Decode, Reader};",
 	)
 }
 
@@ -279,7 +279,7 @@ func TestPlainModeEmitsEncodesAndNoMachinery(t *testing.T) {
 		"impl Encode for Status {\n    fn encode(&self, w: &mut Writer) {\n        i32::encode(&self.0, w)",
 		"impl Encode for Price {\n    fn encode(&self, w: &mut Writer) {\n        w.write_array_len(1);\n        self.amount.encode(w);",
 	)
-	for _, gone := range []string{"Keyed", "cache_key", "Enrichment", "fn enrich", "HeaderValue", "use prague::"} {
+	for _, gone := range []string{"Keyed", "cache_key", "Enrichment", "fn enrich", "HeaderValue", "use praguedb::"} {
 		if strings.Contains(src, gone) {
 			t.Errorf("plain emission carries %q", gone)
 		}
@@ -307,7 +307,7 @@ union Value of Kind {
 
 // The prague mode is the plain mode's control: default emission is unchanged.
 func TestDefaultModeStaysPrague(t *testing.T) {
-	assertHas(t, emitOne(t, shop), "use prague::wire::{self, Decode, Reader};", "use prague::Keyed;")
+	assertHas(t, emitOne(t, shop), "use praguedb::wire::{self, Decode, Reader};", "use praguedb::Keyed;")
 	if strings.Contains(emitOne(t, shop), "prague_serde") {
 		t.Error("default emission reached prague_serde")
 	}
