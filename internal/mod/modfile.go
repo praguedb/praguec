@@ -131,6 +131,10 @@ type Require struct {
 	Line     int
 }
 
+// Directives are prague.mod's directive words, the closed set the parser
+// reads; the editor grammars copy it.
+var Directives = []string{"module", "prague", "publish", "replace", "require"}
+
 // GenerateModes are the values of a require's generate=.
 var GenerateModes = []string{"none", "used", "all"}
 
@@ -286,7 +290,7 @@ func Parse(path string, text []byte) (*File, error) {
 			}
 			f.Replaces = append(f.Replaces, r)
 		default:
-			return nil, bad(n, "unknown directive %q; prague.mod has module, prague, publish, require and replace", fields[0])
+			return nil, bad(n, "unknown directive %q; prague.mod has %s", fields[0], strings.Join(Directives, ", "))
 		}
 	}
 	if block != "" {

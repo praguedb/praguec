@@ -1,18 +1,20 @@
-# Editor support for `.prague` files
+# Editor support for `.prague` and `prague.mod` files
 
-Syntax highlighting for Prague schema files. Two grammars, one per editor family:
+Syntax highlighting for Prague schema files (`*.prague`) and module files
+(`prague.mod`). Each has two grammars, one per editor family:
 
 | Directory | Format | Editors |
 |---|---|---|
-| [`vscode/`](vscode/) | TextMate (`source.prague`) | VS Code, Cursor, JetBrains IDEs, Sublime Text, and GitHub Linguist once the language is registered there |
+| [`vscode/`](vscode/) | TextMate (`source.prague`, `source.praguemod`) | VS Code, Cursor, JetBrains IDEs, Sublime Text, and GitHub Linguist once the language is registered there |
 | [`vim/`](vim/) | Vim syntax + ftdetect | Neovim, Vim |
 
 Prague reserves no words. `key key = 1 (a, b);` is legal, and a field may be named
 `date`, `list` or `key`. Both grammars therefore match a keyword by the position it
 sits in, the same way the parser reads it, and not from a flat keyword list.
 
-[`testdata/forms.prague`](testdata/forms.prague) holds one of every form. Open it
-after changing a grammar.
+[`testdata/forms.prague`](testdata/forms.prague) holds one of every schema form, and
+[`testdata/prague.mod`](testdata/prague.mod) one of every module-file form. Open
+them after changing a grammar.
 
 ## VS Code
 
@@ -48,6 +50,11 @@ vim.opt.rtp:append("/path/to/praguec/editors/vim")
 `*.prague` files get `filetype=prague`, the syntax highlighting, and
 `commentstring=// %s`, so `gc` comments lines.
 
+A `prague.mod` gets `filetype=praguemod`, with the same `commentstring`. Neovim
+would otherwise read it as `modsim3` by its extension, so
+`ftdetect/praguemod.lua` registers the filename, which outranks that rule; Vim
+gets the same from `ftdetect/praguemod.vim`. A `go.mod` keeps its own type.
+
 ## Vim
 
 ```vim
@@ -79,3 +86,7 @@ The scalar types, collections, unprefixed annotations and backend prefixes are
 closed sets in `internal/syntax/parser.go`. `internal/syntax/grammar_test.go` reads
 both grammars and fails when either drifts from the parser. Adding a scalar or an
 annotation therefore means editing both grammars as well.
+
+The same holds for `prague.mod`: its directives and a require's `generate=` modes
+are `Directives` and `GenerateModes` in `internal/mod/modfile.go`, and
+`internal/mod/grammar_test.go` checks both module-file grammars against them.

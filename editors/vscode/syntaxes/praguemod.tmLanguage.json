@@ -1,0 +1,40 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Prague module",
+  "scopeName": "source.praguemod",
+  "fileTypes": ["prague.mod"],
+  "patterns": [
+    { "include": "#comment" },
+    {
+      "comment": "Directives: internal/mod/modfile.go's Directives.",
+      "match": "^\\s*(module|prague|publish|replace|require)\\b",
+      "name": "keyword.other.directive.praguemod"
+    },
+    {
+      "comment": "A require's generate= option and its modes: internal/mod/modfile.go's GenerateModes.",
+      "match": "\\b(generate)(=)(none|used|all)\\b",
+      "captures": {
+        "1": { "name": "variable.parameter.option.praguemod" },
+        "2": { "name": "keyword.operator.assignment.praguemod" },
+        "3": { "name": "constant.language.mode.praguemod" }
+      }
+    },
+    { "match": "=>", "name": "keyword.operator.arrow.praguemod" },
+    {
+      "match": "\\b(?:[0-9A-Za-z_.-]+/)?v\\d+(?:\\.\\d+){0,2}(?:-[0-9A-Za-z.-]+)?\\b",
+      "name": "constant.numeric.version.praguemod"
+    },
+    {
+      "match": "\\b[a-z0-9.-]+\\.[a-z]{2,}(?:/[0-9A-Za-z_.~-]+)+",
+      "name": "string.unquoted.module.praguemod"
+    },
+    { "match": "\\b\\d+\\b", "name": "constant.numeric.praguemod" },
+    { "match": "[()]", "name": "punctuation.section.block.praguemod" }
+  ],
+  "repository": {
+    "comment": {
+      "match": "//.*$",
+      "name": "comment.line.double-slash.praguemod"
+    }
+  }
+}

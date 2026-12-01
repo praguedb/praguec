@@ -1,7 +1,7 @@
 {
   "name": "prague",
   "displayName": "Prague",
-  "description": "Syntax highlighting for Prague schema files (.prague).",
+  "description": "Syntax highlighting for Prague schema files (.prague) and module files (prague.mod).",
   "version": "0.1.0",
   "publisher": "praguedb",
   "license": "MIT",
@@ -15,6 +15,12 @@
         "aliases": ["Prague"],
         "extensions": [".prague"],
         "configuration": "./language-configuration.json"
+      },
+      {
+        "id": "praguemod",
+        "aliases": ["Prague module", "prague.mod"],
+        "filenames": ["prague.mod"],
+        "configuration": "./praguemod-configuration.json"
       }
     ],
     "grammars": [
@@ -28,6 +34,11 @@
         "path": "./syntaxes/prague.markdown.tmLanguage.json",
         "injectTo": ["text.html.markdown"],
         "embeddedLanguages": { "meta.embedded.block.prague": "prague" }
+      },
+      {
+        "language": "praguemod",
+        "scopeName": "source.praguemod",
+        "path": "./syntaxes/praguemod.tmLanguage.json"
       }
     ]
   }
