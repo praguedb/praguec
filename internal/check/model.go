@@ -258,6 +258,12 @@ const (
 	InternOff
 )
 
+// OptsOutOfInterning reports a string member, not a list, that is
+// `[intern(false)]`: the one form C# can express, on the property.
+func (m *Member) OptsOutOfInterning() bool {
+	return m.Interned() == InternOff && m.Type.Kind == TypeScalar
+}
+
 // Interned is m's `[intern]`, or that of the member a view selects.
 func (m *Member) Interned() Intern {
 	for ; m != nil; m = m.From {
