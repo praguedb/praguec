@@ -636,12 +636,12 @@ func (e *emitter) typeHashable(t check.Type) bool {
 
 // ---- names and types ------------------------------------------------------------
 
-// fieldType is the Rust type of a field: TypeName, except that an `[intern]`
-// string is prague's interned wire::IStr. Plain mode has no interning, and a
-// string with no `[intern]` stays String.
+// fieldType is the Rust type of a field: TypeName, except that a string is
+// prague's interned wire::IStr, as Prague .NET interns every string it reads,
+// unless it is `[intern(false)]`. Plain mode has no interning.
 func (e *emitter) fieldType(m *check.Member) string {
 	t := m.Type
-	if e.plain || m.Interned() != check.InternOn || t.Kind != check.TypeScalar || t.Name != "string" {
+	if e.plain || m.Interned() == check.InternOff || t.Kind != check.TypeScalar || t.Name != "string" {
 		return TypeName(t)
 	}
 	if t.Optional {
