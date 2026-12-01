@@ -3155,7 +3155,7 @@ func TestInternRules(t *testing.T) {
 		"a list":          "table T { key int64 id = 1; list<string> a = 2 [intern]; }\n",
 		"bad argument":    "table T { key int64 id = 1; string a = 2 [intern(no)]; }\n",
 		"on a view":       "table T { key int64 id = 1; string a = 2; }\nview V of T { id; a [intern]; }\n",
-		"with a default":  "record R { string a = 1 [intern(false), default(\"x\")]; }\n",
+		"with a default":  "record R { string a = 1 [intern(false)] [default(\"x\")]; }\n",
 		"readonly struct": "struct S [readonly] { string a = 1 [intern(false)]; }\n",
 	} {
 		t.Run(name, func(t *testing.T) {
