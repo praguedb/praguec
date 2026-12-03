@@ -580,3 +580,164 @@ func TestInternInRust(t *testing.T) {
 		t.Errorf("plain mode interned:\n%s", plain[0].Source)
 	}
 }
+
+const boxOffice = `revision 1;
+namespace Box;
+
+enum Genre { NONE = 0; ROCK = 1; }
+
+table Act [topic("Cache.[v:brandId].Act")] {
+  key int64 id = 1;
+}
+
+table GenreInfo [cs: DataCacheTopic("Cache.Genre")] {
+  key int32 id = 1;
+}
+
+table Venue [topic("Cache.Venue")] {
+  key string code = 1;
+}
+
+table Show [topic("Cache.[v:brandId].Show")] {
+  key int64 id = 1;
+  int64 headliner_id = 2 [references(Act)];
+  string? venue_code = 3 [references(Venue)] [intern(false)];
+  list<int64> guest_ids = 4 [references(Act)];
+  Genre genre = 5 [references(GenreInfo)];
+}
+
+table Ticket [topic("Cache.[v:brandId].Ticket")] {
+  key key = 1 (show_id, seat);
+  int64 show_id = 2 [references(Show)];
+  int32 seat = 3;
+}
+
+view SlimTicket of Ticket { key; show_id; seat; }
+
+client BoxOffice {
+  consume SlimTicket;
+  consume Show;
+  consume Act;
+  consume GenreInfo;
+  consume Venue;
+}
+
+client Writer {
+  produce Show;
+}
+`
+
+// A table's topic is its rows' Topic, and a view reads its table's. A schema
+// transcribed from C# names it in [cs: DataCacheTopic("...")], which Rust
+// reads when protop's [topic] is absent.
+func TestATopicIsTheRowsTopic(t *testing.T) {
+	src := emitOne(t, boxOffice)
+	assertHas(t, src,
+		"impl praguedb::Topic for Act {\n    const TOPIC: &'static str = \"Cache.[v:brandId].Act\";\n}",
+		"impl praguedb::Topic for SlimTicket {\n    const TOPIC: &'static str = \"Cache.[v:brandId].Ticket\";\n}",
+		"impl praguedb::Topic for GenreInfo {\n    const TOPIC: &'static str = \"Cache.Genre\";\n}",
+	)
+	if plain := emitPlain(t, boxOffice); strings.Contains(plain, "Topic") {
+		t.Errorf("plain mode has no Kafka machinery:\n%s", plain)
+	}
+}
+
+func emitPlain(t *testing.T, src string) string {
+	t.Helper()
+	units, err := Emit(schemaOf(t, map[string]string{"a.prague": src}), func(*check.File) bool { return true }, true, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return units[0].Source
+}
+
+// A client is a struct of its caches, each registered on its row type's topic
+// through Consumer::cache_of, so a cache two registrations share is one; its
+// options are a struct of praguedb's Options, one per member.
+func TestAClientRegistersACachePerMember(t *testing.T) {
+	src := emitOne(t, boxOffice)
+	assertHas(t, src,
+		"pub struct BoxOfficeClient {",
+		"    pub slim_ticket: ::std::sync::Arc<praguedb::Cache<TicketKey, SlimTicket>>,",
+		"    pub genre_info: ::std::sync::Arc<praguedb::Cache<i32, GenreInfo>>,",
+		"    pub venue: ::std::sync::Arc<praguedb::Cache<wire::IStr, Venue>>,",
+		"#[derive(Default, Debug)]\npub struct BoxOfficeCaches {",
+		"    pub slim_ticket: praguedb::kafka::Options<TicketKey, SlimTicket>,",
+		"        let slim_ticket = consumer.cache_of::<SlimTicket>(caches.slim_ticket)?;",
+	)
+	if strings.Contains(src, "WriterClient") {
+		t.Errorf("a client that only produces registers nothing:\n%s", src)
+	}
+	if strings.Contains(emitPlain(t, boxOffice), "BoxOfficeClient") {
+		t.Error("plain mode emits no client")
+	}
+}
+
+// A consumed member's foreign key to another cache of the client is a lookup
+// on the client, and a many-to-one key also a reverse index, named after the
+// key in its cache so every client sharing the cache shares the index. An
+// enum key is its backing scalar; a string interned on one side converts.
+func TestAClientJoinsItsCaches(t *testing.T) {
+	src := emitOne(t, boxOffice)
+	assertHas(t, src,
+		"    pub slim_ticket_by_show_id: praguedb::ManyIndex<TicketKey, SlimTicket, i64>,",
+		`        let slim_ticket_by_show_id = slim_ticket.many_index("show_id", |v: &SlimTicket| v.show_id.clone());`,
+		`        let show_by_venue_code = show.many_index_opt("venue_code", |v: &Show| v.venue_code.as_ref().map(|k| wire::IStr::from(k.as_str())));`,
+		`        let show_by_genre = show.many_index("genre", |v: &Show| v.genre.0);`,
+		"    pub fn slim_ticket_show_id(&self, row: &SlimTicket) -> Option<::std::sync::Arc<Show>> {\n        self.show.get(&row.show_id)\n    }",
+		"        row.venue_code.as_ref().and_then(|k| self.venue.get(&wire::IStr::from(k.as_str())))",
+		"    pub fn show_guest_ids(&self, row: &Show) -> Vec<::std::sync::Arc<Act>> {\n        self.act.get_many(row.guest_ids.iter())\n    }",
+		"        self.genre_info.get(&row.genre.0)",
+	)
+	if strings.Contains(src, "show_by_guest_ids") {
+		t.Error("a list of keys has no reverse index: a Many index holds one value per row")
+	}
+}
+
+// A relation whose target the client does not consume joins nothing there.
+func TestAClientJoinsOnlyWhatItConsumes(t *testing.T) {
+	src := emitOne(t, strings.Replace(boxOffice, "  consume Act;\n", "", 1))
+	if strings.Contains(src, "show_headliner_id") || strings.Contains(src, "show_by_headliner_id") {
+		t.Errorf("Act is not consumed, so headliner_id joins nothing:\n%s", section(src, "pub struct BoxOfficeClient"))
+	}
+}
+
+// A client may live in a file of its own: the file is emitted for it alone,
+// and imports its members' modules.
+func TestAClientFileImportsItsMembers(t *testing.T) {
+	head := boxOffice[:strings.Index(boxOffice, "client BoxOffice")]
+	units, err := Emit(schemaOf(t, map[string]string{
+		"box.prague":    head,
+		"reader.prague": "revision 1;\nnamespace Box.Reader;\nimport \"box.prague\";\n\nclient Reader {\n  consume SlimTicket;\n}\n",
+	}), func(*check.File) bool { return true }, false, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var reader string
+	for _, u := range units {
+		if u.Name == "reader.rs" {
+			reader = u.Source
+		}
+	}
+	assertHas(t, reader, "use super::r#box::*;", "pub struct ReaderClient {")
+}
+
+// A consumed member with no topic, in either spelling, cannot register.
+func TestAClientMemberNeedsATopic(t *testing.T) {
+	src := strings.Replace(boxOffice, `[cs: DataCacheTopic("Cache.Genre")] `, "", 1)
+	_, err := Emit(schemaOf(t, map[string]string{"a.prague": src}), func(*check.File) bool { return true }, false, true)
+	if err == nil || !strings.Contains(err.Error(), "table `GenreInfo` has no topic") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestSnakeCase(t *testing.T) {
+	for in, want := range map[string]string{
+		"Show": "show", "SlimTicket": "slim_ticket", "BPShowCacheItem": "bp_show_cache_item",
+		"LiveObject2Item": "live_object2_item", "IOStats": "io_stats",
+	} {
+		if got := snake(in); got != want {
+			t.Errorf("snake(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

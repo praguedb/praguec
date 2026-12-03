@@ -163,7 +163,70 @@ from Prague.Attributes, so the emitted code needs a Prague that has it.
 A client is emitted only from a file the run names. An imported file's client
 is that file's consumer's registration, not this one's.
 
-## Go and Rust
+## Rust
 
-Nothing yet. Their consumers register caches through their own APIs, and a
+A client that consumes emits a struct `<Name>Client` holding an
+`Arc<praguedb::Cache<K, V>>` per consumed member, named after it in snake
+case, and a struct `<Name>Caches` holding a `praguedb::kafka::Options<K, V>`
+per member. `register` takes a `praguedb::kafka::Consumer` and the options,
+and returns the client:
+
+```rust
+let mut consumer = Consumer::new(Config { brokers, vars, ..Default::default() });
+let box_office = BoxOfficeClient::register(&mut consumer, BoxOfficeCaches::default())?;
+let reader = BrandReaderClient::register(&mut consumer, BrandReaderCaches {
+    slim_show: Options::new().value_filter(|s: &SlimShow| s.is_active, false),
+    ..Default::default()
+})?;
+tokio::spawn(consumer.run(shutdown));
+```
+
+Brokers, topic-template vars and client properties are the consumer's
+`Config`, so the struct has neither C#'s `configure` nor its `cluster`: a
+cluster is a consumer.
+
+**Each cache is registered on its row type's topic.** Every table with a
+topic, and every view of one, implements `praguedb::Topic`, and `register`
+asks the consumer for `cache_of::<T>()`. The topic is the table's `[topic]`,
+else the string literal of a `[cs: DataCacheTopic("...")]` on the member or
+its table, which is how schemas transcribed from C# name it. A client that
+consumes a member with neither cannot be written in Rust, and praguec says
+so.
+
+**Registering twice is safe, and a shared cache is one cache.** The consumer
+binds one cache per topic. A later registration of that topic, from the same
+client, another one, or code calling `cache` or `cache_of` by hand, gets the
+cache already bound, and its options stack on the first: every value filter
+must pass, and every after handler runs. That is Prague.Kafka's rule for a
+cache two registrations share. A topic bound to a cache of another row type
+fails at registration. This needs praguedb 0.2.0, which added
+`Consumer::cache_of`.
+
+**Joins are lookups on the client.** The client is the join scope here as in
+C#, but a Rust row is plain data with no access to a cache, so a join is
+emitted on the client instead of on the type. For each consumed member's
+foreign key `fk` that joins a cache the client consumes:
+
+- a method `<member>_<fk>(&self, row) -> Option<Arc<Target>>` looks up the
+  row `fk` names. A list of keys gets `Vec<Arc<Target>>` instead, skipping
+  keys with no row, in the list's order. A foreign key that joins two of the
+  client's caches gets each method suffixed with its target's name.
+- a many-to-one key also gets a field `<member>_by_<fk>`, a
+  `praguedb::ManyIndex` over the member's cache keyed by the target's key:
+  the rows that refer to each target, as Prague's symmetric Many index. It is
+  the cache's index named `fk`, so every client sharing the cache shares the
+  index. A one-to-one key is the row's own key, which the cache already looks
+  up, and a list holds many keys, which a Many index does not; neither gets
+  one.
+
+An enum foreign key is converted to its backing scalar, and a string interned
+on one side and not on the other is converted through `&str`.
+
+A client is emitted in the module of the file that declares it, and imports
+its members' modules. Plain mode and `--views=false` emit no client: neither
+is a consumer's emission.
+
+## Go
+
+Nothing yet. A Go consumer registers caches through prague.go's API, and a
 client emits no code there.
