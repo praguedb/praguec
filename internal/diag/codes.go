@@ -367,6 +367,10 @@ const (
 	// declaration with identity: every keyed table is a Prague cache, indexed
 	// by its key. A keyless one is a record.
 	TableWithoutKey Code = 352
+	// ClientMemberNameClash is two members a client consumes that share a
+	// name, from two namespaces. The C# registration names each cache after
+	// its member, so the client cannot spell both.
+	ClientMemberNameClash Code = 353
 	// TopicOutsideTable is `[topic(...)]` anywhere but on a table. The topic
 	// is where a table's rows arrive; a view inherits its table's, and a
 	// record, struct, enum or member has none.

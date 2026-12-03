@@ -26,6 +26,8 @@ A line without a verb is `PRAGUEC0346`, and a verb written twice on one line is
 listing it again, under the same verb or the other, is `PRAGUEC0349`. An
 unknown name is `PRAGUEC0341`. A client that lists nothing is `PRAGUEC0345`.
 Two clients of one name in one namespace would emit one class: `PRAGUEC0344`.
+The C# registration names each cache after its member, so a client that
+consumes two members of one name from two namespaces is `PRAGUEC0353`.
 
 ## consume
 
@@ -103,6 +105,8 @@ method, `AddPrague<Name>Caches`:
 services.AddPragueBrandReaderCaches();                               // cluster "kafkaCaches"
 services.AddPragueBrandReaderCaches(o => o.BootstrapServers = "...");
 services.AddPragueBrandReaderCaches(cluster: "events");
+services.AddPragueBrandReaderCaches(caches: c =>
+    c.SlimShow.WithValueFilter(s => s.IsActive).WithAfterHandler<ShowIndexer>());
 ```
 
 It calls Prague.Kafka's `AddKafkaCaches` with one `AddCache` per consumed
@@ -117,6 +121,20 @@ The only options are the broker's. `configure` sets `KafkaCachesOptions`
 the configuration section the cluster is named after. `cluster` names that
 section and the consumer the caches join. Where a service reads from is a
 deployment's choice, so it is a parameter and not part of the schema.
+
+**Options on a cache go through `caches`.** The class also holds a nested
+`Caches` class with one property per consumed member, named after it. Each
+property is the `KafkaCacheHandlerBuilder<TCache, TKey, TValue>` that
+Prague.Kafka's `AddCache` returned for that member, so its key, value and
+header filters and its after-handlers chain on it, typed by the member's row
+and key. The registration builds a `Caches` and passes it to `caches`, during
+the call, so the lambda may capture locals. Every option Prague.Kafka adds
+appears there without a new praguec. The class is `ClientCaches` when a
+member is itself named `Caches`, which C# would not allow beside it. An option
+belongs to the cache, not the client: Prague.Kafka returns the first
+registration's builder to every later one, so options set through two clients
+that share a cache stack on it, and a filter on a cache another member joins
+to leaves that join with nothing to point at for the rows it drops.
 
 **Calling it more than once is safe.** The first registration for a cluster
 creates its consumer, and later ones add to it. That holds for the same client
