@@ -199,7 +199,7 @@ client, another one, or code calling `cache` or `cache_of` by hand, gets the
 cache already bound, and its options stack on the first: every value filter
 must pass, and every after handler runs. That is Prague.Kafka's rule for a
 cache two registrations share. A topic bound to a cache of another row type
-fails at registration. This needs a praguedb release with
+fails at registration. This needs praguedb 0.2.0, which added
 `Consumer::cache_of`.
 
 **Joins are lookups on the client.** The client is the join scope here as in
