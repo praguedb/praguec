@@ -321,3 +321,23 @@ table T { key string id = 1; Value v = 2; list<Blob> b = 3; }
 		t.Errorf("an extern was emitted\n%s", src)
 	}
 }
+
+// A C# tuple holds seven parts and nests the rest in its eighth slot, so a
+// composite key past seven parts reads its eighth element as an array.
+func TestAKeyPastSevenPartsNestsItsRest(t *testing.T) {
+	src := emitOne(t, `revision 1;
+namespace A;
+table T [cs: DataCacheTopic("t")] {
+  key key = 1 (a, b, c, d, e, f, g, h);
+  int64 a = 2;
+  int64 b = 3;
+  int64 c = 4;
+  int64 d = 5;
+  int64 e = 6;
+  int64 f = 7;
+  int64 g = 8;
+  int64 h = 9;
+}
+`)
+	assertHas(t, src, "\t\tcase 7:\n\t\t\terr = func() error {\n\t\t\t\tn, err := d.DecodeArrayLen()", "\t\t\t\t\tcase 0:\n\t\t\t\t\t\terr = d.Decode(&k.H)")
+}
