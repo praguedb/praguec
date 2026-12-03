@@ -263,13 +263,13 @@ table Tick {
 	)
 }
 
-// Plain mode emits against prague_serde and gives every type an Encode; it
+// Plain mode emits against praguedb's wire alone and gives every type an Encode; it
 // emits none of the prague crate's machinery, because plain mode has no Kafka
 // message and no cache to key.
 func TestPlainModeEmitsEncodesAndNoMachinery(t *testing.T) {
 	src := emitPlainOne(t, shop)
 	assertHas(t, src,
-		"use prague_serde::wire::{self, Decode, Encode, Reader, Writer};",
+		"use praguedb::wire::{self, Decode, Encode, Reader, Writer};",
 		// The decoder is the same by index; the encoder writes every slot,
 		// a reserved one as nil.
 		`4 => x.price = Decode::decode(r).map_err(|e| e.at("Offer", i))?,`,
@@ -279,10 +279,23 @@ func TestPlainModeEmitsEncodesAndNoMachinery(t *testing.T) {
 		"impl Encode for Status {\n    fn encode(&self, w: &mut Writer) {\n        i32::encode(&self.0, w)",
 		"impl Encode for Price {\n    fn encode(&self, w: &mut Writer) {\n        w.write_array_len(1);\n        self.amount.encode(w);",
 	)
-	for _, gone := range []string{"Keyed", "cache_key", "Enrichment", "fn enrich", "HeaderValue", "use praguedb::"} {
+	// A composite key is a message key a producer writes, so it encodes too:
+	// the parts in order, as the C# tuple, each wide as Prague writes a
+	// tuple's parts. The value carries the same tuple in the key's slot,
+	// built from the fields, an alias's through to its field.
+	assertHas(t, src,
+		"impl Encode for OfferKey {\n    fn encode(&self, w: &mut Writer) {\n        w.write_array_len(2);\n        self.product_id.encode_wide(w);\n        self.offer_id.encode_wide(w);\n    }\n}",
+		"        w.write_array_len(9);\n        w.write_array_len(2);\n        self.product_id.encode_wide(w);\n        self.id.encode_wide(w);\n        self.product_id.encode(w);",
+	)
+	for _, gone := range []string{"Keyed", "cache_key", "Enrichment", "fn enrich", "HeaderValue"} {
 		if strings.Contains(src, gone) {
 			t.Errorf("plain emission carries %q", gone)
 		}
+	}
+	// Only the wire module: the rest of praguedb sits behind features a
+	// plain build turns off.
+	if strings.Contains(strings.ReplaceAll(src, "praguedb::wire", ""), "praguedb::") {
+		t.Error("plain emission reaches past praguedb::wire")
 	}
 }
 
@@ -300,7 +313,7 @@ union Value of Kind {
 `)
 	assertHas(t, src,
 		"wire::union_write(w, Kind::NONE.0);\n                w.write_nil();",
-		"wire::union_write(w, Kind::NUMBER.0);\n                v.encode(w);",
+		"wire::union_write(w, Kind::NUMBER.0);\n                v.encode_wide(w);",
 		"Self::Unknown(kind, payload) => {\n                wire::union_write(w, kind.0);\n                payload.encode(w);",
 	)
 }
@@ -308,14 +321,14 @@ union Value of Kind {
 // The prague mode is the plain mode's control: default emission is unchanged.
 func TestDefaultModeStaysPrague(t *testing.T) {
 	assertHas(t, emitOne(t, shop), "use praguedb::wire::{self, Decode, Reader};", "use praguedb::Keyed;")
-	if strings.Contains(emitOne(t, shop), "prague_serde") {
-		t.Error("default emission reached prague_serde")
+	if strings.Contains(emitOne(t, shop), "Encode") {
+		t.Error("default emission wrote an Encode")
 	}
 }
 
-// Views are a consumer concern: a plain emission drops them by default, a
-// prague one keeps them, and --views on a plain emission brings them back.
-func TestViewsFollowTheModeUnlessTheFlagSays(t *testing.T) {
+// Views follow the flag in either mode: on, a plain emission keeps them as a
+// prague one does; off, only the tables are left.
+func TestViewsFollowTheFlag(t *testing.T) {
 	emitWith := func(t *testing.T, plain, views bool) []Unit {
 		t.Helper()
 		units, err := Emit(schemaOf(t, map[string]string{"a.prague": shop}), func(*check.File) bool { return true }, plain, views)
@@ -330,13 +343,13 @@ func TestViewsFollowTheModeUnlessTheFlagSays(t *testing.T) {
 	if got := src(emitWith(t, false, true)); !strings.Contains(got, "pub struct SlimOffer {") {
 		t.Error("prague emission dropped SlimOffer")
 	}
-	// Plain drops it by default.
+	// Plain with views off drops it.
 	if got := src(emitWith(t, true, false)); strings.Contains(got, "SlimOffer") {
 		t.Error("plain emission kept SlimOffer")
 	} else if !strings.Contains(got, "pub struct Offer {") {
 		t.Error("plain emission dropped the table")
 	}
-	// And the flag brings it back.
+	// Plain with views on keeps it.
 	if got := src(emitWith(t, true, true)); !strings.Contains(got, "pub struct SlimOffer {") {
 		t.Error("plain --views dropped SlimOffer")
 	}
@@ -740,4 +753,36 @@ func TestSnakeCase(t *testing.T) {
 			t.Errorf("snake(%q) = %q, want %q", in, got, want)
 		}
 	}
+}
+
+// A C# tuple holds seven parts and nests the rest in its eighth slot, so a
+// composite key past seven parts is an array of eight, the last an array of
+// the rest: read that way in both modes, and written that way in plain.
+const wideKey = `revision 1;
+namespace A;
+table T [cs: DataCacheTopic("t")] {
+  key key = 1 (a, b, c, d, e, f, g, h);
+  int64 a = 2;
+  int64 b = 3;
+  int64 c = 4;
+  int64 d = 5;
+  int64 e = 6;
+  int64 f = 7;
+  int64 g = 8;
+  int64 h = 9;
+}
+`
+
+func TestAKeyPastSevenPartsNestsItsRest(t *testing.T) {
+	read := "                6 => k.g = Decode::decode(r).map_err(|e| e.at(\"TKey\", i))?,\n" +
+		"                7 => {\n" +
+		"                    let n = r.read_array_len()?;\n" +
+		"                    for i in 0..n {\n" +
+		"                        match i {\n" +
+		"                            0 => k.h = Decode::decode(r).map_err(|e| e.at(\"TKey\", i))?,"
+	assertHas(t, emitOne(t, wideKey), read)
+	assertHas(t, emitPlainOne(t, wideKey), read,
+		"        w.write_array_len(8);\n        self.a.encode_wide(w);",
+		"        self.g.encode_wide(w);\n        w.write_array_len(1);\n        self.h.encode_wide(w);\n    }\n}",
+	)
 }

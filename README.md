@@ -67,11 +67,14 @@ bytes.
   for now.
 - **go** and **rust** write the consumer's decoders, against the `prague.go`
   and `prague` runtimes, plus `Keyed` for the caches those runtimes hold.
-- **`--emit plain` (rust)** writes generic MessagePack code against the
-  `prague-serde` crate instead: every type gets an `Encode` next to its
-  `Decode`, and nothing Kafka-shaped is emitted. Plain is a producer's
-  emission, so it has no views unless `--views` says otherwise. A view is
-  only ever read, so it gets a `Decode` and no `Encode` even then.
+- **`--emit plain` (rust)** writes the types and their wire only, against
+  `praguedb` with its default features off, so they carry no cache or Kafka
+  dependency: every type gets an `Encode` next to its `Decode`, and the
+  application moves the bytes however it likes. The bytes are the ones Prague
+  (.NET) writes for the same values, keys included (`wire::encode_key`), so a
+  Rust producer and a .NET one compact into the same topic. A view is only ever read, so
+  it gets a `Decode` and no `Encode`; a producer that wants no views passes
+  `--views=false`.
 
 ### Doc comments
 
@@ -106,8 +109,8 @@ that named them. Disabling views is rust-only for now, as plain is.
 `docs/spec/protop.md` is the schema language's index — one file per section,
 read only the sections a task names. `docs/agents/` holds how autonomous
 sessions run builds, the issue tracker and the triage labels. The runtimes
-live in sibling repos: `prague.go`, `prague.rs` (consumer, Kafka, caches) and
-`prague.serde.rs` (plain mode's encode/decode, no Prague machinery).
+live in sibling repos: `prague.go` and `prague.rs` (the wire both ways, and
+caches fed by Kafka, behind features).
 
 ## Remote modules
 

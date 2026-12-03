@@ -11,9 +11,9 @@
 // Two emission modes share this file. The default, prague, emits code against
 // the `praguedb` crate (prague.rs): its `wire::Decode` and `Keyed` traits, its
 // wire types, and the enrich machinery that folds Kafka headers in. Plain
-// mode emits against `prague_serde::wire`, the same wire conventions without
-// the Prague machinery: every type also gets an `Encode`, and nothing reads a
-// Kafka message.
+// mode emits against `praguedb::wire` alone, which is all praguedb is with
+// its default features off: every type also gets an `Encode`, and nothing
+// reads a Kafka message or keys a cache.
 //
 // The shapes, in Rust:
 //   - an enum is a newtype over i32 with one associated constant per arm, so a
@@ -52,7 +52,7 @@ type Unit struct {
 }
 
 // Emit renders every file want accepts, in schema order. Plain sets the
-// emission mode: plain emits against prague_serde::wire and gives every type
+// emission mode: plain emits against praguedb::wire alone and gives every type
 // an Encode; the default emits against the prague crate and its enrich
 // machinery. Views off drops every view declaration, and with it a view-only
 // file and the use lines that named one: tables are written, views are read,
@@ -116,9 +116,9 @@ func (e *emitter) file(f *check.File) string {
 	fmt.Fprintf(&b, "// source: %s\n\n", f.Path)
 	b.WriteString("#![allow(clippy::all, dead_code, unreachable_patterns, unused_imports, unused_mut, non_camel_case_types, non_upper_case_globals)]\n\n")
 	if e.plain {
-		// The same type and trait names under prague_serde, so a plain module
-		// is its prague sibling minus the machinery.
-		b.WriteString("use prague_serde::wire::{self, Decode, Encode, Reader, Writer};\n")
+		// Only the wire, so a plain module builds against praguedb with its
+		// default features off: no cache, no Kafka.
+		b.WriteString("use praguedb::wire::{self, Decode, Encode, Reader, Writer};\n")
 	} else {
 		b.WriteString("use praguedb::wire::{self, Decode, Reader};\n")
 		b.WriteString("use praguedb::Keyed;\n")
@@ -338,7 +338,9 @@ func (e *emitter) writeUnion(b *strings.Builder, d *check.Decl) {
 		return
 	}
 	// An arm without payload writes nil, its declared second slot, so the
-	// frame is always the two elements the reader's union_begin counts.
+	// frame is always the two elements the reader's union_begin counts. The
+	// C# formatter writes a payload through MessagePackSerializer, which is
+	// Prague's resolver, so an integer payload is wide.
 	fmt.Fprintf(b, "\nimpl Encode for %s {\n", n)
 	b.WriteString("    fn encode(&self, w: &mut Writer) {\n")
 	b.WriteString("        match self {\n")
@@ -348,7 +350,7 @@ func (e *emitter) writeUnion(b *strings.Builder, d *check.Decl) {
 			fmt.Fprintf(b, "                wire::union_write(w, %s::%s.0);\n                w.write_nil();\n            }\n", disc, a.Name)
 		} else {
 			fmt.Fprintf(b, "            Self::%s(v) => {\n", check.Pascal(a.Name))
-			fmt.Fprintf(b, "                wire::union_write(w, %s::%s.0);\n                v.encode(w);\n            }\n", disc, a.Name)
+			fmt.Fprintf(b, "                wire::union_write(w, %s::%s.0);\n                v.encode_wide(w);\n            }\n", disc, a.Name)
 		}
 	}
 	fmt.Fprintf(b, "            Self::%s(kind, payload) => {\n", fallback)
@@ -441,11 +443,12 @@ func (e *emitter) writeDecoder(b *strings.Builder, d *check.Decl) {
 
 // writeEncoder emits Encode, plain mode only: the array written slot by slot,
 // a reserved or missing slot as nil so the shape on the wire is the shape the
-// schema declares, whatever the type holds.
+// schema declares, whatever the type holds. A composite key's slot holds the
+// key tuple, as the C# key property puts it there.
 func (e *emitter) writeEncoder(b *strings.Builder, d *check.Decl) {
 	var max uint64
 	for _, m := range d.Members {
-		if m.Kind == check.MemberField && m.HasTag() && m.Tag > max {
+		if encoded(m) && m.Tag > max {
 			max = m.Tag
 		}
 	}
@@ -455,13 +458,22 @@ func (e *emitter) writeEncoder(b *strings.Builder, d *check.Decl) {
 	for slot := uint64(1); slot <= max; slot++ {
 		var m *check.Member
 		for _, c := range d.Members {
-			if c.Kind == check.MemberField && c.HasTag() && c.Tag == slot {
+			if encoded(c) && c.Tag == slot {
 				m = c
 			}
 		}
-		if m == nil {
+		switch {
+		case m == nil:
 			fmt.Fprintf(b, "        w.write_nil(); // slot %d is reserved\n", slot)
-		} else {
+		case m.Kind == check.MemberCompositeKey:
+			// The C# key property is the tuple of the parts, written in the
+			// value too: the key, from the fields it is made of.
+			fields := make([]string, len(m.Parts))
+			for i, p := range m.Parts {
+				fields[i] = Ident(fieldFor(d, p).Name)
+			}
+			writeTupleEncode(b, "        ", fields)
+		default:
 			if m.IsBin() {
 				fmt.Fprintf(b, "        w.write_bin(&self.%s.to_dotnet());\n", Ident(m.Name))
 			} else {
@@ -470,6 +482,12 @@ func (e *emitter) writeEncoder(b *strings.Builder, d *check.Decl) {
 		}
 	}
 	b.WriteString("    }\n}\n")
+}
+
+// encoded reports whether a member has a slot of its own on the wire: a field,
+// or a composite key, whose C# property serializes the tuple of its parts.
+func encoded(m *check.Member) bool {
+	return (m.Kind == check.MemberField || m.Kind == check.MemberCompositeKey) && m.HasTag()
 }
 
 func writeEnrichment(b *strings.Builder, d *check.Decl) {
@@ -512,7 +530,8 @@ func writeEnrich(b *strings.Builder, d *check.Decl) {
 
 // writeKeyType emits a table's composite identity as a hashable struct, the
 // Rust spelling of the C# ValueTuple. It decodes the Kafka message key, which
-// the C# side serializes as the tuple: an array of the parts in order.
+// the C# side serializes as the tuple: an array of the parts in order. Plain
+// mode encodes it as well.
 func (e *emitter) writeKeyType(b *strings.Builder, d *check.Decl) {
 	name := keyTypeName(d)
 	fmt.Fprintf(b, "\n/// %s's composite identity, and the Kafka message key of its topic.\n", d.Name)
@@ -522,17 +541,70 @@ func (e *emitter) writeKeyType(b *strings.Builder, d *check.Decl) {
 		fmt.Fprintf(b, "    pub %s: %s,\n", Ident(p.Name), e.fieldType(fieldFor(d, p)))
 	}
 	b.WriteString("}\n")
+	fields := make([]string, len(d.Key.Parts))
+	for i, p := range d.Key.Parts {
+		fields[i] = Ident(p.Name)
+	}
 	fmt.Fprintf(b, "\nimpl Decode for %s {\n", name)
 	b.WriteString("    fn decode(r: &mut Reader<'_>) -> Result<Self, wire::Error> {\n")
 	b.WriteString("        let mut k = Self::default();\n")
 	b.WriteString("        if r.try_nil()? {\n            return Ok(k);\n        }\n")
-	b.WriteString("        let n = r.read_array_len()?;\n")
-	b.WriteString("        for i in 0..n {\n            match i {\n")
-	for i, p := range d.Key.Parts {
-		fmt.Fprintf(b, "                %d => k.%s = Decode::decode(r).map_err(|e| e.at(%q, i))?,\n", i, Ident(p.Name), name)
+	writeTupleDecode(b, "        ", name, fields)
+	b.WriteString("        Ok(k)\n    }\n}\n")
+	if !e.plain {
+		return
 	}
-	fmt.Fprintf(b, "                _ => r.skip().map_err(|e| e.at(%q, i))?,\n", name)
-	b.WriteString("            }\n        }\n        Ok(k)\n    }\n}\n")
+	// A producer writes the message key too: the parts in order, the tuple
+	// the C# side serializes, each part wide as Prague's resolver writes a
+	// tuple's parts.
+	fmt.Fprintf(b, "\nimpl Encode for %s {\n", name)
+	b.WriteString("    fn encode(&self, w: &mut Writer) {\n")
+	writeTupleEncode(b, "        ", fields)
+	b.WriteString("    }\n}\n")
+}
+
+// tupleWidth is how many parts a C# ValueTuple holds before its last slot
+// becomes the rest: (a, ..., h) is ValueTuple<T1, ..., T7, ValueTuple<T8>>,
+// which MessagePack-CSharp writes as eight elements, the eighth an array of
+// the rest. A composite key past seven parts nests the same way on the wire.
+const tupleWidth = 7
+
+// writeTupleDecode reads a C# tuple's array into k's fields, nesting past
+// tupleWidth parts as the tuple does.
+func writeTupleDecode(b *strings.Builder, ind, name string, fields []string) {
+	b.WriteString(ind + "let n = r.read_array_len()?;\n")
+	b.WriteString(ind + "for i in 0..n {\n" + ind + "    match i {\n")
+	head := fields
+	if len(fields) > tupleWidth {
+		head = fields[:tupleWidth]
+	}
+	for i, f := range head {
+		fmt.Fprintf(b, "%s        %d => k.%s = Decode::decode(r).map_err(|e| e.at(%q, i))?,\n", ind, i, f, name)
+	}
+	if len(fields) > tupleWidth {
+		fmt.Fprintf(b, "%s        %d => {\n", ind, tupleWidth)
+		writeTupleDecode(b, ind+"            ", name, fields[tupleWidth:])
+		b.WriteString(ind + "        }\n")
+	}
+	fmt.Fprintf(b, "%s        _ => r.skip().map_err(|e| e.at(%q, i))?,\n", ind, name)
+	b.WriteString(ind + "    }\n" + ind + "}\n")
+}
+
+// writeTupleEncode writes exprs as a C# tuple does, each part wide, nesting
+// past tupleWidth parts.
+func writeTupleEncode(b *strings.Builder, ind string, exprs []string) {
+	if len(exprs) <= tupleWidth {
+		fmt.Fprintf(b, "%sw.write_array_len(%d);\n", ind, len(exprs))
+		for _, x := range exprs {
+			fmt.Fprintf(b, "%sself.%s.encode_wide(w);\n", ind, x)
+		}
+		return
+	}
+	fmt.Fprintf(b, "%sw.write_array_len(%d);\n", ind, tupleWidth+1)
+	for _, x := range exprs[:tupleWidth] {
+		fmt.Fprintf(b, "%sself.%s.encode_wide(w);\n", ind, x)
+	}
+	writeTupleEncode(b, ind, exprs[tupleWidth:])
 }
 
 // writeCacheKey emits Keyed when the declaration has identity. A composite key

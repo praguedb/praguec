@@ -42,6 +42,28 @@ magnitude, not nominal width, so these spell the same wire bytes the
 int32/int64 substitutions did -- what the widening buys is the honest width in
 the emitted types, not a different wire.
 
+**Where Prague writes an integer at its full width.** A reader takes any
+integer form, so the width never matters to a decoder. It matters to a second
+producer, because Kafka compacts a topic by key bytes. Prague's resolver
+(MessagePack-CSharp's `TypelessContractlessStandardResolver`) writes a
+primitive integer at its declared width (`42L` is `d3 00…2a`) wherever the
+resolver reaches it, and compactly where a class's generated formatter writes
+it inline:
+
+| Position | Written |
+|---|---|
+| a Kafka key, and each part of a composite key's tuple (in the key and in the value's key slot) | full width |
+| the value of a nullable member, or of a nullable list item | full width |
+| a union arm's payload | full width |
+| a plain member, a list item, an enum (nullable too) | smallest form |
+
+Rust's plain emission writes the same bytes: the full-width positions go
+through `Encode::encode_wide`, and a key through `wire::encode_key`.
+
+**A composite key past seven parts nests.** A C# tuple holds seven parts and
+puts the rest in its eighth, so `(a, ..., h)` is written as eight elements,
+the last an array of the rest. Every backend reads and writes it that way.
+
 | protop | C# | Go | Rust | On the wire |
 |---|---|---|---|---|
 | `int8` | `sbyte` | `int8` | `i8` | any MessagePack integer; one that overflows the width is an error, not a truncation |
@@ -65,7 +87,7 @@ the widths they key with (`IDataCacheItem<ushort, ...>`), not about the bytes.
 | `timestamp` | `DateTime` | `wire.Timestamp` | `wire::Timestamp` | the int64 of `DateTime.ToBinary()`, as Prague writes a `DateTime`; a reader also takes MessagePack's timestamp extension |
 | `date` | `DateOnly` | `wire.Date` | `wire::Date` | the day number, days since 0001-01-01 |
 
-`ToBinary()` carries no offset: the ticks sit in the low 62 bits and the `DateTimeKind` in the top two. A `Utc` value is an instant, and so is a `Local` one, whose ticks .NET shifts to UTC before writing. An `Unspecified` value is a wall-clock time with no zone and is read as UTC. A `timestamp` is therefore an instant, and the kind is not kept.
+`ToBinary()` carries no offset: the ticks sit in the low 62 bits and the `DateTimeKind` in the top two. A `Utc` value is an instant, and so is a `Local` one, whose ticks .NET shifts to UTC before writing. An `Unspecified` value is a wall-clock time with no zone and is read as UTC. A `timestamp` is therefore an instant, and the kind is not kept. Prague writes it as a full-width int64, and Rust's plain emission writes an instant with the `Utc` kind, as `DateTime.UtcNow` carries it; tick 0 is `default(DateTime)` and has no kind.
 
 Both read as integers in Go and Rust -- `Timestamp` is UTC ticks, `Date` the day number -- so they compare, sort and key a range index as the time they are.
 
