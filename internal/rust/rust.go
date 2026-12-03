@@ -61,8 +61,11 @@ func Emit(s *check.Schema, want func(*check.File) bool, plain, views bool) ([]Un
 	e := &emitter{plain: plain, views: views, hashable: map[*check.Decl]bool{}, visiting: map[*check.Decl]bool{}}
 	var units []Unit
 	for _, f := range s.Files {
-		if !want(f) || len(e.decls(f)) == 0 {
+		if !want(f) || len(e.decls(f)) == 0 && len(e.clients(f)) == 0 {
 			continue
+		}
+		if err := e.checkClients(f); err != nil {
+			return nil, err
 		}
 		units = append(units, Unit{File: f, Name: ModuleName(f.Path) + ".rs", Source: e.file(f)})
 	}
@@ -121,7 +124,7 @@ func (e *emitter) file(f *check.File) string {
 		b.WriteString("use praguedb::Keyed;\n")
 	}
 	for _, m := range e.uses(f) {
-		fmt.Fprintf(&b, "use super::%s::*;\n", m)
+		fmt.Fprintf(&b, "use super::%s::*;\n", Ident(m))
 	}
 	for _, d := range e.decls(f) {
 		b.WriteString("\n")
@@ -133,6 +136,9 @@ func (e *emitter) file(f *check.File) string {
 		default:
 			e.writeType(&b, d)
 		}
+	}
+	for _, cl := range e.clients(f) {
+		e.writeClient(&b, cl)
 	}
 	return b.String()
 }
@@ -182,6 +188,17 @@ func (e *emitter) uses(f *check.File) []string {
 		// A composite key's struct is its root table's.
 		if d.Key != nil && d.Key.Kind == check.MemberCompositeKey {
 			add(rootTable(d))
+		}
+	}
+	// A client names its members, and their keys.
+	for _, cl := range e.clients(f) {
+		for _, d := range cl.Consumes {
+			add(d)
+			if d.Key != nil && d.Key.Kind == check.MemberCompositeKey {
+				add(rootTable(d))
+			} else if d.Key != nil {
+				typ(fieldFor(d, d.Key).Type)
+			}
 		}
 	}
 	sort.Strings(out)
@@ -376,6 +393,7 @@ func (e *emitter) writeType(b *strings.Builder, d *check.Decl) {
 		e.writeEncoder(b, d)
 	} else if !e.plain {
 		e.writeCacheKey(b, d)
+		writeTopic(b, d)
 	}
 	var aliases []*check.Member
 	for _, m := range d.Members {
