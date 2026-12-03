@@ -404,7 +404,8 @@ func lowerFirst(s string) string { return strings.ToLower(s[:1]) + s[1:] }
 
 // writeKeyType emits a table's composite identity as a comparable struct, the
 // Go spelling of the C# ValueTuple. It decodes the Kafka message key, which the
-// C# side serializes as the tuple: an array of the parts in order.
+// C# side serializes as the tuple: an array of the parts in order, nested past
+// seven parts as the tuple nests.
 func writeKeyType(b *strings.Builder, d *check.Decl) {
 	name := keyTypeName(d)
 	fmt.Fprintf(b, "\n// %s is %s's composite identity, and the Kafka message key of its topic.\n", name, d.Name)
@@ -413,15 +414,41 @@ func writeKeyType(b *strings.Builder, d *check.Decl) {
 		fmt.Fprintf(b, "\t%s %s\n", keepName(keepOf(d, fieldFor(d, p)), p.Name), TypeName(fieldFor(d, p).Type))
 	}
 	b.WriteString("}\n")
-	fmt.Fprintf(b, "\nfunc (k *%s) DecodeMsgpack(d *msgpack.Decoder) error {\n", name)
-	b.WriteString("\tn, err := d.DecodeArrayLen()\n\tif err != nil {\n\t\treturn err\n\t}\n")
-	b.WriteString("\tfor i := 0; i < n; i++ {\n\t\tswitch i {\n")
+	fields := make([]string, len(d.Key.Parts))
 	for i, p := range d.Key.Parts {
-		fmt.Fprintf(b, "\t\tcase %d:\n\t\t\terr = d.Decode(&k.%s)\n", i, keepName(keepOf(d, fieldFor(d, p)), p.Name))
+		fields[i] = keepName(keepOf(d, fieldFor(d, p)), p.Name)
 	}
-	b.WriteString("\t\tdefault:\n\t\t\terr = d.Skip()\n\t\t}\n")
-	fmt.Fprintf(b, "\t\tif err != nil {\n\t\t\treturn fmt.Errorf(\"%s[%%d]: %%w\", i, err)\n\t\t}\n", name)
-	b.WriteString("\t}\n\treturn nil\n}\n")
+	fmt.Fprintf(b, "\nfunc (k *%s) DecodeMsgpack(d *msgpack.Decoder) error {\n", name)
+	writeTupleDecode(b, "\t", name, fields)
+	b.WriteString("}\n")
+}
+
+// tupleWidth is how many parts a C# ValueTuple holds before its last slot
+// becomes the rest: (a, ..., h) is ValueTuple<T1, ..., T7, ValueTuple<T8>>,
+// which MessagePack-CSharp writes as eight elements, the eighth an array of
+// the rest. A composite key past seven parts nests the same way on the wire.
+const tupleWidth = 7
+
+// writeTupleDecode emits a function body reading a C# tuple's array into k's
+// fields, the rest past tupleWidth parts read by a nested closure.
+func writeTupleDecode(b *strings.Builder, ind, name string, fields []string) {
+	b.WriteString(ind + "n, err := d.DecodeArrayLen()\n" + ind + "if err != nil {\n" + ind + "\treturn err\n" + ind + "}\n")
+	b.WriteString(ind + "for i := 0; i < n; i++ {\n" + ind + "\tswitch i {\n")
+	head := fields
+	if len(fields) > tupleWidth {
+		head = fields[:tupleWidth]
+	}
+	for i, f := range head {
+		fmt.Fprintf(b, "%s\tcase %d:\n%s\t\terr = d.Decode(&k.%s)\n", ind, i, ind, f)
+	}
+	if len(fields) > tupleWidth {
+		fmt.Fprintf(b, "%s\tcase %d:\n%s\t\terr = func() error {\n", ind, tupleWidth, ind)
+		writeTupleDecode(b, ind+"\t\t\t", name, fields[tupleWidth:])
+		b.WriteString(ind + "\t\t}()\n")
+	}
+	b.WriteString(ind + "\tdefault:\n" + ind + "\t\terr = d.Skip()\n" + ind + "\t}\n")
+	fmt.Fprintf(b, "%s\tif err != nil {\n%s\t\treturn fmt.Errorf(\"%s[%%d]: %%w\", i, err)\n%s\t}\n", ind, ind, name, ind)
+	b.WriteString(ind + "}\n" + ind + "return nil\n")
 }
 
 // writeCacheKey emits CacheKey when the declaration has identity. A composite

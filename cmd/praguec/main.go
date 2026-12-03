@@ -90,11 +90,12 @@ Flags:
         --go-package name  generate --lang go: the Go package name (default:
                            the last segment of the first file's namespace,
                            lower-cased)
-        --emit mode        generate --lang rust: prague (default, the prague
-                           crate and its attributes) or plain (generic
-                           MessagePack only, against prague-serde)
+        --emit mode        generate --lang rust: prague (default, the praguedb
+                           crate's caches and attributes) or plain (the types
+                           and their wire only, against praguedb without its
+                           default features)
         --views            generate: emit views as well as tables (default
-                           true, false for --emit plain; disabling is rust only)
+                           true; disabling is rust only)
         --error-format f   gcc (default), msvs or github-actions
         --manifest path    generate: write the list of emitted files here
         --since rev        affected: what changed is the git diff from rev to
@@ -191,7 +192,7 @@ func compile(name string, args []string, write bool, stdout, stderr io.Writer) i
 		lang = fs.String("lang", "cs", "target language: cs, go or rust")
 		goPkg = fs.String("go-package", "", "Go package name for --lang go")
 		emitMode = fs.String("emit", "prague", "emission mode: prague (the Prague runtime and its attributes) or plain (generic MessagePack only, --lang rust)")
-		views = fs.Bool("views", true, "emit views as well as tables (default: true, or false for --emit plain)")
+		views = fs.Bool("views", true, "emit views as well as tables")
 	}
 
 	if err := fs.Parse(args); err != nil {
@@ -214,18 +215,9 @@ func compile(name string, args []string, write bool, stdout, stderr io.Writer) i
 		fmt.Fprintf(stderr, "praguec: --emit plain is rust only; cs and go still emit prague\n")
 		return exitUsage
 	}
-	// Views are a consumer concern, and a plain emission is a producer's, so
-	// plain's default is no views -- unless the flag says otherwise. Only an
-	// explicitly given flag counts; the declared default is prague's.
+	// Plain types are read as much as written, so plain keeps views by
+	// default too; a producer that only writes turns them off.
 	wantViews := *views
-	if *emitMode == "plain" {
-		wantViews = false
-		fs.Visit(func(f *flag.Flag) {
-			if f.Name == "views" {
-				wantViews = *views
-			}
-		})
-	}
 	if write && !wantViews && (*lang != "rust") {
 		fmt.Fprintf(stderr, "praguec: --views=false is rust only; cs and go still emit views\n")
 		return exitUsage
@@ -400,8 +392,8 @@ func emitGo(dir, pkg string, schema *check.Schema, targets []string, want map[st
 // The files are sibling modules: the crate declares them (`mod catalog;`) and
 // a file reaches what it imports through `super::<module>`, so an imported
 // file is written whole when generated selected any of its declarations.
-// Plain emits the generic-MessagePack shapes against prague_serde; the
-// default emits the prague crate's.
+// Plain emits the types and their wire only, against praguedb's wire module;
+// the default emits the praguedb crate's caches as well.
 func emitRust(dir string, schema *check.Schema, want map[string]bool, plain, views bool) ([]string, error) {
 	units, err := rust.Emit(schema, func(f *check.File) bool { return want[f.Path] }, plain, views)
 	if err != nil {
