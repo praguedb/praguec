@@ -77,11 +77,17 @@ func TestClientEmitsOneRegistrationPerMember(t *testing.T) {
 		"namespace Shop.Reader;",
 		"public static class StorefrontClient",
 		"AddPragueStorefrontCaches(",
-		"string cluster = global::Prague.Kafka.KafkaDataCachesDependencyInjection.DefaultConfigsSectionName)",
-		"global::Prague.Kafka.KafkaDataCachesDependencyInjection.AddKafkaCaches(services, cluster, configure ?? (static _ => { }), static b =>",
-		"b.AddCache<global::Shop.Reader.SlimProductCache, long, global::Shop.Reader.SlimProduct>();",
-		"b.AddCache<global::Shop.Contracts.OfferStore, (long, long), global::Shop.Contracts.Offer>();",
-		"b.AddCache<global::Shop.Contracts.ZoneCache, global::Shop.Contracts.Region, global::Shop.Contracts.Zone>();",
+		"string cluster = global::Prague.Kafka.KafkaDataCachesDependencyInjection.DefaultConfigsSectionName,",
+		"global::System.Action<Caches>? caches = null)",
+		"global::Prague.Kafka.KafkaDataCachesDependencyInjection.AddKafkaCaches(services, cluster, configure ?? (static _ => { }), b =>",
+		"var registered = new Caches(b);\n            caches?.Invoke(registered);",
+		"SlimProduct = b.AddCache<global::Shop.Reader.SlimProductCache, long, global::Shop.Reader.SlimProduct>();",
+		"Offer = b.AddCache<global::Shop.Contracts.OfferStore, (long, long), global::Shop.Contracts.Offer>();",
+		"Zone = b.AddCache<global::Shop.Contracts.ZoneCache, global::Shop.Contracts.Region, global::Shop.Contracts.Zone>();",
+		"public global::Prague.Kafka.KafkaCacheHandlerBuilder<global::Shop.Reader.SlimProductCache, long, global::Shop.Reader.SlimProduct> SlimProduct { get; }",
+		"public global::Prague.Kafka.KafkaCacheHandlerBuilder<global::Shop.Contracts.OfferStore, (long, long), global::Shop.Contracts.Offer> Offer { get; }",
+		"/// <summary>The registration of <see cref=\"Shop.Contracts.Offer\">Offer</see>.</summary>",
+		"/// <summary>The registration of <see cref=\"Shop.Reader.SlimProduct\">SlimProduct</see>.</summary>",
 	} {
 		if !strings.Contains(u.Source, want) {
 			t.Errorf("missing %q in:\n%s", want, u.Source)
@@ -246,4 +252,22 @@ func TestAClientInAnotherNamespaceQualifiesItsCrefs(t *testing.T) {
 		return
 	}
 	t.Fatal("no LegalClient unit")
+}
+
+// A consumed member named Caches would clash with the class of that name,
+// which C# forbids (CS0542): the class becomes ClientCaches.
+func TestAMemberNamedCachesRenamesTheClass(t *testing.T) {
+	units := emitSource(t, map[string]string{"c.prague": "revision 1;\nnamespace C;\ntable Caches { key int64 id = 1; }\nclient Reader { consume Caches; }\n"})
+	for _, u := range units {
+		if u.TypeName != "ReaderClient" {
+			continue
+		}
+		for _, want := range []string{"public sealed class ClientCaches", "global::System.Action<ClientCaches>? caches = null)", " Caches { get; }"} {
+			if !strings.Contains(u.Source, want) {
+				t.Errorf("missing %q in:\n%s", want, u.Source)
+			}
+		}
+		return
+	}
+	t.Fatal("no ReaderClient unit")
 }

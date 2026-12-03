@@ -45,6 +45,8 @@ func (c *checker) resolveClients(w *fileWork) {
 		// by the topic itself when two tables name the same one.
 		byTable := map[*Decl]*Decl{}
 		byTopic := map[string]*Decl{}
+		// Two consumed members of one name, from two namespaces.
+		byName := map[string]*Decl{}
 		for _, m := range ast.Members {
 			d, ok := w.file.scope[m.Name.Text]
 			if !ok {
@@ -98,6 +100,13 @@ func (c *checker) resolveClients(w *fileWork) {
 					cl.Name, table.Name, d.Name, first.client.Name, first.member.Name)
 				continue
 			}
+			if prev, clash := byName[d.Name]; clash {
+				w.sink.Raise(diag.ClientMemberNameClash, m.Name.Span,
+					"client `%s` consumes two members named `%s`, from `%s` and `%s`; its registration names each cache after its member, so consume them in two clients",
+					cl.Name, d.Name, prev.File.Namespace, d.File.Namespace)
+				continue
+			}
+			byName[d.Name] = d
 			if c.readAs == nil {
 				c.readAs = map[*Decl]clientRead{}
 			}

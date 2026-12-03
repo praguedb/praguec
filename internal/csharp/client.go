@@ -19,6 +19,8 @@ func ClientMethod(cl *check.Client) string { return "AddPrague" + cl.Name + "Cac
 // usings in the consuming project.
 const (
 	kafkaDI       = "global::Prague.Kafka.KafkaDataCachesDependencyInjection"
+	kafkaHandlers = "global::Prague.Kafka.KafkaCacheHandlersBuilder"
+	kafkaHandler  = "global::Prague.Kafka.KafkaCacheHandlerBuilder"
 	kafkaOptions  = "global::Prague.Kafka.Options.KafkaCachesOptions"
 	serviceCollex = "global::Microsoft.Extensions.DependencyInjection.IServiceCollection"
 )
@@ -42,6 +44,8 @@ func EmitClient(cl *check.Client) string {
 		fmt.Fprintf(&b, "/// <summary>The caches client <c>%s</c> reads, registered with Prague.Kafka.</summary>\n", cl.Name)
 	}
 	fmt.Fprintf(&b, "public static class %s\n{\n", ClientClass(cl))
+	caches := cachesClass(cl)
+	writeCachesClass(&b, cl, caches)
 	b.WriteString("    /// <summary>\n")
 	fmt.Fprintf(&b, "    /// Loads %s from Kafka into Prague caches, on the consumer of <paramref name=\"cluster\"/>.\n", cacheList(cl))
 	b.WriteString("    /// The first registration for a cluster creates its consumer; every later one, of this\n")
@@ -50,31 +54,70 @@ func EmitClient(cl *check.Client) string {
 	b.WriteString("    /// <param name=\"services\">The service collection.</param>\n")
 	b.WriteString("    /// <param name=\"configure\">Broker options for the cluster, applied over its configuration section.</param>\n")
 	b.WriteString("    /// <param name=\"cluster\">The cluster: its configuration section, and the consumer the caches join.</param>\n")
+	b.WriteString("    /// <param name=\"caches\">Options on the caches, through Prague.Kafka's builder of each: key, value and\n")
+	b.WriteString("    /// header filters, after-handlers. A cache two clients register is one cache, so its options stack.</param>\n")
 	fmt.Fprintf(&b, "    public static %s %s(\n", serviceCollex, ClientMethod(cl))
 	fmt.Fprintf(&b, "        this %s services,\n", serviceCollex)
 	fmt.Fprintf(&b, "        global::System.Action<%s>? configure = null,\n", kafkaOptions)
-	fmt.Fprintf(&b, "        string cluster = %s.DefaultConfigsSectionName)\n", kafkaDI)
-	fmt.Fprintf(&b, "        => %s.AddKafkaCaches(services, cluster, configure ?? (static _ => { }), static b =>\n", kafkaDI)
+	fmt.Fprintf(&b, "        string cluster = %s.DefaultConfigsSectionName,\n", kafkaDI)
+	fmt.Fprintf(&b, "        global::System.Action<%s>? caches = null)\n", caches)
+	fmt.Fprintf(&b, "        => %s.AddKafkaCaches(services, cluster, configure ?? (static _ => { }), b =>\n", kafkaDI)
 	b.WriteString("        {\n")
-	for _, d := range cl.Consumes {
-		fmt.Fprintf(&b, "            b.AddCache<%s, %s, %s>();\n", cacheClass(d), keyType(d), qualified(d))
-	}
+	fmt.Fprintf(&b, "            var registered = new %s(b);\n", caches)
+	b.WriteString("            caches?.Invoke(registered);\n")
 	b.WriteString("        });\n")
 	b.WriteString("}\n")
 	return b.String()
+}
+
+// cachesClass is the nested class holding the builder of each cache a client
+// registers. C# forbids a member named like its enclosing type, so a client
+// that consumes a member named Caches gets ClientCaches.
+func cachesClass(cl *check.Client) string {
+	for _, d := range cl.Consumes {
+		if d.Name == "Caches" {
+			return "ClientCaches"
+		}
+	}
+	return "Caches"
+}
+
+// writeCachesClass writes the class the registration hands its caller: one
+// property per consumed member, each the Prague.Kafka builder AddCache
+// returned for it, so options chain on it with the row's own types.
+func writeCachesClass(b *strings.Builder, cl *check.Client, name string) {
+	fmt.Fprintf(b, "    /// <summary>The caches <see cref=\"%s\"/> registers, each as Prague.Kafka's builder for it.</summary>\n", ClientMethod(cl))
+	fmt.Fprintf(b, "    public sealed class %s\n    {\n", name)
+	fmt.Fprintf(b, "        internal %s(%s b)\n        {\n", name, kafkaHandlers)
+	for _, d := range cl.Consumes {
+		fmt.Fprintf(b, "            %s = b.AddCache<%s, %s, %s>();\n", d.Name, cacheClass(d), keyType(d), qualified(d))
+	}
+	b.WriteString("        }\n")
+	for _, d := range cl.Consumes {
+		// Inside this class a bare name is the property, so the cref names the
+		// type from its namespace.
+		fmt.Fprintf(b, "\n        /// <summary>The registration of <see cref=\"%s\">%s</see>.</summary>\n", strings.TrimPrefix(qualified(d), "global::"), d.Name)
+		fmt.Fprintf(b, "        public %s<%s, %s, %s> %s { get; }\n", kafkaHandler, cacheClass(d), keyType(d), qualified(d), d.Name)
+	}
+	b.WriteString("    }\n\n")
+}
+
+// crefTo is a doc reference to a member of the client, named from the
+// member's own namespace: the client's need not be its members', and C#
+// cannot resolve a cref across them (CS1574).
+func crefTo(cl *check.Client, d *check.Decl) string {
+	ref := d.Name
+	if d.File != nil && d.File.Namespace != "" && d.File.Namespace != cl.File.Namespace {
+		ref = d.File.Namespace + "." + d.Name
+	}
+	return `<see cref="` + ref + `">` + d.Name + `</see>`
 }
 
 // cacheList names the client's members for its doc comment.
 func cacheList(cl *check.Client) string {
 	names := make([]string, len(cl.Consumes))
 	for i, d := range cl.Consumes {
-		// The client's namespace need not be its members': a cref names the
-		// member from its own namespace, or C# cannot resolve it (CS1574).
-		ref := d.Name
-		if d.File != nil && d.File.Namespace != "" && d.File.Namespace != cl.File.Namespace {
-			ref = d.File.Namespace + "." + d.Name
-		}
-		names[i] = `<see cref="` + ref + `">` + d.Name + `</see>`
+		names[i] = crefTo(cl, d)
 	}
 	switch len(names) {
 	case 1:

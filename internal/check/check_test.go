@@ -3164,3 +3164,17 @@ func TestInternRules(t *testing.T) {
 		})
 	}
 }
+
+// A client's C# registration names each cache after its member, so a client
+// cannot consume two members of one name from two namespaces.
+func TestAClientCannotConsumeTwoMembersOfOneName(t *testing.T) {
+	files := map[string]string{
+		"a.prague": "revision 1;\nnamespace A;\ntable Show [topic(\"a\")] { key int64 id = 1; }\n",
+		"b.prague": "revision 1;\nnamespace B;\ntable Show [topic(\"b\")] { key int64 id = 1; }\n",
+		"c.prague": "revision 1;\nnamespace C;\nimport \"a.prague\";\nimport \"b.prague\";\nclient Both { consume A.Show; consume B.Show; }\n",
+	}
+	set, _, bag := checkSet(t, files)
+	assertCodes(t, set, bag, diag.ClientMemberNameClash)
+	files["c.prague"] = "revision 1;\nnamespace C;\nimport \"a.prague\";\nimport \"b.prague\";\nclient One { consume A.Show; }\nclient Two { consume B.Show; }\n"
+	checkClean(t, files)
+}
