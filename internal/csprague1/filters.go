@@ -360,7 +360,9 @@ type methods struct {
 const (
 	eagerBuilder = "CacheQueryBuilderCombined<TDiscriminator, TExecutor, $Key, $Row, TResolverChain, TResult>"
 	inlined1     = "        [MethodImpl(MethodImplOptions.AggressiveInlining)]\n"
-	lastResort   = "        [OverloadResolutionPriority(-1)]\n"
+	// WithX([a, b]) could be a span, a list or a collection: it is the span.
+	afterSpan  = "        [OverloadResolutionPriority(-1)]\n"
+	lastResort = "        [OverloadResolutionPriority(-2)]\n"
 )
 
 // preparedBuilder is a prepared query with one more narrower.
@@ -379,13 +381,13 @@ func (w methods) equality(name, index, key string, unique bool) {
 	if !w.prepared {
 		eager := func(doc, attributes, parameter, some, argument string) {
 			w.method(doc, attributes, eagerBuilder, with+"("+parameter+")", fmt.Sprintf("%s ? Unsafe.AsRef(in builder).UseIndex(%s, %s) : builder", some, at, argument))
-			if attributes == "" {
+			if attributes != lastResort {
 				w.b.WriteString("\n")
 			}
 		}
 		eager("Keeps the rows whose "+name+" is <paramref name=\"value\"/>; null keeps every row.", "", key+"? value", "value is { } some", "some")
 		eager("Keeps the rows whose "+name+" is one of <paramref name=\"values\"/>; none keeps every row.", "", "ReadOnlySpan<"+key+"> values", "values.Length > 0", "values")
-		eager("Keeps the rows whose "+name+" is one of <paramref name=\"values\"/>; null or none keeps every row.", "", "List<"+key+">? values", "values?.Count > 0", "global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(values)")
+		eager("Keeps the rows whose "+name+" is one of <paramref name=\"values\"/>; null or none keeps every row.", afterSpan, "List<"+key+">? values", "values?.Count > 0", "global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(values)")
 		eager("Keeps the rows whose "+name+" is one of <paramref name=\"values\"/>, read once, now; null or none keeps every row.", lastResort, "IReadOnlyCollection<"+key+">? values", "values?.Count > 0", "values")
 		return
 	}

@@ -340,7 +340,8 @@ func copyFile(t *testing.T, from, to string) {
 }
 
 // Two keys onto one table need names that tell them apart, a view is joined
-// in its table's place, and a relation no client joins writes nothing.
+// in its table's place, and a relation no client joins writes nothing. The
+// relation reads the same from both sides.
 func TestJoinNames(t *testing.T) {
 	schema := schemaOf(t, "a.prague", `revision 1;
 namespace A;
@@ -359,9 +360,18 @@ table Ticket {
 view ShowRow of Show {
   id;
 }
+table Live {
+  key int64 show_id = 1 [references(Show)];
+}
+table Playlist {
+  key int64 id = 1;
+  list<int64> shows = 2 [references(Show)];
+}
 client Box {
   consume ShowRow;
   consume Ticket;
+  consume Live;
+  consume Playlist;
 }
 `)
 	names := func(row string) []string {
@@ -369,17 +379,19 @@ client Box {
 		for _, d := range schema.Files[0].Decls {
 			if d.Name == row {
 				for _, j := range joinsOf(schema, d) {
-					out = append(out, j.name)
+					out = append(out, j.name+" "+j.relation())
 				}
 			}
 		}
 		return out
 	}
 	for row, want := range map[string][]string{
-		"Ticket":  {"ShowRowByShowId", "ShowRowBySwapId"},
-		"ShowRow": {"TicketByShowId", "TicketBySwapId"},
-		"Show":    nil,
-		"Venue":   nil,
+		"Ticket":   {"ShowRowByShowId ManyToOne", "ShowRowBySwapId ManyToOne"},
+		"ShowRow":  {"TicketByShowId ManyToOne, Reverse = true", "TicketBySwapId ManyToOne, Reverse = true", "Live OneToOne, Reverse = true", "Playlist ManyToMany, Reverse = true"},
+		"Live":     {"ShowRow OneToOne"},
+		"Playlist": {"ShowRow ManyToMany"},
+		"Show":     nil,
+		"Venue":    nil,
 	} {
 		if got := names(row); !slices.Equal(got, want) {
 			t.Errorf("%s joins %v, want %v", row, got, want)

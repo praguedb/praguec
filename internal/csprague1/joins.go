@@ -178,6 +178,22 @@ type slot struct {
 	prefix, resolver, result, call string
 }
 
+// relation is the rest of the attribute on j's methods. It reads from the rows
+// that hold the key, so it is the same in both directions.
+func (j join) relation() string {
+	name := "ManyToOne"
+	switch {
+	case j.list:
+		name = "ManyToMany"
+	case j.one:
+		name = "OneToOne"
+	}
+	if j.reverse {
+		name += ", Reverse = true"
+	}
+	return name
+}
+
 // The resolvers' type arguments, as the library declares them: $F is the
 // filter's type, $L* the cache's own types and $R* the joined cache's.
 func (j join) slots() []slot {
@@ -228,12 +244,6 @@ func (j join) arguments() string {
 	return "cache." + index + ", " + right
 }
 
-// joinLevels is how many joins one query can hold, Prague's limit. A method per
-// level is needed, because a join's type names every join before it. The
-// schema cannot say how many a query needs: one relation can be joined twice
-// with different filters, after joins written by hand.
-const joinLevels = 15
-
 // The builder a query is, and the ones a join's callbacks take and return.
 const (
 	joinBuilder  = "CacheQueryBuilderCombined<$D, $E, $LKey, $LRow, $C, $T>"
@@ -270,27 +280,31 @@ var (
         where TResolverChain : struct, IResolvers`, ".Cache"}
 )
 
+// place is where in a query a join stands. The first one starts the result row,
+// a JoinResult of two; every later one wraps the row so far, TRow, so one
+// method serves any number of joins.
+type place struct {
+	parameters, before, where string
+	after                     func(slot string) string
+}
+
+var places = [...]place{
+	{"", "$LRow", "", func(slot string) string { return "JoinResult<$LRow, " + slot + ">" }},
+	{", TRow", "TRow", "\n        where TRow : struct, IJoinResult", func(slot string) string { return "Joined<TRow, " + slot + ">" }},
+}
+
 // writeJoins writes the named joins of d, a block of extension methods for
-// each kind of query at each level.
+// each kind of query at each place.
 func writeJoins(b *strings.Builder, d *check.Decl, js []join) {
 	if len(js) == 0 {
 		return
 	}
 	left := strings.NewReplacer("$TS", "global::Prague.Core.TypeSystem", "$LCache", cacheName(d), "$LKey", keyType(d), "$LRow", qualified(d))
-	for level := range joinLevels {
-		earlier := ""
-		for i := range level {
-			earlier += fmt.Sprintf(", T%d", i+1)
-		}
-		before := "$LRow"
-		if level > 0 {
-			before = "JoinResult<$LRow" + earlier + ">"
-		}
-		after := "JoinResult<$LRow" + earlier + ", "
+	for _, at := range places {
 		block := func(p phase, methods func(m joinMethods)) {
-			receiver := strings.NewReplacer("$D", p.query, "$E", p.executor, "$C", "TResolverChain", "$T", before).Replace(joinBuilder)
-			left.WriteString(b, "\n    extension<"+p.parameters+earlier+">(\n        in "+receiver+" builder)"+p.where+"\n    {\n")
-			methods(joinMethods{b, left, p, receiver, after, new(bool)})
+			receiver := strings.NewReplacer("$D", p.query, "$E", p.executor, "$C", "TResolverChain", "$T", at.before).Replace(joinBuilder)
+			left.WriteString(b, "\n    extension<"+p.parameters+at.parameters+">(\n        in "+receiver+" builder)"+p.where+at.where+"\n    {\n")
+			methods(joinMethods{b, left, p, at, new(bool)})
 			b.WriteString("    }\n")
 		}
 		block(anyQuery, func(m joinMethods) {
@@ -340,12 +354,11 @@ func writeJoins(b *strings.Builder, d *check.Decl, js []join) {
 }
 
 type joinMethods struct {
-	b        *strings.Builder
-	left     *strings.Replacer
-	phase    phase
-	receiver string
-	after    string
-	started  *bool
+	b       *strings.Builder
+	left    *strings.Replacer
+	phase   phase
+	at      place
+	started *bool
 }
 
 func (w joinMethods) write(j join, s slot, generics, parameter, where, filter, argument, doc string) {
@@ -355,7 +368,7 @@ func (w joinMethods) write(j join, s slot, generics, parameter, where, filter, a
 	*w.started = true
 	returns := strings.NewReplacer("$D", w.phase.query, "$E", w.phase.executor,
 		"$C", "Resolvers<TResolverChain, "+strings.Replace(s.resolver, "$F", filter, 1)+">",
-		"$T", w.after+s.result+">").Replace(joinBuilder)
+		"$T", w.at.after(s.result)).Replace(joinBuilder)
 	what := map[string]string{
 		"JoinWith":           "Adds the %s this row's %s names, if any.",
 		"InnerJoinWith":      "Adds the %s this row's %s names, and drops rows without one.",
@@ -372,16 +385,22 @@ func (w joinMethods) write(j join, s slot, generics, parameter, where, filter, a
 	}
 	member := indexName(j.holder, j.member)
 	summary := strings.TrimSpace(fmt.Sprintf(what[s.prefix], j.other.Name, member) + " " + doc)
-	// The attribute tells Prague.Codegen which foreign key a call uses.
+	receiver := strings.NewReplacer("$D", w.phase.query, "$E", w.phase.executor, "$C", "TResolverChain", "$T", w.at.before).Replace(joinBuilder)
+	call := fmt.Sprintf("Unsafe.AsRef(in builder).%s(%s%s)", s.call, j.arguments(), argument)
+	if w.at.before != "$LRow" {
+		call = strings.Replace(call, "Unsafe.AsRef(in builder)", "builder.BeforeJoin()", 1) + ".AfterJoin(builder)"
+	}
+	// The attribute tells Prague.Codegen which foreign key a call uses, and
+	// what the slot it adds is.
 	text := fmt.Sprintf(`        /// <summary>%s</summary>
-        [PragueJoin(typeof(%s), "%s")]
+        [PragueGeneratedJoin(typeof(%s), "%s", PragueRelation.%s)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public %s %s%s%s(%s)%s
         {
             var cache = %s.GetDiscriminator(ref Unsafe.AsRef(in builder))%s;
-            return Unsafe.AsRef(in builder).%s(%s%s);
+            return %s;
         }
-`, summary, cacheType(j.holder), member, returns, s.prefix, j.name, generics, parameter, where, w.receiver, w.phase.cache, s.call, j.arguments(), argument)
+`, summary, cacheType(j.holder), member, j.relation(), returns, s.prefix, j.name, generics, parameter, where, receiver, w.phase.cache, call)
 	// A many-to-one join looks the right rows up once per set of equal keys.
 	leftKey := "$LKey"
 	if !j.reverse && !j.list && !j.one {

@@ -258,7 +258,9 @@ foreach (var ticketsFirst in new[] { true, false }) {
 	Check(joined.Length > 90 && joined.Count(j => !j.Second.EndsWith(": ")) > 85, $"{joined.Length} joins compared");
 }
 
-Check(Fresh.CompositeKeys.Run() == "3 4", "a prepared filter on a composite key's row");
+Check(Fresh.CompositeKeys.Run() == "3 4 4 4", "a prepared filter on a composite key's row, or 17 joins: " + Fresh.CompositeKeys.Run());
+
+Check(Fresh.Literals.Run() == "1 2|1 2 3|1 2|1|1 2", "a filter by a collection written in the call: " + Fresh.Literals.Run());
 
 // Views, joined by a key that may be missing.
 {
@@ -547,6 +549,20 @@ namespace Shop {
 }
 
 namespace Fresh {
+	/// <summary>Which overload a collection written in the call takes; in the Legacy family it is ambiguous.</summary>
+	static class Literals {
+		public static string Run() {
+			var shows = new DataCacheRegistryBuilder().Register<ShowCache>().Build().GetCache<ShowCache>();
+			for (var i = 1; i <= 3; i++)
+				shows.AddOrUpdate(new Show { Id = i, Name = "s" + i });
+			string Ids(QueryResults<Show> rows) => string.Join(" ", rows.Select(s => s.Id).Order());
+			List<string> list = ["s1"];
+			IReadOnlyCollection<string> set = new HashSet<string> { "s1", "s2" };
+			return string.Join("|", Ids(shows.Query().WithName(["s1", "s2"]).Execute()), Ids(shows.Query().WithName([]).Execute()),
+				Ids(shows.Query().WithName([.. list, "s2"]).Execute()), Ids(shows.Query().WithName(list).Execute()), Ids(shows.Query().WithName(set).Execute()));
+		}
+	}
+
 	/// <summary>What Prague.Codegen does not write: a prepared filter on a joined row with a composite key.</summary>
 	static class CompositeKeys {
 		public readonly record struct Args(int Seat);
@@ -557,7 +573,15 @@ namespace Fresh {
 			for (var i = 1; i <= 4; i++)
 				registry.GetCache<TicketCache>().AddOrUpdate(new Ticket { ShowId = 1, Seat = i });
 			var query = registry.GetCache<ShowCache>().Prepare<Args>().JoinWithTicketByShowId(static t => t.Where(static (x, in a) => x.Seat > a.Seat)).Build();
-			return string.Join(" ", query.Execute(new(2)).Single().Right.Select(t => t.Seat).Order());
+			var kept = string.Join(" ", query.Execute(new(2)).Single().Right.Select(t => t.Seat).Order());
+
+			var many = registry.GetCache<ShowCache>().Query()
+				.CountJoinWithTicketByShowId().CountJoinWithTicketByShowId().CountJoinWithTicketByShowId().CountJoinWithTicketByShowId()
+				.CountJoinWithTicketByShowId().CountJoinWithTicketByShowId().CountJoinWithTicketByShowId().CountJoinWithTicketByShowId()
+				.CountJoinWithTicketByShowId().CountJoinWithTicketByShowId().CountJoinWithTicketByShowId().CountJoinWithTicketByShowId()
+				.CountJoinWithTicketByShowId().CountJoinWithTicketByShowId().CountJoinWithTicketByShowId().CountJoinWithTicketByShowId()
+				.JoinWithTicketByShowId(static t => t.Where(static x => x.Seat == 4)).Execute().Single();
+			return $"{kept} {many.Previous.Slot.Value} {many.Slot.Single().Seat}";
 		}
 	}
 }
