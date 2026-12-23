@@ -109,9 +109,9 @@ table Stock {
 
 view OrderRow of Order {
   id;
-  name;
+  name [index(range)];
   lines;
-  region;
+  region [index];
   written_at as stamped_at;
 }
 

@@ -238,6 +238,7 @@ func TestAgainstTheRuntime(t *testing.T) {
 	in := func(namespace string) *check.Schema {
 		return schemaOf(t, "pair.prague", strings.Replace(pair, "NAMESPACE", namespace, 1))
 	}
+	views := schemaOf(t, "views.prague", strings.Replace(pair, "NAMESPACE", "Views", 1)+readFixture(t, filepath.Join("runtime", "views.prague")))
 	write := func(namespace, typeName, text string) {
 		path := filepath.Join(root, "runtime", namespace+"."+typeName+".cs")
 		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
@@ -245,6 +246,19 @@ func TestAgainstTheRuntime(t *testing.T) {
 		}
 	}
 	for _, u := range csharp.Emit(in("Legacy")) {
+		// The indexes cs-prague1's caches always have: Prague.Codegen registers
+		// them from the calls it sees. --lang cs does not write [unique].
+		source := strings.Replace(u.Source, `[DataCache]`, `[DataCache(DeriveIndexes = true)]`, 1)
+		source = strings.Replace(source, "public string Code ", "[DataCacheUnique] public string Code ", 1)
+		write(u.Namespace, u.TypeName, source)
+	}
+	// One text, compiled against both families: the filters have the same
+	// names, take the same arguments and keep the same rows.
+	filters := readFixture(t, filepath.Join("runtime", "Filters.template"))
+	for _, namespace := range []string{"Legacy", "Fresh"} {
+		write(namespace, "Filters", strings.ReplaceAll(filters, "NAMESPACE", namespace))
+	}
+	for _, u := range Emit(views) {
 		write(u.Namespace, u.TypeName, u.Source)
 	}
 	for _, u := range append(Emit(in("Fresh")), Emit(schemaOf(t, shopFixture, readFixture(t, shopFixture)))...) {

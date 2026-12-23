@@ -198,6 +198,15 @@ func writeMember(b *strings.Builder, d *check.Decl, m *check.Member) {
 	}
 }
 
+// writeUnique says a cached row's member is `[unique]`. Prague.Codegen reads it
+// when it registers the member's derived index, whose type must be the one
+// the cache's property has.
+func writeUnique(b *strings.Builder, d *check.Decl, m *check.Member) {
+	if isCache(d) && isUnique(m) {
+		fmt.Fprintf(b, "    [%sDataCacheUnique]\n", coreNS)
+	}
+}
+
 func writeField(b *strings.Builder, d *check.Decl, m *check.Member) {
 	name, typ := propertyName(d, m), fieldType(m)
 	start := defaultOf(m)
@@ -216,6 +225,7 @@ func writeField(b *strings.Builder, d *check.Decl, m *check.Member) {
 	}
 	writeDoc(b, "    ", m.Doc)
 	writeKey(b, m)
+	writeUnique(b, d, m)
 	if m.OptsOutOfInterning() {
 		b.WriteString("    [MessagePackFormatter(typeof(global::Prague.Kafka.SerDe.PragueStringFormatter<,>))]\n")
 	}
@@ -276,6 +286,7 @@ func writeAlias(b *strings.Builder, d *check.Decl, m *check.Member) {
 		set = "set"
 	}
 	b.WriteString("    [IgnoreMember]\n")
+	writeUnique(b, d, m)
 	writeAnnotations(b, "    ", m.Annotations)
 	fmt.Fprintf(b, "    public %s %s { get => %s;", typ, propertyName(d, m), to)
 	if !readonlyStruct(d) {

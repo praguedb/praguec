@@ -1,0 +1,29 @@
+// Appended to pair.prague, in a namespace of its own. Indexes a consumer asks for. Prague.Codegen cannot be the reference here: it
+// refuses a range index over an optional member and cannot index a null.
+view Many of Item {
+  id;
+  code [index];
+  label [index];
+  status [index];
+  stage [index];
+  rank [index];
+  owner [index];
+  tags [index];
+  codes [index];
+  history [index];
+  weight [index];
+  due [index];
+  stock;
+}
+
+view Ranges of Item {
+  id [index(range)];
+  code [index(many)];
+  label [index(range)];
+  stock [index(range)];
+  rank [index(range)];
+  price [index(range)];
+  at [index(range)];
+  until [index(range)];
+  weight [index(range)];
+}

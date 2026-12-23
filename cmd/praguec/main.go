@@ -324,7 +324,7 @@ func report(w io.Writer, format diag.Format, res *load.Result, bag *diag.Bag) {
 // prague1Notes says on stderr what cs-prague1 leaves out of this run: it is
 // built part by part, and a missing part must not look like a schema's fault.
 func prague1Notes(w io.Writer, schema *check.Schema, decls map[*check.Decl]bool, targets []string) {
-	fmt.Fprintln(w, "praguec: note: --lang cs-prague1 is incomplete: it writes rows and their cache classes, and no WithX filters, indexes, joins, client registration or update types yet")
+	fmt.Fprintln(w, "praguec: note: --lang cs-prague1 is incomplete: it writes rows and their cache classes, and no joins, client registration or update types yet")
 	for _, cl := range csprague1.SkippedClients(schema) {
 		if slices.Contains(targets, cl.File.Path) {
 			fmt.Fprintf(w, "praguec: note: client %s is not written yet\n", cl.Name)
@@ -334,6 +334,9 @@ func prague1Notes(w io.Writer, schema *check.Schema, decls map[*check.Decl]bool,
 		for _, d := range f.Decls {
 			if !decls[d] {
 				continue
+			}
+			for _, m := range csprague1.SkippedIndexes(d) {
+				fmt.Fprintf(w, "praguec: note: %s.%s: its [index] is not written, because Prague has no such index over this type\n", d.Name, m.Name)
 			}
 			for _, m := range csprague1.LostDefaults(d) {
 				fmt.Fprintf(w, "praguec: note: %s.%s: a message without this member reads as zero or null, not as its [default], because %s names a MessagePackFormatter\n", d.Name, m.Name, d.Name)

@@ -83,7 +83,12 @@ func emitCache(d *check.Decl) string {
 		"$Topic", or(d.Topic, "Cache."+d.Name),
 		"$Parsable", fmt.Sprint(parsableKey(d)),
 	)
-	r.WriteString(&b, cacheHead)
+	filters := filtersOf(d)
+	head, tail, _ := strings.Cut(cacheHead, "$Indexes")
+	r.WriteString(&b, head)
+	writeExplicitIndexes(&b, filters)
+	r.WriteString(&b, tail)
+	writeIndexProperties(&b, r, filters)
 	if readOnly(d) {
 		r.WriteString(&b, cacheInterfaceWrites)
 	} else {
@@ -92,6 +97,7 @@ func emitCache(d *check.Decl) string {
 	r.WriteString(&b, cacheReads)
 	writeQueryParser(&b, r, d)
 	b.WriteString("}\n")
+	writeFilters(&b, r, d, filters)
 	return b.String()
 }
 
@@ -114,7 +120,7 @@ public sealed partial class $Cache :
             : new InMemoryDataCache<$Key, $Row>(statisticsCollector);
         _statistics = DataCacheStatistics.Create(Cache);
         QueryParser = new RowQueryParser(this);
-        DerivedIndexes<$Cache>.Apply(this);
+$Indexes        DerivedIndexes<$Cache>.Apply(this);
         Cache.AddDerivedIndexStatistics(_statistics);
     }
 
@@ -257,7 +263,8 @@ func writeQueryParser(b *strings.Builder, r *strings.Replacer, d *check.Decl) {
 `)
 	for _, m := range d.Members {
 		typ, display, ops := memberType(d, m)
-		fmt.Fprintf(b, "            new(%q, typeof(%s), %q, false, %s),\n", strings.TrimPrefix(propertyName(d, m), "@"), typ, display, ops)
+		f, ok := filterOf(d, m)
+		fmt.Fprintf(b, "            new(%q, typeof(%s), %q, %t, %s),\n", strings.TrimPrefix(propertyName(d, m), "@"), typ, display, ok && f.kind != check.IndexNone && !f.list, ops)
 	}
 	r.WriteString(b, `        ];
 

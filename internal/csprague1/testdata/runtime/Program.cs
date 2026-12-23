@@ -9,6 +9,7 @@ using MessagePack;
 using Prague.Core;
 using Prague.Kafka;
 using Prague.Kafka.SerDe;
+using Views;
 
 var failures = 0;
 void Check(bool ok, string what) {
@@ -242,6 +243,57 @@ void Enrich(string what, (string Name, byte[] Value)[] headers, out Fresh.Order 
 	string Text(Nanov.Kafka.Headers hs) => string.Join(",", Enumerable.Range(0, hs.Count).Select(i => hs[i].Key + "=" + Convert.ToHexString(hs[i].GetValueBytes())));
 	Check(Text(a) == Text(b), $"{what}: Derich writes\n  {Text(b)}, Prague.Codegen's\n  {Text(a)}");
 }
+
+// --- filters ------------------------------------------------------------------
+
+var filtered = Legacy.Filters.Run().Zip(Fresh.Filters.Run()).ToArray();
+foreach (var (want, got) in filtered)
+	Check(want == got, $"{got}\n  Prague.Codegen's {want}");
+Check(filtered.Length > 200 && filtered.Count(f => !f.Second.EndsWith(": ")) > 180, $"{filtered.Length} filters compared");
+
+// A view's own indexes, against a scan with the same condition.
+var (many, ranges) = (new Views.ManyCache(), new Views.RangesCache());
+for (var round = 0; round < 2; round++) {
+	for (var i = 1; i <= 60; i += 1 + round) {
+		var item = Write(Fresh.Filters.RowAs(i, i + 62 * round));
+		many.AddOrUpdate(Read<Views.Many>(item));
+		ranges.AddOrUpdate(Read<Views.Ranges>(item));
+	}
+	void Same(string what, QueryResults<Views.Many> rows, Predicate<Views.Many> where) => SameIds(what, rows.Select(r => r.Id), many.Query().Where(where).Execute().Select(r => r.Id));
+	void Within(string what, QueryResults<Views.Ranges> rows, Predicate<Views.Ranges> where) => SameIds(what, rows.Select(r => r.Id), ranges.Query().Where(where).Execute().Select(r => r.Id));
+	void SameIds(string what, IEnumerable<long> got, IEnumerable<long> want) {
+		var (a, b) = (string.Join(" ", got.Order()), string.Join(" ", want.Order()));
+		Check(a == b && a != "", $"an indexed view's {what}, round {round}: {a}\n  a scan's {b}");
+	}
+	var (two, hour, day) = (new Guid(2, 0, 0, new byte[8]), new DateTime(2026, 1, 1, 9, 0, 0, DateTimeKind.Utc), new DateTime(2026, 1, 4, 0, 0, 0, DateTimeKind.Utc));
+	Same("code", many.Query().WithCode("c6").Execute(), r => r.Code == "c6");
+	Same("label", many.Query().WithLabel("l1").Execute(), r => r.Label == "l1");
+	Same("status", many.Query().WithStatus(Views.Status.Open).Execute(), r => r.Status == Views.Status.Open);
+	Same("stage", many.Query().WithStage(Views.Status.Unknown).Execute(), r => r.Stage == Views.Status.Unknown);
+	Same("rank", many.Query().WithRank(0).Execute(), r => r.Rank == 0);
+	Same("owner", many.Query().WithOwner(two).Execute(), r => r.Owner == two);
+	Same("tag", many.Query().WithTags("t1").Execute(), r => r.Tags.Contains("t1"));
+	Same("code in a list", many.Query().WithCodes(0).Execute(), r => r.Codes?.Contains(0) == true);
+	Same("history", many.Query().WithHistory(Views.Status.Closed).Execute(), r => r.History.Contains(Views.Status.Closed));
+	Same("weight", many.Query().WithWeight(2.5).Execute(), r => r.Weight == 2.5);
+	Same("due", many.Query().WithDue(new DateOnly(2026, 1, 6)).Execute(), r => r.Due == new DateOnly(2026, 1, 6));
+	Same("prepared label", many.Prepare().WithLabel("l1").Build().Execute(), r => r.Label == "l1");
+	Same("prepared codes", many.Prepare().WithCodes(new[] { 0, 3 }).BuildFrozen().Execute(), r => r.Codes is { } c && (c.Contains(0) || c.Contains(3)));
+	Within("key range", ranges.Query().WithId(b => b.Gt(50)).Execute(), r => r.Id > 50);
+	Within("key", ranges.Query().WithId(5).Execute(), r => r.Id == 5);
+	Within("code", ranges.Query().WithCode("c6").Execute(), r => r.Code == "c6");
+	Within("label range", ranges.Query().WithLabel(b => b.Lte("l1")).Execute(), r => r.Label is { } l && string.CompareOrdinal(l, "l1") <= 0);
+	Within("stock range", ranges.Query().WithStock(b => b.Gte(3).Lt(6)).Execute(), r => r.Stock is >= 3 and < 6);
+	Within("rank range", ranges.Query().WithRank(b => b.Lte(2)).Execute(), r => r.Rank <= 2);
+	Within("price range", ranges.Query().WithPrice(b => b.Lt(3m)).Execute(), r => r.Price < 3m);
+	Within("at range", ranges.Query().WithAt(b => b.Lt(hour)).Execute(), r => r.At < hour);
+	Within("until range", ranges.Query().WithUntil(b => b.Lt(day)).Execute(), r => r.Until < day);
+	Within("weight range", ranges.Query().WithWeight((b, n) => b.Gt(n), 10.0).Execute(), r => r.Weight > 10);
+	Within("prepared rank", ranges.Prepare().WithRank(null, 2).Build().Execute(), r => r.Rank <= 2);
+	Within("prepared stock", ranges.Prepare().WithStock(b => b.Gte(3).Lt(6)).BuildFrozen().Execute(), r => r.Stock is >= 3 and < 6);
+}
+Check(many.CodeIndex is CacheUniqueIndex<long, Views.Many, string> && ranges.CodeIndex is CacheKeyValueListIndex<long, Views.Ranges, string>, "a unique member's index");
+Check(new Fresh.ItemCache().Statistics.Indexes.Count == new Legacy.ItemCache().Statistics.Indexes.Count, "the indexes in the statistics");
 
 // --- cache classes against Prague.Codegen's ----------------------------------
 

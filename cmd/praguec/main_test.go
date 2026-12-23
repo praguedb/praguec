@@ -961,6 +961,12 @@ namespace A;
 table T [topic("t")] {
   key int64 id = 1;
   int32 count = 2 [default(5)] [cs: MessagePackFormatter(typeof(X<,>))];
+  bytes blob = 3;
+}
+view V of T {
+  id;
+  count [index];
+  blob [index];
 }
 client Reader {
   consume T;
@@ -974,7 +980,7 @@ client Reader {
 	if got := run([]string{"generate", "--lang", "cs-prague1", "-o", out, schema}, &stdout, &stderr); got != exitOK {
 		t.Fatalf("generate exited %d:\n%s", got, stderr.String())
 	}
-	for _, want := range []string{"is incomplete", "client Reader is not written", "T.count: a message without"} {
+	for _, want := range []string{"is incomplete", "client Reader is not written", "T.count: a message without", "V.blob: its [index] is not written"} {
 		if !strings.Contains(stderr.String(), want) {
 			t.Errorf("stderr lacks %q:\n%s", want, stderr.String())
 		}
@@ -983,7 +989,7 @@ client Reader {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(entries) != 2 || entries[0].Name() != "T.cs" || entries[1].Name() != "TCache.cs" {
-		t.Errorf("wrote %v, want T.cs and TCache.cs", entries)
+	if len(entries) != 4 || entries[0].Name() != "T.cs" || entries[1].Name() != "TCache.cs" {
+		t.Errorf("wrote %v, want T.cs, TCache.cs, V.cs and VCache.cs", entries)
 	}
 }

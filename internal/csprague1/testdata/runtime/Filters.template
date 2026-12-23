@@ -1,0 +1,171 @@
+// Compiled twice, with NAMESPACE as Legacy and as Fresh.
+#nullable enable
+using Prague.Core;
+
+namespace NAMESPACE;
+
+/// <summary>Every WithX and WithoutX of ItemCache, as the ids each query returns.</summary>
+static class Filters {
+	public readonly record struct Args(int Number, string? Text, int? From, int? To, string? Low, string? High, ReadOnlyMemory<int> Numbers);
+
+	static readonly DateTime Start = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+	static Guid Id(int n) => new(n, 0, 0, new byte[8]);
+
+	public static Item Row(int i) => new() {
+		Id = i, Code = "c" + i, Label = i % 4 == 0 ? null : "l" + i % 5, Status = (Status)(i % 3), Stage = i % 5 == 0 ? null : (Status)(i % 2),
+		Stock = i % 10, Rank = i % 3 == 0 ? null : i % 7, Price = i / 2m, At = Start.AddHours(i), Until = i % 2 == 0 ? null : Start.AddDays(i % 9),
+		Active = i % 2 == 0, Hot = i % 3 == 0 ? null : i % 2 == 0, Owner = Id(i % 4), Buyer = i % 3 == 0 ? null : Id(i % 2), Small = (short)(i % 6 - 3),
+		Tiny = (byte)(i % 5), Wide = (uint)i, Huge = ulong.MaxValue - (ulong)(i % 8), Weight = i / 4.0, Tags = i % 6 == 0 ? [] : ["t" + i % 3, "u" + i % 4],
+		Codes = i % 4 == 0 ? null : [i % 5, 100 + i % 2], History = [(Status)(i % 3), Status.Open], Owners = [Id(i % 3), Id(10 + i % 2)], Due = new(2026, 1, 1 + i % 28),
+	};
+
+	public static IEnumerable<string> Run() {
+		var cache = new ItemCache();
+		for (var i = 1; i <= 60; i++)
+			cache.AddOrUpdate(Row(i));
+		foreach (var line in Queries(cache))
+			yield return "filled, " + line;
+		// The indexes follow a change of every member, to and from null, and a removal.
+		for (var i = 1; i <= 60; i += 2)
+			cache.AddOrUpdate(RowAs(i, i + 61));
+		for (var i = 4; i <= 60; i += 8)
+			cache.Remove(i);
+		foreach (var line in Queries(cache))
+			yield return "changed, " + line;
+	}
+
+	/// <summary>Row <paramref name="like"/> under another id.</summary>
+	public static Item RowAs(int id, int like) {
+		var r = Row(like);
+		return new() {
+			Id = id, Code = r.Code, Label = r.Label, Status = r.Status, Stage = r.Stage, Stock = r.Stock, Rank = r.Rank, Price = r.Price, At = r.At, Until = r.Until,
+			Active = r.Active, Hot = r.Hot, Owner = r.Owner, Buyer = r.Buyer, Small = r.Small, Tiny = r.Tiny, Wide = r.Wide, Huge = r.Huge, Weight = r.Weight,
+			Tags = r.Tags, Codes = r.Codes, History = r.History, Owners = r.Owners, Due = r.Due,
+		};
+	}
+
+	static List<string> Queries(ItemCache cache) {
+		var all = new List<string>();
+		void Add(string name, QueryResults<Item> rows) => all.Add($"{name}: {string.Join(" ", rows.Select(r => r.Id).Order())}");
+
+		Add("key", cache.Query().WithKey(5).Execute());
+		Add("no key", cache.Query().WithKey((long?)null).Execute());
+		Add("id", cache.Query().WithId(5).Execute());
+		Add("ids", cache.Query().WithId(new long[] { 1, 5, 999 }).Execute());
+		Add("id list", cache.Query().WithId(new List<long> { 7, 8 }).Execute());
+		Add("id set", cache.Query().WithKey(new HashSet<long> { 7, 9 }).Execute());
+
+		Add("code", cache.Query().WithCode("c5").Execute());
+		Add("changed code", cache.Query().WithCode("c66").Execute());
+		Add("codes", cache.Query().WithCode(new[] { "c5", "c6", "c66", "x" }).Execute());
+		Add("one of one code", cache.Query().WithCode(new[] { "c6" }).Execute());
+		Add("a set of one label", cache.Query().WithLabel(new HashSet<string> { "l1" }).Execute());
+		Add("a list of one label", cache.Query().WithLabel(new List<string> { "l1" }).Execute());
+		Add("not code", cache.Query().WithoutCode("c6").Execute());
+		Add("code range", cache.Query().WithCode(static b => b.Gte("c2").Lt("c3")).Execute());
+
+		Add("label", cache.Query().WithLabel("l2").Execute());
+		Add("no label filter", cache.Query().WithLabel((string?)null).Execute());
+		Add("label list", cache.Query().WithLabel(new List<string> { "l1", "l3" }).Execute());
+		Add("empty label list", cache.Query().WithLabel(new List<string>()).Execute());
+		Add("null label list", cache.Query().WithLabel((List<string>?)null).Execute());
+		Add("label set", cache.Query().WithLabel(new HashSet<string> { "l1", "l4" }).Execute());
+		Add("has label", cache.Query().WithLabel().Execute());
+		Add("has no label", cache.Query().WithoutLabel().Execute());
+		Add("not label", cache.Query().WithoutLabel("l2").Execute());
+		Add("label range", cache.Query().WithLabel(static b => b.Gt("l2")).Execute());
+
+		Add("status", cache.Query().WithStatus(Status.Closed).Execute());
+		Add("not status", cache.Query().WithoutStatus(Status.Closed).Execute());
+		Add("statuses", cache.Query().WithStatus(new[] { Status.Open, Status.Closed }).Execute());
+		Add("stage", cache.Query().WithStage(Status.Open).Execute());
+		Add("has stage", cache.Query().WithStage().Execute());
+		Add("has no stage", cache.Query().WithoutStage().Execute());
+		Add("not stage", cache.Query().WithoutStage(Status.Open).Execute());
+
+		Add("stock", cache.Query().WithStock(3).Execute());
+		Add("not stock", cache.Query().WithoutStock(3).Execute());
+		Add("stock window", cache.Query().WithStock(static b => b.Gte(3).Lt(6)).Execute());
+		var low = 7;
+		Add("stock range", cache.Query().WithStock(b => b.Gt(low)).Execute());
+		Add("stock range with arguments", cache.Query().WithStock(static (b, n) => b.Lte(n), 2).Execute());
+		Add("rank", cache.Query().WithRank(4).Execute());
+		Add("rank zero", cache.Query().WithRank(0).Execute());
+		Add("ranks", cache.Query().WithRank(new[] { 0, 4 }).Execute());
+		Add("has rank", cache.Query().WithRank().Execute());
+		Add("has no rank", cache.Query().WithoutRank().Execute());
+		Add("not rank", cache.Query().WithoutRank(4).Execute());
+		Add("rank window", cache.Query().WithRank(static b => b.Lte(2)).Execute());
+		Add("rank range", cache.Query().WithRank(static (b, n) => b.Lte(n), 2).Execute());
+
+		Add("price", cache.Query().WithPrice(2.5m).Execute());
+		Add("price range", cache.Query().WithPrice(static (b, n) => b.Lt(n), 4m).Execute());
+		Add("at", cache.Query().WithAt(Start.AddHours(6)).Execute());
+		Add("at range", cache.Query().WithAt(static (b, t) => b.Gte(t), Start.AddHours(50)).Execute());
+		Add("until", cache.Query().WithUntil(Start.AddDays(3)).Execute());
+		Add("until range", cache.Query().WithUntil(static (b, t) => b.Gte(t), Start.AddDays(6)).Execute());
+		Add("has until", cache.Query().WithUntil().Execute());
+		Add("has no until", cache.Query().WithoutUntil().Execute());
+		Add("active", cache.Query().WithActive(true).Execute());
+		Add("not active", cache.Query().WithoutActive(true).Execute());
+		Add("hot", cache.Query().WithHot(false).Execute());
+		Add("has no hot", cache.Query().WithoutHot().Execute());
+		Add("owner", cache.Query().WithOwner(Id(2)).Execute());
+		Add("owner range", cache.Query().WithOwner(static (b, g) => b.Gt(g), Id(2)).Execute());
+		Add("buyer", cache.Query().WithBuyer(Id(0)).Execute());
+		Add("has buyer", cache.Query().WithBuyer().Execute());
+		Add("small", cache.Query().WithSmall((short)-2).Execute());
+		Add("tiny", cache.Query().WithTiny((byte)4).Execute());
+		Add("not tiny", cache.Query().WithoutTiny((byte)4).Execute());
+		Add("wide", cache.Query().WithWide(static b => b.Gt(55u)).Execute());
+		Add("huge", cache.Query().WithHuge(ulong.MaxValue).Execute());
+		Add("not huge", cache.Query().WithoutHuge(ulong.MaxValue).Execute());
+
+		Add("tag", cache.Query().WithTags("t1").Execute());
+		Add("tags", cache.Query().WithTags(new[] { "t1", "u3" }).Execute());
+		Add("a code", cache.Query().WithCodes(3).Execute());
+		Add("some codes", cache.Query().WithCodes(new[] { 3, 101 }).Execute());
+		Add("history", cache.Query().WithHistory(Status.Closed).Execute());
+		Add("owners", cache.Query().WithOwners(Id(11)).Execute());
+		Add("a chain", cache.Query().WithActive(false).WithStatus(Status.Open).WithTags("t1").Where(static r => r.Id > 9).Execute());
+
+		// Prepared.
+		Args[] arguments = [new(3, "l1", 2, 5, "l1", "l3", new[] { 1, 4 }), new(0, "l4", null, 4, null, "l1", new[] { 9 }), new(99, "none", 6, null, "l3", null, default), new(5, "l0", null, null, null, null, new[] { 0 })];
+		Add("prepared key", cache.Prepare().WithKey(5).Build().Execute());
+		Add("prepared ids", cache.Prepare().WithId(new[] { 1L, 5L, 999L }).Build().Execute());
+		Add("prepared code", cache.Prepare().WithCode("c5").Build().Execute());
+		Add("prepared codes", cache.Prepare().WithCode(new HashSet<string> { "c5", "c8" }).Build().Execute());
+		Add("prepared no codes", cache.Prepare().WithCode(new List<string>()).Build().Execute());
+		Add("prepared no labels", cache.Prepare().WithLabel(new List<string>()).Build().Execute());
+		Add("prepared empty labels", cache.Prepare().WithLabel(Array.Empty<string>()).Build().Execute());
+		Add("prepared label memory", cache.Prepare().WithLabel(new[] { "l1", "l2" }.AsMemory()).Build().Execute());
+		Add("prepared has label", cache.Prepare().WithLabel().Build().Execute());
+		Add("prepared has no label", cache.Prepare().WithoutLabel().Build().Execute());
+		Add("prepared not label", cache.Prepare().WithoutLabel("l2").Build().Execute());
+		Add("prepared stock window", cache.Prepare().WithStock(static b => b.Gte(3).Lt(6)).Build().Execute());
+		Add("prepared stock from", cache.Prepare().WithStock(from: 4, to: null).Build().Execute());
+		Add("prepared stock between", cache.Prepare().WithStock(4, 6, fromInclusive: false).Build().Execute());
+		Add("prepared rank between", cache.Prepare().WithRank(0, 2).Build().Execute());
+		Add("prepared tag", cache.Prepare().WithTags("t1").BuildFrozen().Execute());
+		Add("prepared either", cache.Prepare().Or(static q => q.WithStock(1), static q => q.WithRank(4)).Build().Execute());
+		var number = cache.Prepare<Args>().WithStock(static a => a.Number).Build();
+		var numbers = cache.Prepare<Args>().WithRank(static a => a.Numbers).Build();
+		var text = cache.Prepare<Args>().WithLabel(static a => a.Text!).BuildFrozen();
+		var bounds = cache.Prepare<Args>().WithStock(static a => a.From, static a => a.To, toInclusive: false).Build();
+		var words = cache.Prepare<Args>().WithLabel(static a => a.Low, static a => a.High).Build();
+		var above = cache.Prepare<Args>().WithRank(static (b, a) => b.Gt(a.Number)).BuildFrozen();
+		var key = cache.Prepare<Args>().WithId(static a => (long)a.Number).Build();
+		var code = cache.Prepare<Args>().WithCode(static a => "c" + a.Number).Build();
+		foreach (var a in arguments) {
+			Add($"prepared number {a.Number}", number.Execute(a));
+			Add($"prepared numbers {a.Number}", numbers.Execute(a));
+			Add($"prepared text {a.Number}", text.Execute(a));
+			Add($"prepared bounds {a.Number}", bounds.Execute(a));
+			Add($"prepared words {a.Number}", words.Execute(a));
+			Add($"prepared above {a.Number}", above.Execute(a));
+			Add($"prepared id {a.Number}", key.Execute(a));
+			Add($"prepared code {a.Number}", code.Execute(a));
+		}
+		return all;
+	}
+}

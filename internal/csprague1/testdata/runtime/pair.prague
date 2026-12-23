@@ -105,3 +105,32 @@ table Stock {
   string sku = 3;
   int32 left = 4;
 }
+
+// A filter per kind of member. Item's are derived; the views below ask for
+// indexes of their own.
+table Item [topic("shop.items")] {
+  key int64 id = 1;
+  string code = 2 [unique];
+  string? label = 3;
+  Status status = 4;
+  Status? stage = 5;
+  int32 stock = 6;
+  int32? rank = 7;
+  decimal(4) price = 8;
+  timestamp at = 9;
+  timestamp? until = 10;
+  bool active = 11;
+  bool? hot = 12;
+  uuid owner = 13;
+  uuid? buyer = 14;
+  int16 small = 15;
+  uint8 tiny = 16;
+  uint32 wide = 17;
+  uint64 huge = 18;
+  double weight = 19;
+  list<string> tags = 20;
+  list<int32>? codes = 21;
+  list<Status> history = 22;
+  list<uuid> owners = 23 [array];
+  date due = 24;
+}
