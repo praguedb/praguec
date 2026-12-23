@@ -264,7 +264,6 @@ Check(Fresh.Literals.Run() == "1 2|1 2 3|1 2|1|1 2", "a filter by a collection w
 
 // Views, joined by a key that may be missing.
 {
-	DerivedIndexes<Views.EventRowCache>.Register(static c => c.Cache.TryAddDerivedIndex("Hall", DerivedIndexUse.ForeignKey, static s => Views.EventRowCache.CreateDerivedForeignKeyIndexHall(s)));
 	var halls = new DataCacheRegistryBuilder().Register<Views.HallRowCache>().Build();
 	IDataCache<string, Views.HallRow> named = halls.GetCache<Views.HallRowCache>();
 	IDataCache<long, Views.EventRow> events = halls.GetCache<Views.EventRowCache>();
@@ -464,6 +463,7 @@ Check(settable.__PragueMetadata__ is { Timestamp: 5, Offset: 6, Partition: 7 }, 
 
 Console.WriteLine(failures == 0 ? "ok" : $"{failures} failed");
 Updates.Run(Write(Sample()), Check);
+Fresh.Slots.Run(Check);
 await Broker.Run(Check);
 
 return failures == 0 ? 0 : 1;

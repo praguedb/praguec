@@ -72,13 +72,13 @@ bytes.
   caches one `client` consumes. A `client` becomes `AddPrague<Name>Caches`, as
   in **cs**, over Prague 1's `AddPragueCaches`. Neither Prague 1 nor
   MessagePack 4 is released yet. Most filters and every join use an index that
-  Prague.Codegen registers in the executable, and it does not do that for these
-  caches yet; a view's `[index]` builds its own. Rows are immutable: members
-  are `init`, a list is a `PragueList<T>`, and `bytes` or an `[array]` list is
-  a `PragueArray<T>`. A row that a client produces, or that no client lists,
-  also gets an `<Row>Update`, which has setters: `row.ToUpdate()` copies the
-  row, and `AddOrUpdate` or `AddOrUpdateAndProduce` stores the edited object.
-  Both take a callback that edits it just before it is stored, given the row it
+  Prague.Codegen registers in the executable, for the calls it finds there; a
+  view's `[index]` builds its own. Rows are immutable: members are `init`, a
+  list is a `PragueList<T>`, and `bytes` or an `[array]` list is a
+  `PragueArray<T>`. A row that a client produces, or that no client lists, also
+  gets an `<Row>Update`, which has setters: `row.ToUpdate()` copies the row,
+  and `AddOrUpdate` or `AddOrUpdateAndProduce` stores the edited object. Both
+  take a callback that edits it just before it is stored, given the row it
   replaces, which is how a service keeps a version. A project that compiles the
   output turns off two MessagePack warnings, `MsgPack007` for composite keys
   and `MsgPack111` for views. A row with a `[default(...)]` on anything but a

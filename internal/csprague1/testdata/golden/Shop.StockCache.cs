@@ -9,6 +9,7 @@ using System.Runtime.CompilerServices;
 namespace Shop;
 
 /// <summary>The cache of <see cref="Stock">Stock</see> rows.</summary>
+[PragueCache]
 public sealed partial class StockCache :
     IDataCache<(int, string), global::Shop.Stock>,
     IDataCache<StockCache, (int, string), global::Shop.Stock>,

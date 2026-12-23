@@ -89,8 +89,7 @@ Flags:
                            this run; repeatable
         --lang l           generate: cs (default), cs-prague1, go or rust.
                            cs-prague1 is C# for Prague 1 and MessagePack 4,
-                           neither released yet; the output needs a
-                           Prague.Codegen that registers its indexes
+                           neither released yet
         --go-package name  generate --lang go: the Go package name (default:
                            the last segment of the first file's namespace,
                            lower-cased)
@@ -321,10 +320,10 @@ func report(w io.Writer, format diag.Format, res *load.Result, bag *diag.Bag) {
 	fmt.Fprintln(w, diag.RenderAllAs(format, fallback, bag))
 }
 
-// prague1Notes says on stderr what this run's cs-prague1 output cannot do yet,
-// and which of the schema's wishes it leaves out.
+// prague1Notes says on stderr that Prague 1 is not released yet, and which of
+// the schema's wishes the output leaves out.
 func prague1Notes(w io.Writer, schema *check.Schema, decls map[*check.Decl]bool) {
-	fmt.Fprintln(w, "praguec: note: --lang cs-prague1 is for Prague 1, which is not released yet; its joins and most WithX filters throw until Prague.Codegen registers the indexes they use")
+	fmt.Fprintln(w, "praguec: note: --lang cs-prague1 is for Prague 1, which is not released yet")
 	for _, f := range schema.Files {
 		for _, d := range f.Decls {
 			if !decls[d] {

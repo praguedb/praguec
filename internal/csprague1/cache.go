@@ -85,7 +85,12 @@ func emitCache(s *check.Schema, d *check.Decl, ups updates) string {
 		"$Parsable", fmt.Sprint(parsableKey(d)),
 	)
 	filters, joins := filtersOf(d), joinsOf(s, d)
-	head, tail, _ := strings.Cut(cacheHead, "$Indexes")
+	// Prague.Codegen registers derived indexes only for the caches with the attribute.
+	producible := ""
+	if readOnly(d) {
+		producible = "(Producible = false)"
+	}
+	head, tail, _ := strings.Cut(strings.Replace(cacheHead, "$Producible", producible, 1), "$Indexes")
 	r.WriteString(&b, head)
 	writeExplicitIndexes(&b, filters)
 	r.WriteString(&b, tail)
@@ -108,6 +113,7 @@ func emitCache(s *check.Schema, d *check.Decl, ups updates) string {
 }
 
 const cacheHead = `/// <summary>The cache of <see cref="$Name">$Name</see> rows.</summary>
+[PragueCache$Producible]
 public sealed partial class $Cache :
     IDataCache<$Key, $Row>,
     IDataCache<$Cache, $Key, $Row>,
