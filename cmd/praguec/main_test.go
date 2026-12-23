@@ -980,7 +980,7 @@ client Reader {
 	if got := run([]string{"generate", "--lang", "cs-prague1", "-o", out, schema}, &stdout, &stderr); got != exitOK {
 		t.Fatalf("generate exited %d:\n%s", got, stderr.String())
 	}
-	for _, want := range []string{"is incomplete", "T.count: a message without", "V.blob: its [index] is not written"} {
+	for _, want := range []string{"is for Prague 1, which is not released", "T.count: a message without", "V.blob: its [index] is not written"} {
 		if !strings.Contains(stderr.String(), want) {
 			t.Errorf("stderr lacks %q:\n%s", want, stderr.String())
 		}
@@ -989,7 +989,7 @@ client Reader {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(entries) != 5 || entries[0].Name() != "ReaderClient.cs" || entries[2].Name() != "TCache.cs" {
-		t.Errorf("wrote %v, want ReaderClient.cs, T.cs, TCache.cs, V.cs and VCache.cs", entries)
+	if len(entries) != 6 || entries[0].Name() != "ReaderClient.cs" || entries[2].Name() != "TCache.cs" {
+		t.Errorf("wrote %v, want ReaderClient.cs, T.cs, TCache.cs, V.cs, VCache.cs and VUpdate.cs", entries)
 	}
 }

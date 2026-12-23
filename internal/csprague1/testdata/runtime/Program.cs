@@ -463,6 +463,7 @@ settable.SetPragueMetadata(5, 6, 7);
 Check(settable.__PragueMetadata__ is { Timestamp: 5, Offset: 6, Partition: 7 }, "the metadata is not kept");
 
 Console.WriteLine(failures == 0 ? "ok" : $"{failures} failed");
+Updates.Run(Write(Sample()), Check);
 await Broker.Run(Check);
 
 return failures == 0 ? 0 : 1;

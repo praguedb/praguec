@@ -46,6 +46,13 @@ static class Produces {
 			Id = 1, Name = "n", Region = "eu", Tier = 3, RegionCode = Status.Closed, Trace = 5, Batch = Guid.Parse("0f8fad5b-d9cb-469f-a165-70867728950e"),
 			Urgent = true, Stage = Status.Open,
 		}));
+		Do("a version", () => shows.AddOrUpdateAndProduce(new ShowEDITED { Id = 101, Name = "c" }, static (next, now) => next.Name += now?.Name));
+		Do("a version of an equal row", () => shows.AddOrUpdateAndProduce(new ShowEDITED { Id = 101, Name = "cb" }, static (next, _) => next.Name = "wrong"));
+		Do("a version to a partition", () => shows.AddOrUpdateAndProduce(2, new ShowEDITED { Id = 150, Name = "c" }, static (next, now) => next.Name += now is null));
+		Do("a version with state", () => shows.AddOrUpdateAndProduce(new ShowEDITED { Id = 150, Name = "d" }, 7, static (next, now, add) => next.Name += now!.Name + add));
+		Do("a version with state to a partition", () => shows.AddOrUpdateAndProduce(2, new ShowEDITED { Id = 150, Name = "e" }, 8, static (next, _, add) => next.Name += add));
+		Do("a version to another partition", () => shows.AddOrUpdateAndProduce(1, new ShowEDITED { Id = 150, Name = "f" }, static (next, _) => next.Name = "wrong"));
+		Try("held", () => Held(101) + Held(150));
 		Try("all", () => shows.ForceProduceAll());
 		Try("a topic", () => shows.Topic.Replace("legacy.", "") + " " + shows.PartitionCount);
 		return said;

@@ -89,8 +89,8 @@ Flags:
                            this run; repeatable
         --lang l           generate: cs (default), cs-prague1, go or rust.
                            cs-prague1 is C# for Prague 1 and MessagePack 4,
-                           which needs no source generator; it is incomplete
-                           and has no filters, joins or registration yet
+                           neither released yet; the output needs a
+                           Prague.Codegen that registers its indexes
         --go-package name  generate --lang go: the Go package name (default:
                            the last segment of the first file's namespace,
                            lower-cased)
@@ -193,7 +193,7 @@ func compile(name string, args []string, write bool, stdout, stderr io.Writer) i
 	if write {
 		outDir = fs.String("o", ".", "output directory")
 		manifestPath = fs.String("manifest", "", "write the list of emitted files here")
-		lang = fs.String("lang", "cs", "target language: cs, cs-prague1 (incomplete), go or rust")
+		lang = fs.String("lang", "cs", "target language: cs, cs-prague1 (for the unreleased Prague 1), go or rust")
 		goPkg = fs.String("go-package", "", "Go package name for --lang go")
 		emitMode = fs.String("emit", "prague", "emission mode: prague (the Prague runtime and its attributes) or plain (generic MessagePack only, --lang rust)")
 		views = fs.Bool("views", true, "emit views as well as tables")
@@ -321,10 +321,10 @@ func report(w io.Writer, format diag.Format, res *load.Result, bag *diag.Bag) {
 	fmt.Fprintln(w, diag.RenderAllAs(format, fallback, bag))
 }
 
-// prague1Notes says on stderr what cs-prague1 leaves out of this run: it is
-// built part by part, and a missing part must not look like a schema's fault.
+// prague1Notes says on stderr what this run's cs-prague1 output cannot do yet,
+// and which of the schema's wishes it leaves out.
 func prague1Notes(w io.Writer, schema *check.Schema, decls map[*check.Decl]bool) {
-	fmt.Fprintln(w, "praguec: note: --lang cs-prague1 is incomplete: it writes no update types yet")
+	fmt.Fprintln(w, "praguec: note: --lang cs-prague1 is for Prague 1, which is not released yet; its joins and most WithX filters throw until Prague.Codegen registers the indexes they use")
 	for _, f := range schema.Files {
 		for _, d := range f.Decls {
 			if !decls[d] {

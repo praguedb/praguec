@@ -124,25 +124,25 @@ public sealed partial class StockCache :
 
     /// <summary>Stores a row under its key, as of now.</summary>
     public void AddOrUpdate(global::Shop.Stock document)
-        => Cache.AddOrUpdate(document.Key, document, Now());
+        => Cache.AddOrUpdate(document.Key, Taken(document), Now());
 
     /// <summary>Stores a row under its key, as of <paramref name="timestamp"/> in Unix milliseconds.</summary>
     public void AddOrUpdate(global::Shop.Stock document, long timestamp)
-        => Cache.AddOrUpdate(document.Key, document, timestamp);
+        => Cache.AddOrUpdate(document.Key, Taken(document), timestamp);
 
     /// <summary>
     /// Stores a row under its key, as of now, and gives the row it replaced. Returns false, and stores nothing, when
     /// the cache holds an equal row.
     /// </summary>
     public bool AddOrUpdate(global::Shop.Stock document, out global::Shop.Stock? oldDocument)
-        => Cache.AddOrUpdate(document.Key, document, Now(), out oldDocument);
+        => Cache.AddOrUpdate(document.Key, Taken(document), Now(), out oldDocument);
 
     /// <summary>
     /// Stores a row under its key, as of <paramref name="timestamp"/> in Unix milliseconds, and gives the row it
     /// replaced. Returns false, and stores nothing, when the cache holds an equal row.
     /// </summary>
     public bool AddOrUpdate(global::Shop.Stock document, long timestamp, out global::Shop.Stock? oldDocument)
-        => Cache.AddOrUpdate(document.Key, document, timestamp, out oldDocument);
+        => Cache.AddOrUpdate(document.Key, Taken(document), timestamp, out oldDocument);
 
     /// <summary>Removes the row under <paramref name="key"/>, as of now.</summary>
     public void Remove((int, string) key) => Cache.Remove(key, Now());
@@ -158,6 +158,61 @@ public sealed partial class StockCache :
     /// it. Returns false when there is none.
     /// </summary>
     public bool Remove((int, string) key, long timestamp, [MaybeNullWhen(false)] out global::Shop.Stock value) => Cache.Remove(key, timestamp, out value);
+
+    /// <summary>
+    /// Stores a row under its key, as of now. If the cache holds no equal row, <paramref name="onWrite"/> gets the row
+    /// about to be stored, to edit it, and the row it replaces, or null for a new key. It runs at most once, under the
+    /// store's lock: it must not use the cache, and a new key or an exception stores nothing. Returns whether the row was
+    /// stored.
+    /// </summary>
+    /// <exception cref="global::System.InvalidOperationException"><paramref name="onWrite"/> changed the key.</exception>
+    public bool AddOrUpdate(global::Shop.StockUpdate document, Action<global::Shop.StockUpdate, global::Shop.Stock?> onWrite)
+        => AddOrUpdate(document, Now(), onWrite, out _);
+
+    /// <summary>
+    /// Stores a row as of <paramref name="timestamp"/> in Unix milliseconds, and gives the row it replaced. <paramref
+    /// name="onWrite"/> edits it first, as in the overload without a timestamp.
+    /// </summary>
+    /// <exception cref="global::System.InvalidOperationException"><paramref name="onWrite"/> changed the key.</exception>
+    public bool AddOrUpdate(global::Shop.StockUpdate document, long timestamp, Action<global::Shop.StockUpdate, global::Shop.Stock?> onWrite, out global::Shop.Stock? oldDocument)
+    {
+        ArgumentNullException.ThrowIfNull(onWrite);
+        return AddOrUpdate(document, timestamp, onWrite, static (next, current, call) => call(next, current), out oldDocument);
+    }
+
+    /// <summary>
+    /// Stores a row as of now. <paramref name="onWrite"/> edits it first, as in the overload without <paramref
+    /// name="state"/>, which it is given so that it need not capture anything.
+    /// </summary>
+    /// <exception cref="global::System.InvalidOperationException"><paramref name="onWrite"/> changed the key.</exception>
+    public bool AddOrUpdate<TState>(global::Shop.StockUpdate document, TState state, Action<global::Shop.StockUpdate, global::Shop.Stock?, TState> onWrite)
+        => AddOrUpdate(document, Now(), state, onWrite, out _);
+
+    /// <summary>
+    /// Stores a row as of <paramref name="timestamp"/> in Unix milliseconds, and gives the row it replaced. <paramref
+    /// name="onWrite"/> edits it first, as in the overload without <paramref name="state"/>.
+    /// </summary>
+    /// <exception cref="global::System.InvalidOperationException"><paramref name="onWrite"/> changed the key.</exception>
+    public bool AddOrUpdate<TState>(global::Shop.StockUpdate document, long timestamp, TState state, Action<global::Shop.StockUpdate, global::Shop.Stock?, TState> onWrite, out global::Shop.Stock? oldDocument)
+    {
+        ArgumentNullException.ThrowIfNull(onWrite);
+        var key = document.Key;
+        return Cache.AddOrUpdate(key, Taken(document), timestamp, (key, onWrite, state), static (next, current, call) =>
+        {
+            // The store hands back the object it was given.
+            var update = Unsafe.As<global::Shop.StockUpdate>(next);
+            call.onWrite(update, current, call.state);
+            update.__TakeEdits();
+            if (!EqualityComparer<(int, string)>.Default.Equals(update.Key, call.key))
+                throw new InvalidOperationException("The onWrite callback changed the key of the Stock it was given. Nothing was stored.");
+        }, out oldDocument);
+    }
+
+    private static global::Shop.Stock Taken(global::Shop.Stock document)
+    {
+        document.__TakeEdits();
+        return document;
+    }
 
     private string? _topic;
     private int _partitionCount;
@@ -241,11 +296,53 @@ public sealed partial class StockCache :
     public void AddOrUpdateAndProduce(int partition, global::Shop.Stock document, bool force)
     {
         var key = document.Key;
-        partition = PartitionOf(key, partition);
-        var origin = document.__PragueMetadata__;
-        ((IPragueMetadataSettable)document).SetPragueMetadata(origin.Timestamp, origin.Offset, partition);
-        if (Cache.AddOrUpdate(key, document) || force)
+        partition = Route(key, partition, document);
+        if (Cache.AddOrUpdate(key, Taken(document)) || force)
             Producer.Produce(Topic, partition, key, document);
+    }
+
+    /// <summary>
+    /// Stores a row as of now, and produces it when the cache did not hold an equal one. <paramref name="onWrite"/> edits
+    /// it first, as in AddOrUpdate, and the message carries the edit.
+    /// </summary>
+    /// <exception cref="global::System.InvalidOperationException"><paramref name="onWrite"/> changed the key.</exception>
+    public void AddOrUpdateAndProduce(global::Shop.StockUpdate document, Action<global::Shop.StockUpdate, global::Shop.Stock?> onWrite)
+        => AddOrUpdateAndProduce(PersistenceInfo.UnknownPartition, document, onWrite);
+
+    /// <summary>
+    /// Stores a row as of now, and produces it to <paramref name="partition"/> when the cache did not hold an equal one.
+    /// <paramref name="onWrite"/> edits it first, as in AddOrUpdate, and the message carries the edit.
+    /// </summary>
+    /// <exception cref="global::System.ArgumentOutOfRangeException">The topic has no such partition.</exception>
+    /// <exception cref="global::System.InvalidOperationException">The key is stored on another partition, or <paramref name="onWrite"/> changed it.</exception>
+    public void AddOrUpdateAndProduce(int partition, global::Shop.StockUpdate document, Action<global::Shop.StockUpdate, global::Shop.Stock?> onWrite)
+    {
+        var key = document.Key;
+        partition = Route(key, partition, document);
+        if (AddOrUpdate(document, onWrite))
+            Producer.Produce(Topic, partition, key, (global::Shop.Stock)document);
+    }
+
+    /// <summary>
+    /// Stores a row as of now, and produces it when the cache did not hold an equal one. <paramref name="onWrite"/> edits
+    /// it first, given <paramref name="state"/> so that it need not capture anything.
+    /// </summary>
+    /// <exception cref="global::System.InvalidOperationException"><paramref name="onWrite"/> changed the key.</exception>
+    public void AddOrUpdateAndProduce<TState>(global::Shop.StockUpdate document, TState state, Action<global::Shop.StockUpdate, global::Shop.Stock?, TState> onWrite)
+        => AddOrUpdateAndProduce(PersistenceInfo.UnknownPartition, document, state, onWrite);
+
+    /// <summary>
+    /// Stores a row as of now, and produces it to <paramref name="partition"/> when the cache did not hold an equal one.
+    /// <paramref name="onWrite"/> edits it first, given <paramref name="state"/> so that it need not capture anything.
+    /// </summary>
+    /// <exception cref="global::System.ArgumentOutOfRangeException">The topic has no such partition.</exception>
+    /// <exception cref="global::System.InvalidOperationException">The key is stored on another partition, or <paramref name="onWrite"/> changed it.</exception>
+    public void AddOrUpdateAndProduce<TState>(int partition, global::Shop.StockUpdate document, TState state, Action<global::Shop.StockUpdate, global::Shop.Stock?, TState> onWrite)
+    {
+        var key = document.Key;
+        partition = Route(key, partition, document);
+        if (AddOrUpdate(document, state, onWrite))
+            Producer.Produce(Topic, partition, key, (global::Shop.Stock)document);
     }
 
     /// <summary>
@@ -275,7 +372,7 @@ public sealed partial class StockCache :
     public void Produce(global::Shop.Stock document) => Produce(PersistenceInfo.UnknownPartition, document);
 
     /// <summary>Produces a row to <paramref name="partition"/>, which is not checked, and leaves this cache as it is.</summary>
-    public void Produce(int partition, global::Shop.Stock document) => Producer.Produce(Topic, partition, document.Key, document);
+    public void Produce(int partition, global::Shop.Stock document) => Producer.Produce(Topic, partition, document.Key, Taken(document));
 
     /// <summary>
     /// Produces the deletion of <paramref name="key"/> and leaves this cache as it is. The consumer drops what its own
@@ -304,6 +401,15 @@ public sealed partial class StockCache :
 
     private global::Prague.Kafka.IO.KafkaCacheProducer Producer
         => _producer ?? throw new global::System.InvalidOperationException("StockCache has no producer: it is not registered as a cache that Kafka feeds.");
+
+    // The row remembers its partition, so that the next write of its key finds it.
+    private int Route((int, string) key, int partition, global::Shop.Stock document)
+    {
+        partition = PartitionOf(key, partition);
+        var origin = document.__PragueMetadata__;
+        ((IPragueMetadataSettable)document).SetPragueMetadata(origin.Timestamp, origin.Offset, partition);
+        return partition;
+    }
 
     private int PartitionOf((int, string) key, int requested)
     {

@@ -62,7 +62,7 @@ func parsed(t check.Type) bool {
 	return t.Kind == check.TypeScalar && scalars[t.Name] != "" && t.Name != "string" && t.Name != "raw"
 }
 
-func emitCache(s *check.Schema, d *check.Decl) string {
+func emitCache(s *check.Schema, d *check.Decl, ups updates) string {
 	var b strings.Builder
 	b.WriteString("#nullable enable\n\n")
 	// A cache writes no attribute of MessagePack's, only its row's types.
@@ -78,6 +78,7 @@ func emitCache(s *check.Schema, d *check.Decl) string {
 		"$Cache", cacheName(d),
 		"$Row", qualified(d),
 		"$Name", d.Name,
+		"$Update", ups.typeOf(d),
 		"$Key", keyType(d),
 		"$key", propertyName(d, d.Key),
 		"$Topic", or(d.Topic, "Cache."+d.Name),
@@ -152,31 +153,30 @@ $Indexes        DerivedIndexes<$Cache>.Apply(this);
     public IQueryParser<$Row> QueryParser { get; }
 `
 
-// The overloads that take an on-write callback are not written: the callback
-// edits the incoming row, which has no setters. The update types bring them
-// back.
+// Only an update has setters, so the callback of an on-write overload gets one.
+// Any row may be an update with open edits, so every write takes them first.
 const cacheWrites = `
     /// <summary>Stores a row under its key, as of now.</summary>
     public void AddOrUpdate($Row document)
-        => Cache.AddOrUpdate(document.$key, document, Now());
+        => Cache.AddOrUpdate(document.$key, Taken(document), Now());
 
     /// <summary>Stores a row under its key, as of <paramref name="timestamp"/> in Unix milliseconds.</summary>
     public void AddOrUpdate($Row document, long timestamp)
-        => Cache.AddOrUpdate(document.$key, document, timestamp);
+        => Cache.AddOrUpdate(document.$key, Taken(document), timestamp);
 
     /// <summary>
     /// Stores a row under its key, as of now, and gives the row it replaced. Returns false, and stores nothing, when
     /// the cache holds an equal row.
     /// </summary>
     public bool AddOrUpdate($Row document, out $Row? oldDocument)
-        => Cache.AddOrUpdate(document.$key, document, Now(), out oldDocument);
+        => Cache.AddOrUpdate(document.$key, Taken(document), Now(), out oldDocument);
 
     /// <summary>
     /// Stores a row under its key, as of <paramref name="timestamp"/> in Unix milliseconds, and gives the row it
     /// replaced. Returns false, and stores nothing, when the cache holds an equal row.
     /// </summary>
     public bool AddOrUpdate($Row document, long timestamp, out $Row? oldDocument)
-        => Cache.AddOrUpdate(document.$key, document, timestamp, out oldDocument);
+        => Cache.AddOrUpdate(document.$key, Taken(document), timestamp, out oldDocument);
 
     /// <summary>Removes the row under <paramref name="key"/>, as of now.</summary>
     public void Remove($Key key) => Cache.Remove(key, Now());
@@ -192,6 +192,61 @@ const cacheWrites = `
     /// it. Returns false when there is none.
     /// </summary>
     public bool Remove($Key key, long timestamp, [MaybeNullWhen(false)] out $Row value) => Cache.Remove(key, timestamp, out value);
+
+    /// <summary>
+    /// Stores a row under its key, as of now. If the cache holds no equal row, <paramref name="onWrite"/> gets the row
+    /// about to be stored, to edit it, and the row it replaces, or null for a new key. It runs at most once, under the
+    /// store's lock: it must not use the cache, and a new key or an exception stores nothing. Returns whether the row was
+    /// stored.
+    /// </summary>
+    /// <exception cref="global::System.InvalidOperationException"><paramref name="onWrite"/> changed the key.</exception>
+    public bool AddOrUpdate($Update document, Action<$Update, $Row?> onWrite)
+        => AddOrUpdate(document, Now(), onWrite, out _);
+
+    /// <summary>
+    /// Stores a row as of <paramref name="timestamp"/> in Unix milliseconds, and gives the row it replaced. <paramref
+    /// name="onWrite"/> edits it first, as in the overload without a timestamp.
+    /// </summary>
+    /// <exception cref="global::System.InvalidOperationException"><paramref name="onWrite"/> changed the key.</exception>
+    public bool AddOrUpdate($Update document, long timestamp, Action<$Update, $Row?> onWrite, out $Row? oldDocument)
+    {
+        ArgumentNullException.ThrowIfNull(onWrite);
+        return AddOrUpdate(document, timestamp, onWrite, static (next, current, call) => call(next, current), out oldDocument);
+    }
+
+    /// <summary>
+    /// Stores a row as of now. <paramref name="onWrite"/> edits it first, as in the overload without <paramref
+    /// name="state"/>, which it is given so that it need not capture anything.
+    /// </summary>
+    /// <exception cref="global::System.InvalidOperationException"><paramref name="onWrite"/> changed the key.</exception>
+    public bool AddOrUpdate<TState>($Update document, TState state, Action<$Update, $Row?, TState> onWrite)
+        => AddOrUpdate(document, Now(), state, onWrite, out _);
+
+    /// <summary>
+    /// Stores a row as of <paramref name="timestamp"/> in Unix milliseconds, and gives the row it replaced. <paramref
+    /// name="onWrite"/> edits it first, as in the overload without <paramref name="state"/>.
+    /// </summary>
+    /// <exception cref="global::System.InvalidOperationException"><paramref name="onWrite"/> changed the key.</exception>
+    public bool AddOrUpdate<TState>($Update document, long timestamp, TState state, Action<$Update, $Row?, TState> onWrite, out $Row? oldDocument)
+    {
+        ArgumentNullException.ThrowIfNull(onWrite);
+        var key = document.$key;
+        return Cache.AddOrUpdate(key, Taken(document), timestamp, (key, onWrite, state), static (next, current, call) =>
+        {
+            // The store hands back the object it was given.
+            var update = Unsafe.As<$Update>(next);
+            call.onWrite(update, current, call.state);
+            update.__TakeEdits();
+            if (!EqualityComparer<$Key>.Default.Equals(update.$key, call.key))
+                throw new InvalidOperationException("The onWrite callback changed the key of the $Name it was given. Nothing was stored.");
+        }, out oldDocument);
+    }
+
+    private static $Row Taken($Row document)
+    {
+        document.__TakeEdits();
+        return document;
+    }
 `
 
 const cacheInterfaceWrites = `

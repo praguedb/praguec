@@ -66,23 +66,24 @@ bytes.
   `[unique]`, range for `[index(range)]`); the other backends ignore indexes
   for now.
 - **cs-prague1** is the C# backend for Prague 1 and MessagePack 4, and will
-  replace **cs**. Its types need no source generator. It is incomplete: it
-  writes the rows, their equality and hash, the Kafka enricher, and a cache
-  class per keyed row with lookups, writes, queries and the `WithX` filters. A
-  view's `[index]` builds an index. A filter on any other member needs one that
+  replace **cs**. It writes everything itself: the rows, their equality and
+  hash, the Kafka enricher, and a cache class per keyed row with lookups,
+  writes, queries, the `WithX` filters and the `JoinWith` methods between
+  caches one `client` consumes. A `client` becomes `AddPrague<Name>Caches`, as
+  in **cs**, over Prague 1's `AddPragueCaches`. Neither Prague 1 nor
+  MessagePack 4 is released yet. Most filters and every join use an index that
   Prague.Codegen registers in the executable, and it does not do that for these
-  caches yet. Caches one `client` consumes get `JoinWith` methods for the
-  relations between them, whose indexes Prague.Codegen registers too. A cache
-  that a client produces, or that no client lists, writes to Kafka with
-  `AddOrUpdateAndProduce` and `RemoveAndProduce`. A `client` becomes
-  `AddPrague<Name>Caches`, as in **cs**, over Prague 1's `AddPragueCaches`. It
-  writes no update types yet, and it says so on stderr. Rows are immutable:
-  members are `init`, a list is a `PragueList<T>`, and `bytes` or an `[array]`
-  list is a `PragueArray<T>`. A project that compiles them turns off two
-  MessagePack warnings, `MsgPack007` for composite keys and `MsgPack111` for
-  views. A row with a `[default(...)]` on anything but a non-optional string
-  gets its own MessagePack formatter, because MessagePack's would lose the
-  default when a message lacks the member.
+  caches yet; a view's `[index]` builds its own. Rows are immutable: members
+  are `init`, a list is a `PragueList<T>`, and `bytes` or an `[array]` list is
+  a `PragueArray<T>`. A row that a client produces, or that no client lists,
+  also gets an `<Row>Update`, which has setters: `row.ToUpdate()` copies the
+  row, and `AddOrUpdate` or `AddOrUpdateAndProduce` stores the edited object.
+  Both take a callback that edits it just before it is stored, given the row it
+  replaces, which is how a service keeps a version. A project that compiles the
+  output turns off two MessagePack warnings, `MsgPack007` for composite keys
+  and `MsgPack111` for views. A row with a `[default(...)]` on anything but a
+  non-optional string gets its own MessagePack formatter, because MessagePack's
+  would lose the default when a message lacks the member.
 - **go** and **rust** write the consumer's decoders, against the `prague.go`
   and `prague` runtimes, plus `Keyed` for the caches those runtimes hold.
 - **`--emit plain` (rust)** writes the types and their wire only, against

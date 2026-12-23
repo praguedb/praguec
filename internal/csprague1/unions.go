@@ -14,27 +14,54 @@ var forcedWrites = map[string]string{
 	"uint8": "WriteForcedUInt8", "uint16": "WriteForcedUInt16", "uint32": "WriteForcedUInt32", "uint64": "WriteForcedUInt64",
 }
 
+// armType is the payload type of an arm. Only the arm the kind names holds a
+// payload, so a class or string arm is null in the others.
+func armType(a *check.UnionArm) check.Type {
+	t := *a.Type
+	if isString(t) || t.Kind == check.TypeDecl && isClass(t.Decl) {
+		t.Optional = true
+	}
+	return t
+}
+
+// unionValues are what a union holds: its kind, a payload per arm, and Raw.
+func unionValues(d *check.Decl) []stored {
+	disc := d.Discriminant.Name
+	out := []stored{{name: "Kind", read: disc, typ: check.Type{Kind: check.TypeDecl, Name: disc, Decl: d.Discriminant}}}
+	for _, a := range d.Arms {
+		if a.Type != nil {
+			t := armType(a)
+			out = append(out, stored{name: keepName(check.KeepCase(d.Discriminant.Annotations), a.Name), read: typeName(t), typ: t, array: isBytes(t), doc: a.Doc})
+		}
+	}
+	return append(out, stored{name: "Raw", read: "global::System.ReadOnlyMemory<byte>", typ: check.Type{Kind: check.TypeScalar, Name: "raw"},
+		doc: "The payload of an arm this schema gives no type, as written."})
+}
+
 // writeUnion writes a class with the kind, a property per payload and Raw, which
 // keeps the payload of a kind this schema does not know.
-func writeUnion(b *strings.Builder, d *check.Decl) {
+func writeUnion(b *strings.Builder, d *check.Decl, update string) {
 	disc := d.Discriminant.Name
 	arm := func(a *check.UnionArm) string {
 		return keepName(check.KeepCase(d.Discriminant.Annotations), a.Name)
 	}
-	// Only the arm the kind names holds a payload, so a class or string arm is
-	// null in the others.
-	armType := func(a *check.UnionArm) string {
-		t := *a.Type
-		if isString(t) || t.Kind == check.TypeDecl && isClass(t.Decl) {
-			t.Optional = true
+	// An update writes a field of each property.
+	sealed := "sealed "
+	property := func(name, typ string) {
+		fmt.Fprintf(b, "    public %s %s { get; init; }\n", typ, name)
+	}
+	if update != "" {
+		sealed = ""
+		property = func(name, typ string) {
+			field := backingField(name)
+			fmt.Fprintf(b, "    public %s %s { get => %s; init => %s = value; }\n\n    private protected %s %s;\n", typ, name, field, field, typ, field)
 		}
-		return typeName(t)
 	}
 
 	writeDoc(b, "", d.Doc)
 	writeAnnotations(b, "", d.Annotations)
-	fmt.Fprintf(b, "[MessagePackFormatter(typeof(%[1]sFormatter<,>))]\npublic sealed partial class %[1]s : %[2]sICacheEquatable<%[1]s>\n{\n", d.Name, coreNS)
-	fmt.Fprintf(b, "    public %s Kind { get; init; }\n", disc)
+	fmt.Fprintf(b, "[MessagePackFormatter(typeof(%[1]sFormatter<,>))]\npublic %[3]spartial class %[1]s : %[2]sICacheEquatable<%[1]s>\n{\n", d.Name, coreNS, sealed)
+	property("Kind", disc)
 
 	c := &comparison{deep: "forceDeep"}
 	equal := []string{"Kind == other.Kind"}
@@ -50,7 +77,7 @@ func writeUnion(b *strings.Builder, d *check.Decl) {
 		}
 		b.WriteString("\n")
 		writeDoc(b, "    ", a.Doc)
-		fmt.Fprintf(b, "    public %s %s { get; init; }\n", armType(a), arm(a))
+		property(arm(a), typeName(armType(a)))
 		if isRaw(a) {
 			raw(arm(a))
 			continue
@@ -60,21 +87,23 @@ func writeUnion(b *strings.Builder, d *check.Decl) {
 	}
 	raw("Raw")
 	b.WriteString("\n    /// <summary>The payload of an arm this schema gives no type, as written.</summary>\n")
-	b.WriteString("    public global::System.ReadOnlyMemory<byte> Raw { get; init; }\n")
+	property("Raw", "global::System.ReadOnlyMemory<byte>")
+	if update != "" {
+		writeUpdatable(b, d.Name, update, unionValues(d), false)
+	}
 	writeCacheEquatable(b, d.Name, strings.Join(equal, "\n            && "), hashes.String())
 	b.WriteString(c.helpers.String())
 	b.WriteString("}\n\n")
-	writeUnionFormatter(b, d, armType)
+	writeUnionFormatter(b, d)
 }
 
 // isRaw is an arm whose payload is kept undecoded.
 func isRaw(a *check.UnionArm) bool { return a.Type != nil && a.Type.Name == "raw" }
 
 // writeUnionFormatter writes d's MessagePack 4 formatter, which reads and
-// writes [kind, payload]. armType is a payload's type as the union's property
-// declares it; the value is built in one initializer, so the properties may be
+// writes [kind, payload]. The value is built in one initializer, so the properties may be
 // init-only.
-func writeUnionFormatter(b *strings.Builder, d *check.Decl, armType func(*check.UnionArm) string) {
+func writeUnionFormatter(b *strings.Builder, d *check.Decl) {
 	disc := d.Discriminant.Name
 	arm := func(a *check.UnionArm) string {
 		return keepName(check.KeepCase(d.Discriminant.Annotations), a.Name)
@@ -85,14 +114,14 @@ func writeUnionFormatter(b *strings.Builder, d *check.Decl, armType func(*check.
 	fmt.Fprintf(b, "    private %s _kind = null!;\n", formatter(disc))
 	for _, a := range d.Arms {
 		if a.Type != nil && !isRaw(a) {
-			fmt.Fprintf(b, "    private %s _arm%s = null!;\n", formatter(armType(a)), arm(a))
+			fmt.Fprintf(b, "    private %s _arm%s = null!;\n", formatter(typeName(armType(a))), arm(a))
 		}
 	}
 	b.WriteString("\n    /// <inheritdoc/>\n    public void Initialize(MessagePackFormatterResolver resolver)\n    {\n")
 	fmt.Fprintf(b, "        _kind = resolver.GetFormatter<TWriteBuffer, TReadBuffer, %s>();\n", disc)
 	for _, a := range d.Arms {
 		if a.Type != nil && !isRaw(a) {
-			fmt.Fprintf(b, "        _arm%s = resolver.GetFormatter<TWriteBuffer, TReadBuffer, %s>();\n", arm(a), armType(a))
+			fmt.Fprintf(b, "        _arm%s = resolver.GetFormatter<TWriteBuffer, TReadBuffer, %s>();\n", arm(a), typeName(armType(a)))
 		}
 	}
 	fmt.Fprintf(b, `    }
@@ -168,7 +197,7 @@ func writeUnionFormatter(b *strings.Builder, d *check.Decl, armType func(*check.
 		case isRaw(a):
 			fmt.Fprintf(b, "                value = new %s { Kind = kind, %s = buffer.ReadRaw().ToArray() };\n", d.Name, arm(a))
 		default:
-			fmt.Fprintf(b, "                %[1]s payload%[2]s = default;\n                _arm%[2]s.Deserialize(ref buffer, ref state, ref payload%[2]s);\n                value = new %[3]s { Kind = kind, %[2]s = payload%[2]s };\n", armType(a), arm(a), d.Name)
+			fmt.Fprintf(b, "                %[1]s payload%[2]s = default;\n                _arm%[2]s.Deserialize(ref buffer, ref state, ref payload%[2]s);\n                value = new %[3]s { Kind = kind, %[2]s = payload%[2]s };\n", typeName(armType(a)), arm(a), d.Name)
 		}
 		b.WriteString("                break;\n")
 	}

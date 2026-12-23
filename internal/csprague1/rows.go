@@ -7,8 +7,8 @@
 //
 // It writes immutable rows, their equality and hash, the persistence metadata
 // and the Kafka enricher; a cache class per keyed row, with its indexes, WithX
-// filters, joins and Kafka half; and a registration class per client. Update
-// types are not written yet.
+// filters, joins and Kafka half; an update class per row a service can write;
+// and a registration class per client.
 //
 // The text targets the runtime that has Prague.Primitives, and MessagePack 4.
 package csprague1
@@ -48,14 +48,18 @@ type Unit struct {
 // own order, and one more after a cached row for its cache class. An extern is
 // written by hand, and a client that only produces registers no cache.
 func Emit(s *check.Schema) []Unit {
+	ups := updatesOf(s)
 	var units []Unit
 	for _, f := range s.Files {
 		for _, d := range f.Decls {
 			if d.Kind != check.DeclExtern {
-				units = append(units, Unit{Decl: d, Namespace: f.Namespace, TypeName: d.Name, Source: emitDecl(d)})
+				units = append(units, Unit{Decl: d, Namespace: f.Namespace, TypeName: d.Name, Source: emitDecl(d, ups)})
+			}
+			if ups[d] != "" {
+				units = append(units, Unit{Decl: d, Namespace: f.Namespace, TypeName: ups[d], Source: ups.emit(d)})
 			}
 			if isCache(d) {
-				units = append(units, Unit{Decl: d, Namespace: f.Namespace, TypeName: cacheName(d), Source: emitCache(s, d)})
+				units = append(units, Unit{Decl: d, Namespace: f.Namespace, TypeName: cacheName(d), Source: emitCache(s, d, ups)})
 			}
 		}
 		for _, cl := range f.Clients {
@@ -67,7 +71,7 @@ func Emit(s *check.Schema) []Unit {
 	return units
 }
 
-func emitDecl(d *check.Decl) string {
+func emitDecl(d *check.Decl, ups updates) string {
 	var b strings.Builder
 	b.WriteString("#nullable enable\n\n")
 	for _, u := range usings(d) {
@@ -81,9 +85,9 @@ func emitDecl(d *check.Decl) string {
 	case check.DeclEnum:
 		writeEnum(&b, d)
 	case check.DeclUnion:
-		writeUnion(&b, d)
+		writeUnion(&b, d, ups[d])
 	default:
-		writeRow(&b, d)
+		writeRow(&b, d, ups[d])
 	}
 	return b.String()
 }
@@ -129,10 +133,13 @@ func enriched(m *check.Member) bool { return m.Header != nil || m.FromTimestamp 
 func propertyName(d *check.Decl, m *check.Member) string { return keepName(keepOf(d, m), m.Name) }
 
 func backingField(property string) string {
+	property = strings.TrimPrefix(property, "@")
 	return "_" + strings.ToLower(property[:1]) + property[1:]
 }
 
-func writeRow(b *strings.Builder, d *check.Decl) {
+// writeRow writes d's class or struct. update is the class that edits it, ""
+// where nothing writes it.
+func writeRow(b *strings.Builder, d *check.Decl, update string) {
 	writeDoc(b, "", d.Doc)
 	b.WriteString("[MessagePackObject]\n")
 	if ownFormatter(d) {
@@ -143,7 +150,11 @@ func writeRow(b *strings.Builder, d *check.Decl) {
 	writeAnnotations(b, "", slices.DeleteFunc(slices.Clone(d.Annotations), func(a *syntax.Annotation) bool {
 		return isDataCache(a.Text)
 	}))
-	b.WriteString(modifiers(d) + " " + d.Name)
+	head := modifiers(d)
+	if update != "" {
+		head = strings.Replace(head, "sealed ", "", 1)
+	}
+	b.WriteString(head + " " + d.Name)
 	switch {
 	case emitsStruct(d):
 		fmt.Fprintf(b, " : global::System.IEquatable<%s>", d.Name)
@@ -159,7 +170,10 @@ func writeRow(b *strings.Builder, d *check.Decl) {
 		if i > 0 || consts {
 			b.WriteString("\n")
 		}
-		writeMember(b, d, m)
+		writeMember(b, d, m, update != "")
+	}
+	if update != "" {
+		writeUpdatable(b, d.Name, update, storedOf(d), isCache(d))
 	}
 	if emitsStruct(d) {
 		if readonlyStruct(d) {
@@ -179,7 +193,7 @@ func writeRow(b *strings.Builder, d *check.Decl) {
 	}
 }
 
-func writeMember(b *strings.Builder, d *check.Decl, m *check.Member) {
+func writeMember(b *strings.Builder, d *check.Decl, m *check.Member, updated bool) {
 	switch m.Kind {
 	case check.MemberAlias:
 		writeDoc(b, "    ", m.Doc)
@@ -188,7 +202,7 @@ func writeMember(b *strings.Builder, d *check.Decl, m *check.Member) {
 		writeDoc(b, "    ", m.Doc)
 		writeCompositeKey(b, d, m)
 	default:
-		writeField(b, d, m)
+		writeField(b, d, m, updated)
 	}
 }
 
@@ -201,17 +215,22 @@ func writeUnique(b *strings.Builder, d *check.Decl, m *check.Member) {
 	}
 }
 
-func writeField(b *strings.Builder, d *check.Decl, m *check.Member) {
+func writeField(b *strings.Builder, d *check.Decl, m *check.Member, updated bool) {
 	name, typ := propertyName(d, m), fieldType(m)
 	start := defaultOf(m)
 	if start == "" {
 		start = initializer(d, m.Type)
 	}
 	// The enricher runs after the row is built, where an init accessor cannot
-	// be called, so an enriched member has a field of its own too.
-	field := !emitsStruct(d) && (nullMeansDefault(m) || enriched(m))
+	// be called, so an enriched member has a field of its own too. An update
+	// writes every field of its row.
+	field := !emitsStruct(d) && (updated || nullMeansDefault(m) || enriched(m))
+	access := "private"
+	if updated {
+		access = "private protected"
+	}
 	if field {
-		fmt.Fprintf(b, "    private %s %s", typ, backingField(name))
+		fmt.Fprintf(b, "    %s %s %s", access, typ, backingField(name))
 		if start != "" {
 			b.WriteString(" = " + start)
 		}

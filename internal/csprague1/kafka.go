@@ -192,8 +192,7 @@ const cacheNoProduce = `
     static void global::Prague.Kafka.IKafkaProducerConfigurable<$Cache>.ConfigureProducer($Cache cache, global::Prague.Kafka.IO.KafkaCacheProducer producer) { }
 `
 
-// cacheProduce is how a service writes rows to the topic. The overloads that
-// take an on-write callback come with the update types.
+// cacheProduce is how a service writes rows to the topic.
 //
 // The partition is resolved before the store is written: a key stays on the
 // partition its row is stored on, and a call that asks for another throws and
@@ -235,11 +234,53 @@ const cacheProduce = `
     public void AddOrUpdateAndProduce(int partition, $Row document, bool force)
     {
         var key = document.$key;
-        partition = PartitionOf(key, partition);
-        var origin = document.__PragueMetadata__;
-        ((IPragueMetadataSettable)document).SetPragueMetadata(origin.Timestamp, origin.Offset, partition);
-        if (Cache.AddOrUpdate(key, document) || force)
+        partition = Route(key, partition, document);
+        if (Cache.AddOrUpdate(key, Taken(document)) || force)
             Producer.Produce(Topic, partition, key, document);
+    }
+
+    /// <summary>
+    /// Stores a row as of now, and produces it when the cache did not hold an equal one. <paramref name="onWrite"/> edits
+    /// it first, as in AddOrUpdate, and the message carries the edit.
+    /// </summary>
+    /// <exception cref="global::System.InvalidOperationException"><paramref name="onWrite"/> changed the key.</exception>
+    public void AddOrUpdateAndProduce($Update document, Action<$Update, $Row?> onWrite)
+        => AddOrUpdateAndProduce(PersistenceInfo.UnknownPartition, document, onWrite);
+
+    /// <summary>
+    /// Stores a row as of now, and produces it to <paramref name="partition"/> when the cache did not hold an equal one.
+    /// <paramref name="onWrite"/> edits it first, as in AddOrUpdate, and the message carries the edit.
+    /// </summary>
+    /// <exception cref="global::System.ArgumentOutOfRangeException">The topic has no such partition.</exception>
+    /// <exception cref="global::System.InvalidOperationException">The key is stored on another partition, or <paramref name="onWrite"/> changed it.</exception>
+    public void AddOrUpdateAndProduce(int partition, $Update document, Action<$Update, $Row?> onWrite)
+    {
+        var key = document.$key;
+        partition = Route(key, partition, document);
+        if (AddOrUpdate(document, onWrite))
+            Producer.Produce(Topic, partition, key, ($Row)document);
+    }
+
+    /// <summary>
+    /// Stores a row as of now, and produces it when the cache did not hold an equal one. <paramref name="onWrite"/> edits
+    /// it first, given <paramref name="state"/> so that it need not capture anything.
+    /// </summary>
+    /// <exception cref="global::System.InvalidOperationException"><paramref name="onWrite"/> changed the key.</exception>
+    public void AddOrUpdateAndProduce<TState>($Update document, TState state, Action<$Update, $Row?, TState> onWrite)
+        => AddOrUpdateAndProduce(PersistenceInfo.UnknownPartition, document, state, onWrite);
+
+    /// <summary>
+    /// Stores a row as of now, and produces it to <paramref name="partition"/> when the cache did not hold an equal one.
+    /// <paramref name="onWrite"/> edits it first, given <paramref name="state"/> so that it need not capture anything.
+    /// </summary>
+    /// <exception cref="global::System.ArgumentOutOfRangeException">The topic has no such partition.</exception>
+    /// <exception cref="global::System.InvalidOperationException">The key is stored on another partition, or <paramref name="onWrite"/> changed it.</exception>
+    public void AddOrUpdateAndProduce<TState>(int partition, $Update document, TState state, Action<$Update, $Row?, TState> onWrite)
+    {
+        var key = document.$key;
+        partition = Route(key, partition, document);
+        if (AddOrUpdate(document, state, onWrite))
+            Producer.Produce(Topic, partition, key, ($Row)document);
     }
 
     /// <summary>
@@ -269,7 +310,7 @@ const cacheProduce = `
     public void Produce($Row document) => Produce(PersistenceInfo.UnknownPartition, document);
 
     /// <summary>Produces a row to <paramref name="partition"/>, which is not checked, and leaves this cache as it is.</summary>
-    public void Produce(int partition, $Row document) => Producer.Produce(Topic, partition, document.$key, document);
+    public void Produce(int partition, $Row document) => Producer.Produce(Topic, partition, document.$key, Taken(document));
 
     /// <summary>
     /// Produces the deletion of <paramref name="key"/> and leaves this cache as it is. The consumer drops what its own
@@ -298,6 +339,15 @@ const cacheProduce = `
 
     private global::Prague.Kafka.IO.KafkaCacheProducer Producer
         => _producer ?? throw new global::System.InvalidOperationException("$Cache has no producer: it is not registered as a cache that Kafka feeds.");
+
+    // The row remembers its partition, so that the next write of its key finds it.
+    private int Route($Key key, int partition, $Row document)
+    {
+        partition = PartitionOf(key, partition);
+        var origin = document.__PragueMetadata__;
+        ((IPragueMetadataSettable)document).SetPragueMetadata(origin.Timestamp, origin.Offset, partition);
+        return partition;
+    }
 
     private int PartitionOf($Key key, int requested)
     {

@@ -6,24 +6,66 @@ using Prague.Core;
 namespace Shop;
 
 [MessagePackFormatter(typeof(PaymentFormatter<,>))]
-public sealed partial class Payment : global::Prague.Core.ICacheEquatable<Payment>
+public partial class Payment : global::Prague.Core.ICacheEquatable<Payment>
 {
-    public PaymentKind Kind { get; init; }
+    public PaymentKind Kind { get => _kind; init => _kind = value; }
 
-    public Card? Card { get; init; }
+    private protected PaymentKind _kind;
 
-    public long Cents { get; init; }
+    public Card? Card { get => _card; init => _card = value; }
 
-    public ReadOnlyMemory<byte> Blob { get; init; }
+    private protected Card? _card;
 
-    public string? Note { get; init; }
+    public long Cents { get => _cents; init => _cents = value; }
 
-    public PragueList<string> Tags { get; init; }
+    private protected long _cents;
 
-    public int? Maybe { get; init; }
+    public ReadOnlyMemory<byte> Blob { get => _blob; init => _blob = value; }
+
+    private protected ReadOnlyMemory<byte> _blob;
+
+    public string? Note { get => _note; init => _note = value; }
+
+    private protected string? _note;
+
+    public PragueList<string> Tags { get => _tags; init => _tags = value; }
+
+    private protected PragueList<string> _tags;
+
+    public int? Maybe { get => _maybe; init => _maybe = value; }
+
+    private protected int? _maybe;
 
     /// <summary>The payload of an arm this schema gives no type, as written.</summary>
-    public global::System.ReadOnlyMemory<byte> Raw { get; init; }
+    public global::System.ReadOnlyMemory<byte> Raw { get => _raw; init => _raw = value; }
+
+    private protected global::System.ReadOnlyMemory<byte> _raw;
+
+    /// <summary>Creates a row to fill in an initializer.</summary>
+    public Payment() { }
+
+    private protected Payment(Payment row)
+    {
+        _kind = row._kind;
+        _card = row._card;
+        _cents = row._cents;
+        _blob = row._blob;
+        _note = row._note;
+        _tags = row._tags;
+        _maybe = row._maybe;
+        _raw = row._raw;
+    }
+
+    /// <summary>A copy of this row to edit and write. A nested row or a list is copied when the edit first reads it.</summary>
+    public PaymentUpdate ToUpdate()
+    {
+        __TakeEdits();
+        return new(this);
+    }
+
+    /// <summary>For the cache, before a write: moves the lists and nested rows an update has opened into the row.</summary>
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    public virtual void __TakeEdits() { }
 
     /// <summary>Whether <paramref name="other"/> holds the same values, compared at every depth.</summary>
     public bool CacheEquals(Payment? other) => CacheEquals(other, false);

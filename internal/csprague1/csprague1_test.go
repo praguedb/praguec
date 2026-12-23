@@ -97,7 +97,7 @@ table T [cs: Prague.Core.DataCache("Orders")] [cs: Serializable] {
 			t.Errorf("%s carries a DataCache attribute:\n%s", u.TypeName, u.Source)
 		}
 	}
-	if len(units) != 2 || !strings.Contains(units[0].Source, "[Serializable]") {
+	if len(units) != 3 || !strings.Contains(units[0].Source, "[Serializable]") {
 		t.Errorf("another annotation is not copied:\n%v", units)
 	}
 }
@@ -110,7 +110,7 @@ func TestCacheNames(t *testing.T) {
 		`[cs: DataCacheIgnoreEquality("x")]`:                               "TCache",
 	} {
 		units := Emit(schemaOf(t, "a.prague", "revision 1;\nnamespace A;\ntable T "+text+" {\n  key int64 id = 1;\n}\n"))
-		if len(units) != 2 || units[1].TypeName != want || !strings.Contains(units[1].Source, "class "+want+" :") {
+		if len(units) != 3 || units[2].TypeName != want || !strings.Contains(units[2].Source, "class "+want+" :") {
 			t.Errorf("%s: wrote %v, want %s", text, units, want)
 		}
 	}
@@ -151,6 +151,54 @@ client Reader {
 	}
 	if len(want) != 0 {
 		t.Errorf("not written: %v", want)
+	}
+}
+
+// A row a service writes, and every class it reaches, has an update class and
+// is not sealed. The name steps aside for one the schema uses.
+func TestWhichRowsHaveUpdates(t *testing.T) {
+	units := Emit(schemaOf(t, "a.prague", `revision 1;
+namespace A;
+enum Kind : uint8 { NONE = 0; TEXT = 1; }
+record Text { string body = 1; }
+record Deep { string body = 1; }
+record Item { Deep deep = 1; }
+record Lonely { string body = 1; }
+record WrittenUpdate { int32 a = 1; }
+struct Point { int32 x = 1; }
+union Body of Kind { NONE; TEXT Text; }
+table Read [topic("read")] {
+  key int64 id = 1;
+  Lonely lonely = 2;
+}
+table Written [topic("written")] {
+  key int64 id = 1;
+  Point point = 2;
+  Body body = 3;
+  list<list<Item>> items = 4;
+}
+client Service {
+  consume Read;
+  consume, produce Written;
+}
+`))
+	want := []string{"BodyUpdate", "DeepUpdate", "ItemUpdate", "TextUpdate", "WrittenUpdateModel"}
+	var got []string
+	for _, u := range units {
+		if u.Decl == nil {
+			continue
+		}
+		if u.TypeName != u.Decl.Name && strings.Contains(u.TypeName, "Update") {
+			got = append(got, u.TypeName)
+		}
+		edited := slices.ContainsFunc(want, func(name string) bool { return strings.HasPrefix(name, u.TypeName+"Update") })
+		if u.TypeName == u.Decl.Name && u.TypeName != "Kind" && u.TypeName != "Point" && strings.Contains(u.Source, "public sealed partial class "+u.TypeName+" ") == edited {
+			t.Errorf("%s: sealed is %v", u.TypeName, edited)
+		}
+	}
+	slices.Sort(got)
+	if !slices.Equal(got, want) {
+		t.Errorf("updates are %v, want %v", got, want)
 	}
 }
 
@@ -284,7 +332,7 @@ func TestAgainstTheRuntime(t *testing.T) {
 	for _, name := range []string{"Filters", "Joins", "Produce"} {
 		text := readFixture(t, filepath.Join("runtime", name+".template"))
 		for _, namespace := range []string{"Legacy", "Fresh"} {
-			write(namespace, name, strings.ReplaceAll(text, "NAMESPACE", namespace))
+			write(namespace, name, strings.NewReplacer("NAMESPACE", namespace, "EDITED", map[string]string{"Fresh": "Update"}[namespace]).Replace(text))
 		}
 	}
 	for _, u := range Emit(views) {

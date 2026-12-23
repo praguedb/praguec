@@ -6,12 +6,31 @@ using Prague.Core;
 namespace Shop;
 
 [MessagePackObject]
-public sealed partial class Card : global::Prague.Core.ICacheEquatable<Card>
+public partial class Card : global::Prague.Core.ICacheEquatable<Card>
 {
-    private string _last4 = "";
+    private protected string _last4 = "";
 
     [Key(0)]
     public string Last4 { get => _last4; init => _last4 = value ?? ""; }
+
+    /// <summary>Creates a row to fill in an initializer.</summary>
+    public Card() { }
+
+    private protected Card(Card row)
+    {
+        _last4 = row._last4;
+    }
+
+    /// <summary>A copy of this row to edit and write. A nested row or a list is copied when the edit first reads it.</summary>
+    public CardUpdate ToUpdate()
+    {
+        __TakeEdits();
+        return new(this);
+    }
+
+    /// <summary>For the cache, before a write: moves the lists and nested rows an update has opened into the row.</summary>
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    public virtual void __TakeEdits() { }
 
     /// <summary>Whether <paramref name="other"/> holds the same values, compared at every depth.</summary>
     public bool CacheEquals(Card? other) => CacheEquals(other, false);

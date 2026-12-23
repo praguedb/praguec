@@ -6,7 +6,7 @@ using Prague.Core;
 namespace Shop;
 
 [MessagePackObject]
-public sealed partial class Stock :
+public partial class Stock :
     global::Prague.Core.IDataCacheItem<(int, string), Stock>,
     global::Prague.Core.ICacheEquatable<Stock>,
     global::Prague.Kafka.IEnrichable<Stock>
@@ -14,16 +14,42 @@ public sealed partial class Stock :
     [Key(0)]
     public (int Shop, string Sku) Key => (Shop, Sku);
 
-    [Key(1)]
-    public int Shop { get; init; }
+    private protected int _shop;
 
-    private string _sku = "";
+    [Key(1)]
+    public int Shop { get => _shop; init => _shop = value; }
+
+    private protected string _sku = "";
 
     [Key(2)]
     public string Sku { get => _sku; init => _sku = value ?? ""; }
 
+    private protected int _left;
+
     [Key(3)]
-    public int Left { get; init; }
+    public int Left { get => _left; init => _left = value; }
+
+    /// <summary>Creates a row to fill in an initializer.</summary>
+    public Stock() { }
+
+    private protected Stock(Stock row)
+    {
+        _shop = row._shop;
+        _sku = row._sku;
+        _left = row._left;
+        __pragueMetadata__ = row.__pragueMetadata__;
+    }
+
+    /// <summary>A copy of this row to edit and write. A nested row or a list is copied when the edit first reads it.</summary>
+    public StockUpdate ToUpdate()
+    {
+        __TakeEdits();
+        return new(this);
+    }
+
+    /// <summary>For the cache, before a write: moves the lists and nested rows an update has opened into the row.</summary>
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    public virtual void __TakeEdits() { }
 
     /// <summary>Whether <paramref name="other"/> holds the same values, compared at every depth.</summary>
     public bool CacheEquals(Stock? other) => CacheEquals(other, false);

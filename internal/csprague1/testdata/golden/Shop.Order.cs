@@ -7,7 +7,7 @@ namespace Shop;
 
 /// <summary>An order, as the shop writes it.</summary>
 [MessagePackObject]
-public sealed partial class Order :
+public partial class Order :
     global::Prague.Core.IDataCacheItem<long, Order>,
     global::Prague.Core.ICacheEquatable<Order>,
     global::Prague.Kafka.IEnrichable<Order>
@@ -36,158 +36,264 @@ public sealed partial class Order :
     /// <summary>The Kafka header <see cref="Stage">Stage</see> is read from.</summary>
     public const string StageHeader = "x-stage";
 
-    [Key(0)]
-    public long Id { get; init; }
+    private protected long _id;
 
-    private string _name = "";
+    [Key(0)]
+    public long Id { get => _id; init => _id = value; }
+
+    private protected string _name = "";
 
     [Key(1)]
     public string Name { get => _name; init => _name = value ?? ""; }
 
-    [Key(2)]
-    public string? Note { get; init; }
+    private protected string? _note;
 
-    private string _currency = "EUR";
+    [Key(2)]
+    public string? Note { get => _note; init => _note = value; }
+
+    private protected string _currency = "EUR";
 
     [Key(3)]
     public string Currency { get => _currency; init => _currency = value ?? "EUR"; }
 
+    private protected int _priority;
+
     [Key(4)]
-    public int Priority { get; init; }
+    public int Priority { get => _priority; init => _priority = value; }
+
+    private protected Status _status;
 
     [Key(5)]
-    public Status Status { get; init; }
+    public Status Status { get => _status; init => _status = value; }
+
+    private protected Status? _previous;
 
     [Key(6)]
-    public Status? Previous { get; init; }
+    public Status? Previous { get => _previous; init => _previous = value; }
+
+    private protected double _weight;
 
     [Key(7)]
-    public double Weight { get; init; }
+    public double Weight { get => _weight; init => _weight = value; }
+
+    private protected double? _discount;
 
     [Key(8)]
-    public double? Discount { get; init; }
+    public double? Discount { get => _discount; init => _discount = value; }
+
+    private protected Guid _reference;
 
     [Key(9)]
-    public Guid Reference { get; init; }
+    public Guid Reference { get => _reference; init => _reference = value; }
+
+    private protected DateTime _placed;
 
     [Key(10)]
-    public DateTime Placed { get; init; }
+    public DateTime Placed { get => _placed; init => _placed = value; }
+
+    private protected PragueArray<byte> _signature;
 
     [Key(11)]
-    public PragueArray<byte> Signature { get; init; }
+    public PragueArray<byte> Signature { get => _signature; init => _signature = value; }
+
+    private protected PragueArray<byte>? _thumbnail;
 
     [Key(12)]
-    public PragueArray<byte>? Thumbnail { get; init; }
+    public PragueArray<byte>? Thumbnail { get => _thumbnail; init => _thumbnail = value; }
+
+    private protected PragueList<Line> _lines;
 
     [Key(13)]
-    public PragueList<Line> Lines { get; init; }
+    public PragueList<Line> Lines { get => _lines; init => _lines = value; }
+
+    private protected PragueList<Line>? _returned;
 
     [Key(14)]
-    public PragueList<Line>? Returned { get; init; }
+    public PragueList<Line>? Returned { get => _returned; init => _returned = value; }
+
+    private protected PragueList<int> _codes;
 
     [Key(15)]
-    public PragueList<int> Codes { get; init; }
+    public PragueList<int> Codes { get => _codes; init => _codes = value; }
+
+    private protected PragueList<Status> _history;
 
     [Key(16)]
-    public PragueList<Status> History { get; init; }
+    public PragueList<Status> History { get => _history; init => _history = value; }
+
+    private protected PragueList<PragueList<Line>> _groups;
 
     [Key(17)]
-    public PragueList<PragueList<Line>> Groups { get; init; }
+    public PragueList<PragueList<Line>> Groups { get => _groups; init => _groups = value; }
+
+    private protected PragueList<PragueArray<byte>> _parts;
 
     [Key(18)]
-    public PragueList<PragueArray<byte>> Parts { get; init; }
+    public PragueList<PragueArray<byte>> Parts { get => _parts; init => _parts = value; }
 
-    private Line _gift = new();
+    private protected Line _gift = new();
 
     [Key(19)]
     public Line Gift { get => _gift; init => _gift = value ?? new(); }
 
+    private protected Line? _extra;
+
     [Key(20)]
-    public Line? Extra { get; init; }
+    public Line? Extra { get => _extra; init => _extra = value; }
+
+    private protected Money _total;
 
     [Key(21)]
-    public Money Total { get; init; }
+    public Money Total { get => _total; init => _total = value; }
+
+    private protected Money? _tip;
 
     [Key(22)]
-    public Money? Tip { get; init; }
+    public Money? Tip { get => _tip; init => _tip = value; }
+
+    private protected Box _box;
 
     [Key(23)]
-    public Box Box { get; init; }
+    public Box Box { get => _box; init => _box = value; }
 
-    private Payment _payment = new();
+    private protected Payment _payment = new();
 
     [Key(24)]
     public Payment Payment { get => _payment; init => _payment = value ?? new(); }
 
+    private protected Payment? _refund;
+
     [Key(25)]
-    public Payment? Refund { get; init; }
+    public Payment? Refund { get => _refund; init => _refund = value; }
+
+    private protected PragueArray<double> _weights;
 
     [Key(26)]
-    public PragueArray<double> Weights { get; init; }
+    public PragueArray<double> Weights { get => _weights; init => _weights = value; }
+
+    private protected Guid _rawId;
 
     [Key(27)]
     [MessagePackFormatter(typeof(global::MessagePack.Formatters.DotNetOptimizedGuidFormatter<,>))]
-    public Guid RawId { get; init; }
+    public Guid RawId { get => _rawId; init => _rawId = value; }
 
-    private string _token = "";
+    private protected string _token = "";
 
     [Key(28)]
     [MessagePackFormatter(typeof(global::Prague.Kafka.SerDe.PragueStringFormatter<,>))]
     public string Token { get => _token; init => _token = value ?? ""; }
 
-    private string _ignored = "";
+    private protected string _ignored = "";
 
     [Key(29)]
     [DataCacheIgnoreEquality]
     public string Ignored { get => _ignored; init => _ignored = value ?? ""; }
 
-    private Geo _place = new();
+    private protected Geo _place = new();
 
     [Key(30)]
     public Geo Place { get => _place; init => _place = value ?? new(); }
 
-    private Region _regionCode;
+    private protected Region _regionCode;
 
     [Key(31)]
     public Region RegionCode { get => _regionCode; init => _regionCode = value; }
 
-    private string _region = "";
+    private protected string _region = "";
 
     [IgnoreMember]
     public string Region { get => _region; init => _region = value ?? ""; }
 
-    private string? _tenant;
+    private protected string? _tenant;
 
     [IgnoreMember]
     public string? Tenant { get => _tenant; init => _tenant = value; }
 
-    private int _tier;
+    private protected int _tier;
 
     [IgnoreMember]
     public int Tier { get => _tier; init => _tier = value; }
 
-    private long? _trace;
+    private protected long? _trace;
 
     [IgnoreMember]
     public long? Trace { get => _trace; init => _trace = value; }
 
-    private Guid? _request;
+    private protected Guid? _request;
 
     [IgnoreMember]
     public Guid? Request { get => _request; init => _request = value; }
 
-    private Status? _stage;
+    private protected Status? _stage;
 
     [IgnoreMember]
     public Status? Stage { get => _stage; init => _stage = value; }
 
-    private long _writtenAt;
+    private protected long _writtenAt;
 
     [IgnoreMember]
     public long WrittenAt { get => _writtenAt; init => _writtenAt = value; }
 
     [IgnoreMember]
     public long OrderId { get => Id; init => Id = value; }
+
+    /// <summary>Creates a row to fill in an initializer.</summary>
+    public Order() { }
+
+    private protected Order(Order row)
+    {
+        _id = row._id;
+        _name = row._name;
+        _note = row._note;
+        _currency = row._currency;
+        _priority = row._priority;
+        _status = row._status;
+        _previous = row._previous;
+        _weight = row._weight;
+        _discount = row._discount;
+        _reference = row._reference;
+        _placed = row._placed;
+        _signature = row._signature;
+        _thumbnail = row._thumbnail;
+        _lines = row._lines;
+        _returned = row._returned;
+        _codes = row._codes;
+        _history = row._history;
+        _groups = row._groups;
+        _parts = row._parts;
+        _gift = row._gift;
+        _extra = row._extra;
+        _total = row._total;
+        _tip = row._tip;
+        _box = row._box;
+        _payment = row._payment;
+        _refund = row._refund;
+        _weights = row._weights;
+        _rawId = row._rawId;
+        _token = row._token;
+        _ignored = row._ignored;
+        _place = row._place;
+        _regionCode = row._regionCode;
+        _region = row._region;
+        _tenant = row._tenant;
+        _tier = row._tier;
+        _trace = row._trace;
+        _request = row._request;
+        _stage = row._stage;
+        _writtenAt = row._writtenAt;
+        __pragueMetadata__ = row.__pragueMetadata__;
+    }
+
+    /// <summary>A copy of this row to edit and write. A nested row or a list is copied when the edit first reads it.</summary>
+    public OrderUpdate ToUpdate()
+    {
+        __TakeEdits();
+        return new(this);
+    }
+
+    /// <summary>For the cache, before a write: moves the lists and nested rows an update has opened into the row.</summary>
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    public virtual void __TakeEdits() { }
 
     /// <summary>Whether <paramref name="other"/> holds the same values, compared at every depth.</summary>
     public bool CacheEquals(Order? other) => CacheEquals(other, false);
