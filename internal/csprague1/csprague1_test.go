@@ -97,12 +97,64 @@ table T [cs: Prague.Core.DataCache("Orders")] [cs: Serializable] {
 			t.Errorf("%s carries a DataCache attribute:\n%s", u.TypeName, u.Source)
 		}
 	}
-	if len(units) != 1 || !strings.Contains(units[0].Source, "[Serializable]") {
+	if len(units) != 2 || !strings.Contains(units[0].Source, "[Serializable]") {
 		t.Errorf("another annotation is not copied:\n%v", units)
 	}
 }
 
-// A client's registration names cache classes this mode does not write.
+// The annotation that is dropped still names the cache class.
+func TestCacheNames(t *testing.T) {
+	for text, want := range map[string]string{
+		"": "TCache", "[cs: DataCache]": "TCache", `[cs: DataCache("Orders")]`: "Orders",
+		"[cs: Prague.Core.DataCache(CacheClassName = nameof(A.B.Orders))]": "Orders",
+		`[cs: DataCacheIgnoreEquality("x")]`:                               "TCache",
+	} {
+		units := Emit(schemaOf(t, "a.prague", "revision 1;\nnamespace A;\ntable T "+text+" {\n  key int64 id = 1;\n}\n"))
+		if len(units) != 2 || units[1].TypeName != want || !strings.Contains(units[1].Source, "class "+want+" :") {
+			t.Errorf("%s: wrote %v, want %s", text, units, want)
+		}
+	}
+}
+
+// A row nothing keys, and a table the run only embeds, have no cache. A cache
+// only the consumer fills has no public writes.
+func TestWhichCachesAreWritten(t *testing.T) {
+	units := Emit(schemaOf(t, "a.prague", `revision 1;
+namespace A;
+record R {
+  int32 a = 1;
+}
+table Read [topic("read")] {
+  key int64 id = 1;
+}
+table Written [topic("written")] {
+  key int64 id = 1;
+}
+table Unlisted {
+  key int64 id = 1;
+}
+client Reader {
+  consume Read;
+  consume, produce Written;
+}
+`))
+	want := map[string]bool{"ReadCache": false, "WrittenCache": true, "UnlistedCache": true}
+	for _, u := range units {
+		writes, isCache := want[u.TypeName]
+		if strings.HasSuffix(u.TypeName, "Cache") != isCache {
+			t.Errorf("%s was written", u.TypeName)
+		}
+		if isCache && strings.Contains(u.Source, "public void AddOrUpdate(") != writes {
+			t.Errorf("%s has public writes: %v, want %v", u.TypeName, !writes, writes)
+		}
+		delete(want, u.TypeName)
+	}
+	if len(want) != 0 {
+		t.Errorf("not written: %v", want)
+	}
+}
+
+// A client's registration is not written yet.
 func TestClientsAreSkipped(t *testing.T) {
 	s := schemaOf(t, "a.prague", `revision 1;
 namespace A;
@@ -113,7 +165,7 @@ client Reader {
   consume T;
 }
 `)
-	if units := Emit(s); len(units) != 1 || units[0].TypeName != "T" {
+	if units := Emit(s); len(units) != 2 || units[0].TypeName != "T" || units[1].TypeName != "TCache" {
 		t.Errorf("a client was written: %v", units)
 	}
 	if got := SkippedClients(s); len(got) != 1 || got[0].Name != "Reader" {

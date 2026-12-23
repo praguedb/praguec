@@ -67,9 +67,10 @@ bytes.
   for now.
 - **cs-prague1** is the C# backend for Prague 1 and MessagePack 4, and
   will replace **cs**. Its types need no source generator. It is incomplete: it
-  writes the rows, their equality and hash, and the Kafka enricher, but no
-  cache classes, client registration or update types yet, and it says on
-  stderr what it left out. Rows are immutable: members are `init`, a list is a
+  writes the rows, their equality and hash, the Kafka enricher, and a cache
+  class per keyed row with lookups, writes and queries. It writes no `WithX`
+  filters, indexes, joins, client registration or update types yet, and it
+  says on stderr what it left out. Rows are immutable: members are `init`, a list is a
   `PragueList<T>`, and `bytes` or an `[array]` list is a `PragueArray<T>`. A
   project that compiles them turns off two MessagePack warnings, `MsgPack007`
   for composite keys and `MsgPack111` for views. A row with a `[default(...)]`

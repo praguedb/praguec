@@ -122,3 +122,7 @@ record Tuned {
   uuid id = 2 [bin];
   string token = 4 [intern(false)];
 }
+
+client Reader {
+  consume OrderRow;
+}

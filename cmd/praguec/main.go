@@ -90,7 +90,7 @@ Flags:
         --lang l           generate: cs (default), cs-prague1, go or rust.
                            cs-prague1 is C# for Prague 1 and MessagePack 4,
                            which needs no source generator; it is incomplete
-                           and has no cache classes yet
+                           and has no filters, joins or registration yet
         --go-package name  generate --lang go: the Go package name (default:
                            the last segment of the first file's namespace,
                            lower-cased)
@@ -324,10 +324,10 @@ func report(w io.Writer, format diag.Format, res *load.Result, bag *diag.Bag) {
 // prague1Notes says on stderr what cs-prague1 leaves out of this run: it is
 // built part by part, and a missing part must not look like a schema's fault.
 func prague1Notes(w io.Writer, schema *check.Schema, decls map[*check.Decl]bool, targets []string) {
-	fmt.Fprintln(w, "praguec: note: --lang cs-prague1 is incomplete: it writes rows, their equality and their enrichers, and no cache classes yet")
+	fmt.Fprintln(w, "praguec: note: --lang cs-prague1 is incomplete: it writes rows and their cache classes, and no WithX filters, indexes, joins, client registration or update types yet")
 	for _, cl := range csprague1.SkippedClients(schema) {
 		if slices.Contains(targets, cl.File.Path) {
-			fmt.Fprintf(w, "praguec: note: client %s is not written: it registers cache classes\n", cl.Name)
+			fmt.Fprintf(w, "praguec: note: client %s is not written yet\n", cl.Name)
 		}
 	}
 	for _, f := range schema.Files {

@@ -189,10 +189,6 @@ foreach (var type in new[] { typeof(Shop.Order), typeof(Shop.Line), typeof(Shop.
 		Check(!p.PropertyType.IsArray && !(p.PropertyType.IsGenericType && p.PropertyType.GetGenericTypeDefinition() == typeof(List<>)), $"{type.Name}.{p.Name} is a mutable collection");
 	}
 
-var cache = new InMemoryDataCache<long, Shop.Order>();
-cache.AddOrUpdate(full.Id, full);
-Check(cache.TryGet(full.Id, out var held) && ReferenceEquals(held, full), "the engine does not hold the row");
-
 full.CacheEquals(again, true);
 full.CacheGetHashCode();
 var before = GC.GetAllocatedBytesForCurrentThread();
@@ -246,6 +242,133 @@ void Enrich(string what, (string Name, byte[] Value)[] headers, out Fresh.Order 
 	string Text(Nanov.Kafka.Headers hs) => string.Join(",", Enumerable.Range(0, hs.Count).Select(i => hs[i].Key + "=" + Convert.ToHexString(hs[i].GetValueBytes())));
 	Check(Text(a) == Text(b), $"{what}: Derich writes\n  {Text(b)}, Prague.Codegen's\n  {Text(a)}");
 }
+
+// --- cache classes against Prague.Codegen's ----------------------------------
+
+var registry = new DataCacheRegistryBuilder()
+	.Register<Legacy.OrderCache>().Register<Legacy.StockCache>().Register<Legacy.TunedCache>()
+	.Register<Fresh.OrderCache>().Register<Fresh.StockCache>().Register<Fresh.TunedCache>().Register<Fresh.OrderCache>()
+	.Build(collectStatistics: true);
+var infos = registry.GetCaches().ToLookup(i => i.CacheType.Name);
+foreach (var name in new[] { "OrderCache", "StockCache", "TunedCache" }) {
+	var pair = infos[name].OrderByDescending(i => i.CacheType.Namespace).ToArray(); // Legacy, Fresh
+	Check(pair.Length == 2 && pair[0].Name == pair[1].Name, $"{name}: registered {pair.Length} times");
+	// The collections' types are the new family's own, so they are compared without their names.
+	string Fields(CacheInfo i) => string.Join("\n", i.QueryableFields
+		.Select(f => f with { FieldType = Plain(f.FieldType), TypeDisplayName = Collection(f.FieldType) ? "" : f.TypeDisplayName }));
+	bool Collection(Type t) => t != typeof(string) && typeof(System.Collections.IEnumerable).IsAssignableFrom(Nullable.GetUnderlyingType(t) ?? t);
+	Type Plain(Type t) => Collection(t) ? typeof(object) : t.Namespace == "Fresh" ? Type.GetType("Legacy." + t.Name)! 
+		: Nullable.GetUnderlyingType(t) is { Namespace: "Fresh" } u ? typeof(Nullable<>).MakeGenericType(Plain(u)) : t;
+	Check(Fields(pair[0]) == Fields(pair[1]), $"{name}: queryable fields\n{Fields(pair[1])}\n  Prague.Codegen's\n{Fields(pair[0])}");
+}
+Check(Fresh.OrderCache.TopicNameTemplate == Legacy.OrderCache.TopicNameTemplate && Fresh.StockCache.TopicNameTemplate == Legacy.StockCache.TopicNameTemplate, "a topic differs");
+
+var (olds, news) = (registry.GetCache<Legacy.OrderCache>(), registry.GetCache<Fresh.OrderCache>());
+Check(olds.Statistics is not null && news.Statistics is not null && news.TopicTemplate == "shop.orders", "statistics or topic");
+void Both(string what, Func<Legacy.OrderCache, string> old, Func<Fresh.OrderCache, string> @new) {
+	var (want, got) = (old(olds), @new(news));
+	Check(want == got, $"{what}: {got}, Prague.Codegen's {want}");
+}
+for (var i = 1; i <= 40; i++) {
+	var o = Sample();
+	(o.Id, o.Name, o.Priority, o.Status, o.Weight) = (i, "n" + i % 7, i % 5, (Legacy.Status)(i % 3), i / 4.0);
+	o.Discount = i % 4 == 0 ? null : i;
+	o.Placed = o.Placed.AddHours(i);
+	o.Total = new() { Amount = i, Currency = "EUR" };
+	(o.Rank, o.Urgent, o.Note) = (i % 6 == 0 ? null : i, i % 3 == 0 ? null : i % 2 == 0, i % 5 == 0 ? null : "x" + i % 2);
+	var bytes = Write(o);
+	olds.AddOrUpdate(Read<Legacy.Order>(bytes), 1000 + i);
+	news.AddOrUpdate(Read<Fresh.Order>(bytes), 1000 + i);
+}
+var sample = Write(Sample());
+var renamed = Sample();
+renamed.Name = "renamed";
+var change = Write(renamed);
+Both("a first write", c => $"{c.AddOrUpdate(Read<Legacy.Order>(sample), out var was)} {was?.Name}", c => $"{c.AddOrUpdate(Read<Fresh.Order>(sample), out var was)} {was?.Name}");
+Both("an equal write", c => $"{c.AddOrUpdate(Read<Legacy.Order>(sample), out var was)} {was?.Name}", c => $"{c.AddOrUpdate(Read<Fresh.Order>(sample), out var was)} {was?.Name}");
+Both("a changed write", c => $"{c.AddOrUpdate(Read<Legacy.Order>(change), 9, out var was)} {was?.Name}", c => $"{c.AddOrUpdate(Read<Fresh.Order>(change), 9, out var was)} {was?.Name}");
+Both("a lookup", c => $"{c.TryGet(1, out var row)} {row?.Name} {c.TryGet(99, out row)} {row?.Name}", c => $"{c.TryGet(1, out var row)} {row?.Name} {c.TryGet(99, out row)} {row?.Name}");
+Both("a removal", c => $"{c.Remove(2, out var row)} {row?.Id} {c.Remove(2, 5, out row)} {row?.Id}", c => $"{c.Remove(2, out var row)} {row?.Id} {c.Remove(2, 5, out row)} {row?.Id}");
+olds.Remove(3);
+news.Remove(3);
+olds.Remove(4, 7);
+news.Remove(4, 7);
+Both("a scan", c => $"{c.Query().Execute().Count} {c.Query().Where(o => o.Priority > 2).Execute().Count}", c => $"{c.Query().Execute().Count} {c.Query().Where(o => o.Priority > 2).Execute().Count}");
+Both("a prepared scan", c => $"{c.Prepare().Where(o => o.Priority > 2).Build().Execute().Count}", c => $"{c.Prepare().Where(o => o.Priority > 2).Build().Execute().Count}");
+Both("a prepared scan with arguments", c => $"{c.Prepare<int>().BuildFrozen().Execute(1).Count}", c => $"{c.Prepare<int>().BuildFrozen().Execute(1).Count}");
+
+foreach (var query in new[] {
+	"", "?", "size=5&from=3", "size=0", "from=30&size=100", "from=500", "size=x", "id=7", "ID=7", "id=x", "id>30", "id.gte=30", "id<9", "id<=9", "id=5..9", "id=(5..9)", "id=[5..9)",
+	"id=(5..9]", "id=5..x", "name=n3", "name=n3,n4", "name=[n1, n2]", "name=", "priority=2&status=open", "status=OPEN", "status=nope", "status=1", "weight>=5.25", "weight=1..2",
+	"discount=5", "discount<20", "discount=(5..9)", "rank=7", "rank.gt=20", "note=x1", "note=x0,x1", "placed.gt=2026-12-24", "placed=2026-12-24..2026-12-25", "urgent=true", "unknown=1", "key=1",
+	"order_id=7", "orderid=7", "lines=1", "sort=-id&id<6",
+}) {
+	string Ids<T>(QueryResults<T> rows, Func<T, long> id) {
+		var ids = new List<long>();
+		foreach (var row in rows)
+			ids.Add(id(row));
+		return rows.Count + ": " + string.Join(",", ids.Order());
+	}
+	// size and from page over the store's own order, which is the same for the same keys.
+	Both($"?{query}", c => Ids(c.QueryParser.StringQuery(query), o => o.Id), c => Ids(c.QueryParser.StringQuery(query), o => o.Id));
+	Both($"?{query} pooled", c => { using var rows = c.QueryParser.StringQueryPooled(query); return Ids(rows, o => o.Id); }, c => { using var rows = c.QueryParser.StringQueryPooled(query); return Ids(rows, o => o.Id); });
+}
+// Prague.Codegen parses these fields' names and then filters nothing.
+Check(news.QueryParser.StringQuery("reference=00000000-0000-0000-0000-000000000001").Count == news.Query().Execute().Count
+	&& news.QueryParser.StringQuery("reference=00000000-0000-0000-0000-000000000009").Count == 0, "a uuid is not filtered");
+Check(news.QueryParser.StringQuery("previous=closed").Count == 0 && news.QueryParser.StringQuery("previous=open").Count > 0, "an optional enum is not filtered");
+Check(news.QueryParser.StringQuery("due>2026-12-31").Count > 0 && news.QueryParser.StringQuery("due>2027-01-01").Count == 0, "a date is not filtered");
+
+var stocks = registry.GetCache<Fresh.StockCache>();
+stocks.AddOrUpdate(Read<Fresh.Stock>(stock));
+Check(stocks.TryGet((3, "a"), out var shelf) && shelf.Left == 4 && !stocks.TryGet((3, "b"), out _), "a composite key's lookup");
+Check(infos["StockCache"].Single(i => i.CacheType == typeof(Fresh.StockCache)).GetKey(shelf!) is (3, "a"), "a registered cache's key");
+Check(Fresh.OrderCache.IsKeyParsable && !Fresh.StockCache.IsKeyParsable, "IsKeyParsable");
+
+Check(typeof(Shop.OrderRowCache).GetMethods().All(m => m.Name is not ("AddOrUpdate" or "Remove")), "a read-only cache has public writes");
+IDataCache<long, Shop.OrderRow> filled = new Shop.OrderRowCache(collectStatistics: true);
+filled.AddOrUpdate(new Shop.OrderRow { Id = 5, Name = "five" }, 1);
+Check(filled.AddOrUpdate(new Shop.OrderRow { Id = 5, Name = "cinq" }, 2, out var five) && five?.Name == "five", "a read-only cache's consumer cannot write");
+Check(filled.TryGet(5, out var cinq) && cinq.Name == "cinq" && filled.Remove(5, 3, out _) && !filled.TryGet(5, out _), "a read-only cache's consumer cannot remove");
+
+// Each write's timestamp, as an index sees it. The two rows share a group, so it outlives a removal.
+string Stamps<T>(IDataCache<long, T> c, InMemoryDataCache<long, T> store, Func<long, string, T> row) where T : ICacheEquatable<T> {
+	var index = new LastUpdatedIndex<int>();
+	store.CacheLastUpdatedIndex(index, (_, _) => 0);
+	var seen = new List<string>();
+	void Seen() => seen.Add(index.TryGetLastUpdated(0, out var at) ? at > 1_000_000 ? "now" : at.ToString() : "none");
+	c.AddOrUpdate(row(1, "a"), 100);
+	Seen();
+	c.AddOrUpdate(row(2, "a"), 200, out _);
+	Seen();
+	c.Remove(1, 300);
+	Seen();
+	c.AddOrUpdate(row(1, "b"), 400);
+	c.Remove(1, 500, out _);
+	Seen();
+	c.AddOrUpdate(row(1, "c"));
+	Seen();
+	c.AddOrUpdate(row(1, "d"), out _);
+	Seen();
+	return string.Join(" ", seen);
+}
+var (oldStamps, newStamps, readStamps) = (new Legacy.OrderCache(), new Fresh.OrderCache(), new Shop.OrderRowCache());
+var stamps = Stamps(oldStamps, oldStamps.Cache, (id, name) => new Legacy.Order { Id = id, Name = name });
+Check(stamps.StartsWith("100 200 ") && stamps.EndsWith("now now"), $"the timestamps observed: {stamps}");
+Check(Stamps(newStamps, newStamps.Cache, (id, name) => new Fresh.Order { Id = id, Name = name }) == stamps, "a write's timestamp");
+Check(Stamps(readStamps, readStamps.Cache, (id, name) => new Shop.OrderRow { Id = id, Name = name }) == stamps, "a read-only cache's write timestamp");
+
+var looked = 0;
+var probe = Read<Fresh.Order>(change);
+news.TryGet(1, out _);
+news.AddOrUpdate(probe, 9);
+before = GC.GetAllocatedBytesForCurrentThread();
+for (var i = 0; i < 100; i++) {
+	looked += news.TryGet(i, out _) ? 1 : 0;
+	news.AddOrUpdate(probe, 9);
+}
+allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+Check(allocated == 0 && looked > 0, $"100 lookups and unchanged writes allocate {allocated} B");
 
 IPragueMetadataSettable settable = Read<Shop.Order>(fullBytes);
 settable.SetPragueMetadata(5, 6, 7);

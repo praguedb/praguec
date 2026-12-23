@@ -5,9 +5,10 @@
 // Prague.Codegen generates nothing from them. The two share no code, so that
 // csharp can be deleted.
 //
-// It writes the first part so far: immutable rows, their equality and hash,
-// the persistence metadata and the Kafka enricher. The cache classes, their
-// queries, joins and registration, and the update types are not written yet.
+// It writes the first parts so far: immutable rows, their equality and hash,
+// the persistence metadata and the Kafka enricher, and a cache class per keyed
+// row, with lookups by key, writes and unfiltered queries. The WithX filters
+// and indexes, joins, client registration and update types are not written yet.
 //
 // The text targets the runtime that has Prague.Primitives, and MessagePack 4.
 package csprague1
@@ -42,14 +43,17 @@ type Unit struct {
 }
 
 // Emit turns a checked schema into one Unit per declaration, in the schema's
-// own order. An extern is written by hand. A client emits nothing yet, because
-// its registration names cache classes; SkippedClients says which those are.
+// own order, and one more after a cached row for its cache class. An extern is
+// written by hand. A client emits nothing yet; SkippedClients says which.
 func Emit(s *check.Schema) []Unit {
 	var units []Unit
 	for _, f := range s.Files {
 		for _, d := range f.Decls {
 			if d.Kind != check.DeclExtern {
 				units = append(units, Unit{Decl: d, Namespace: f.Namespace, TypeName: d.Name, Source: emitDecl(d)})
+			}
+			if isCache(d) {
+				units = append(units, Unit{Decl: d, Namespace: f.Namespace, TypeName: cacheName(d), Source: emitCache(d)})
 			}
 		}
 	}
