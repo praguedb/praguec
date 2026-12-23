@@ -65,6 +65,16 @@ bytes.
   members get Prague's `[DataCacheIndex]` (unique where the source field is
   `[unique]`, range for `[index(range)]`); the other backends ignore indexes
   for now.
+- **cs-prague1** is the C# backend for Prague 1 and MessagePack 4, and
+  will replace **cs**. Its types need no source generator. It is incomplete: it
+  writes the rows, their equality and hash, and the Kafka enricher, but no
+  cache classes, client registration or update types yet, and it says on
+  stderr what it left out. Rows are immutable: members are `init`, a list is a
+  `PragueList<T>`, and `bytes` or an `[array]` list is a `PragueArray<T>`. A
+  project that compiles them turns off two MessagePack warnings, `MsgPack007`
+  for composite keys and `MsgPack111` for views. A row with a `[default(...)]`
+  on anything but a non-optional string gets its own MessagePack formatter,
+  because MessagePack's would lose the default when a message lacks the member.
 - **go** and **rust** write the consumer's decoders, against the `prague.go`
   and `prague` runtimes, plus `Keyed` for the caches those runtimes hold.
 - **`--emit plain` (rust)** writes the types and their wire only, against

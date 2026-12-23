@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>14.0</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Checks the generated doc comments' crefs, as a consumer's build would. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- MsgPack007: a composite key is written and never read back. MsgPack111: a view leaves its
+         table's other slots out. CS0472: Prague.Codegen's null check of a non-nullable enum header. -->
+    <NoWarn>$(NoWarn);CS1591;MsgPack007;MsgPack111;CS0472</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="MessagePack" Version="$(MessagePackVersion)" />
+    <ProjectReference Include="../src/Prague.Kafka/Prague.Kafka.csproj" />
+    <ProjectReference Include="../src/Prague.Codegen/Prague.Codegen.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

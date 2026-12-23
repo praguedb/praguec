@@ -950,3 +950,40 @@ func TestCheckTakesADirectory(t *testing.T) {
 		t.Errorf("an empty directory: exit %d, stderr:\n%s", code, errb.String())
 	}
 }
+
+// cs-prague1 writes files as cs does, says on stderr what it leaves out, and
+// leaves --lang cs alone.
+func TestPrague1SaysWhatItLeavesOut(t *testing.T) {
+	dir := t.TempDir()
+	schema := filepath.Join(dir, "a.prague")
+	src := `revision 1;
+namespace A;
+table T [topic("t")] {
+  key int64 id = 1;
+  int32 count = 2 [default(5)] [cs: MessagePackFormatter(typeof(X<,>))];
+}
+client Reader {
+  consume T;
+}
+`
+	if err := os.WriteFile(schema, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(dir, "out")
+	var stdout, stderr strings.Builder
+	if got := run([]string{"generate", "--lang", "cs-prague1", "-o", out, schema}, &stdout, &stderr); got != exitOK {
+		t.Fatalf("generate exited %d:\n%s", got, stderr.String())
+	}
+	for _, want := range []string{"no cache classes yet", "client Reader is not written", "T.count: a message without"} {
+		if !strings.Contains(stderr.String(), want) {
+			t.Errorf("stderr lacks %q:\n%s", want, stderr.String())
+		}
+	}
+	entries, err := os.ReadDir(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Name() != "T.cs" {
+		t.Errorf("wrote %v, want T.cs", entries)
+	}
+}
