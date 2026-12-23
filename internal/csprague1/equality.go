@@ -9,9 +9,9 @@ import (
 	"github.com/praguedb/praguec/internal/syntax"
 )
 
-// comparison writes the member-by-member comparison of one type. Its lists of
-// rows and of collections compare through a private method each, collected in
-// helpers and written after the methods that call them.
+// comparison writes the member-by-member comparison of one type. A list of
+// rows compares through PragueEquality, and a list of lists through a private
+// method, collected in helpers and written after the methods that call them.
 type comparison struct {
 	deep    string // the expression that is forceDeep where the comparison runs
 	helpers strings.Builder
@@ -53,6 +53,9 @@ func (c *comparison) span(t check.Type, a, z, name string) string {
 		return fmt.Sprintf("global::System.MemoryExtensions.SequenceEqual(%s.AsSpan(), %s.AsSpan(), null)", a, z)
 	}
 	item := t.Args[0]
+	if isRow(item) {
+		return fmt.Sprintf("%s.CacheEquals%s(%s, %s, %s)", pragueEquality, rowArgument(item), rowSpan(item, a), rowSpan(item, z), c.deep)
+	}
 	method := "__Equal" + name
 	cmp := &comparison{deep: "forceDeep"}
 	each := cmp.equal(item, "left[i]", "right[i]", name+"Item", true) // one call or in parentheses: `!` binds to all of it
@@ -75,6 +78,26 @@ func (c *comparison) span(t check.Type, a, z, name string) string {
 	return fmt.Sprintf("%s(%s.AsSpan(), %s.AsSpan(), %s)", method, a, z, c.deep)
 }
 
+const pragueEquality = "global::Prague.Core.PragueEquality"
+
+// rowSpan is a list of rows as PragueEquality takes it. It holds a null
+// element equal to null, but its type parameter does not admit `Row?`, so
+// rowArgument names the row, and the span is converted.
+func rowSpan(item check.Type, expr string) string {
+	if item.Optional {
+		return expr + ".AsSpan()!"
+	}
+	return expr + ".AsSpan()"
+}
+
+func rowArgument(item check.Type) string {
+	if !item.Optional {
+		return ""
+	}
+	item.Optional = false
+	return "<" + typeName(item) + ">"
+}
+
 // comparesInParts is a list element whose own Equals compares references.
 func comparesInParts(t check.Type) bool { return isList(t) || isBytes(t) || isRow(t) }
 
@@ -87,6 +110,8 @@ func hash(b *strings.Builder, t check.Type, expr, indent string, depth int, null
 	switch {
 	case isBytes(t):
 		fmt.Fprintf(b, "%shash.AddBytes(%s.AsSpan());\n", indent, expr)
+	case isList(t) && isRow(t.Args[0]):
+		fmt.Fprintf(b, "%s%s.AddCacheHash%s(ref hash, %s);\n", indent, pragueEquality, rowArgument(t.Args[0]), rowSpan(t.Args[0], expr))
 	case isList(t):
 		item := "item"
 		if depth > 0 {

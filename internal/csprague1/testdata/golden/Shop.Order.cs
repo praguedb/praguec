@@ -214,8 +214,8 @@ public sealed partial class Order :
             && Placed == other.Placed
             && global::System.MemoryExtensions.SequenceEqual(Signature.AsSpan(), other.Signature.AsSpan(), null)
             && Thumbnail.HasValue == other.Thumbnail.HasValue && global::System.MemoryExtensions.SequenceEqual(Thumbnail.GetValueOrDefault().AsSpan(), other.Thumbnail.GetValueOrDefault().AsSpan(), null)
-            && __EqualLines(Lines.AsSpan(), other.Lines.AsSpan(), forceDeep)
-            && Returned.HasValue == other.Returned.HasValue && __EqualReturned(Returned.GetValueOrDefault().AsSpan(), other.Returned.GetValueOrDefault().AsSpan(), forceDeep)
+            && global::Prague.Core.PragueEquality.CacheEquals(Lines.AsSpan(), other.Lines.AsSpan(), forceDeep)
+            && Returned.HasValue == other.Returned.HasValue && global::Prague.Core.PragueEquality.CacheEquals(Returned.GetValueOrDefault().AsSpan(), other.Returned.GetValueOrDefault().AsSpan(), forceDeep)
             && global::System.MemoryExtensions.SequenceEqual(Codes.AsSpan(), other.Codes.AsSpan(), null)
             && global::System.MemoryExtensions.SequenceEqual(History.AsSpan(), other.History.AsSpan(), null)
             && __EqualGroups(Groups.AsSpan(), other.Groups.AsSpan(), forceDeep)
@@ -258,14 +258,8 @@ public sealed partial class Order :
         hash.Add(Placed);
         hash.AddBytes(Signature.AsSpan());
         hash.AddBytes(Thumbnail.GetValueOrDefault().AsSpan());
-        foreach (var item in Lines.AsSpan())
-        {
-            hash.Add(item?.CacheGetHashCode() ?? 0);
-        }
-        foreach (var item in Returned.GetValueOrDefault().AsSpan())
-        {
-            hash.Add(item?.CacheGetHashCode() ?? 0);
-        }
+        global::Prague.Core.PragueEquality.AddCacheHash(ref hash, Lines.AsSpan());
+        global::Prague.Core.PragueEquality.AddCacheHash(ref hash, Returned.GetValueOrDefault().AsSpan());
         foreach (var item in Codes.AsSpan())
         {
             hash.Add(item);
@@ -276,10 +270,7 @@ public sealed partial class Order :
         }
         foreach (var item in Groups.AsSpan())
         {
-            foreach (var item2 in item.AsSpan())
-            {
-                hash.Add(item2?.CacheGetHashCode() ?? 0);
-            }
+            global::Prague.Core.PragueEquality.AddCacheHash(ref hash, item.AsSpan());
         }
         foreach (var item in Parts.AsSpan())
         {
@@ -310,34 +301,6 @@ public sealed partial class Order :
         return hash.ToHashCode();
     }
 
-    private static bool __EqualLines(global::System.ReadOnlySpan<Line> left, global::System.ReadOnlySpan<Line> right, bool forceDeep)
-    {
-        if (left.Length != right.Length)
-            return false;
-        if (!forceDeep && left == right)
-            return true;
-        for (var i = 0; i < left.Length; i++)
-        {
-            if (!(left[i] is null ? right[i] is null : left[i].CacheEquals(right[i], forceDeep)))
-                return false;
-        }
-        return true;
-    }
-
-    private static bool __EqualReturned(global::System.ReadOnlySpan<Line> left, global::System.ReadOnlySpan<Line> right, bool forceDeep)
-    {
-        if (left.Length != right.Length)
-            return false;
-        if (!forceDeep && left == right)
-            return true;
-        for (var i = 0; i < left.Length; i++)
-        {
-            if (!(left[i] is null ? right[i] is null : left[i].CacheEquals(right[i], forceDeep)))
-                return false;
-        }
-        return true;
-    }
-
     private static bool __EqualGroups(global::System.ReadOnlySpan<PragueList<Line>> left, global::System.ReadOnlySpan<PragueList<Line>> right, bool forceDeep)
     {
         if (left.Length != right.Length)
@@ -346,21 +309,7 @@ public sealed partial class Order :
             return true;
         for (var i = 0; i < left.Length; i++)
         {
-            if (!__EqualGroupsItem(left[i].AsSpan(), right[i].AsSpan(), forceDeep))
-                return false;
-        }
-        return true;
-    }
-
-    private static bool __EqualGroupsItem(global::System.ReadOnlySpan<Line> left, global::System.ReadOnlySpan<Line> right, bool forceDeep)
-    {
-        if (left.Length != right.Length)
-            return false;
-        if (!forceDeep && left == right)
-            return true;
-        for (var i = 0; i < left.Length; i++)
-        {
-            if (!(left[i] is null ? right[i] is null : left[i].CacheEquals(right[i], forceDeep)))
+            if (!global::Prague.Core.PragueEquality.CacheEquals(left[i].AsSpan(), right[i].AsSpan(), forceDeep))
                 return false;
         }
         return true;

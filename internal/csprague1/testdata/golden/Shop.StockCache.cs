@@ -12,7 +12,10 @@ namespace Shop;
 public sealed partial class StockCache :
     IDataCache<(int, string), global::Shop.Stock>,
     IDataCache<StockCache, (int, string), global::Shop.Stock>,
-    ICacheRegisterable<StockCache>
+    ICacheRegisterable<StockCache>,
+    global::Prague.Kafka.IKafkaCache,
+    global::Prague.Kafka.IKafkaConfigurable<StockCache>,
+    global::Prague.Kafka.IKafkaProducerConfigurable<StockCache>
 {
     /// <summary>The topic the rows are read from, unless a registration names another.</summary>
     public const string TopicNameTemplate = "Cache.Stock";
@@ -155,6 +158,158 @@ public sealed partial class StockCache :
     /// it. Returns false when there is none.
     /// </summary>
     public bool Remove((int, string) key, long timestamp, [MaybeNullWhen(false)] out global::Shop.Stock value) => Cache.Remove(key, timestamp, out value);
+
+    private string? _topic;
+    private int _partitionCount;
+
+    /// <summary>The topic the rows are read from: the one its registration resolved, else <see cref="TopicNameTemplate"/>.</summary>
+    public string Topic => _topic ?? TopicNameTemplate;
+
+    /// <summary>How many partitions the topic has, read when the consumer starts. 0 until then, or when it is not known.</summary>
+    public int PartitionCount => _partitionCount;
+
+    static void global::Prague.Kafka.IKafkaConfigurable<StockCache>.ConfigureTopic(StockCache cache, string topicName)
+        => cache._topic = topicName;
+
+    static void global::Prague.Kafka.IKafkaConfigurable<StockCache>.ConfigurePartitionCount(StockCache cache, int partitionCount)
+        => cache._partitionCount = partitionCount;
+
+    /// <summary>Writes every row to the file at <paramref name="path"/>, as the Kafka records they would be.</summary>
+    public void CreateDump(string path)
+    {
+        using var rows = Cache.Query().ExecutePooled();
+        var records = new List<global::Prague.Kafka.Dump.PragueConsumeResult>(rows.Count);
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var row = rows[i];
+            var headers = new global::Nanov.Kafka.Headers();
+            global::Shop.Stock.Derich(row, headers);
+            var written = new List<global::Prague.Kafka.Dump.PragueHeader>(headers.Count);
+            for (var h = 0; h < headers.Count; h++)
+                written.Add(new global::Prague.Kafka.Dump.PragueHeader { Key = headers[h].Key, Value = headers[h].GetValueBytes() });
+            var origin = row.__PragueMetadata__;
+            records.Add(new global::Prague.Kafka.Dump.PragueConsumeResult
+            {
+                Topic = Topic,
+                Partition = origin.Partition,
+                Offset = origin.Offset,
+                TimestampMs = origin.Timestamp,
+                Key = global::Prague.Kafka.Generated.CacheSerde<(int, string)>.Serialize(row.Key),
+                Value = global::Prague.Kafka.Generated.CacheSerde<global::Shop.Stock>.Serialize(row),
+                Headers = written,
+            });
+        }
+        var bytes = global::MessagePack.MessagePackSerializer.Serialize(records, global::Prague.Kafka.PragueMessagePack.Options);
+        if (global::System.IO.Path.GetDirectoryName(path) is { Length: > 0 } directory)
+            global::System.IO.Directory.CreateDirectory(directory);
+        global::System.IO.File.WriteAllBytes(path, bytes);
+    }
+
+    private global::Prague.Kafka.IO.KafkaCacheProducer? _producer;
+
+    static void global::Prague.Kafka.IKafkaProducerConfigurable<StockCache>.ConfigureProducer(StockCache cache, global::Prague.Kafka.IO.KafkaCacheProducer producer)
+        => cache._producer = producer;
+
+    /// <summary>
+    /// Stores a row as of now, and produces it when the cache did not hold an equal one. A row that replaces another
+    /// goes to that one's partition, and the producer chooses a new key's.
+    /// </summary>
+    public void AddOrUpdateAndProduce(global::Shop.Stock document)
+        => AddOrUpdateAndProduce(PersistenceInfo.UnknownPartition, document, false);
+
+    /// <summary>
+    /// Stores a row as of now, and produces it. Unless <paramref name="force"/> is true, a row the cache holds an equal
+    /// of is not produced.
+    /// </summary>
+    public void AddOrUpdateAndProduce(global::Shop.Stock document, bool force)
+        => AddOrUpdateAndProduce(PersistenceInfo.UnknownPartition, document, force);
+
+    /// <summary>
+    /// Stores a row as of now, and produces it to <paramref name="partition"/> when the cache did not hold an equal one.
+    /// </summary>
+    /// <exception cref="global::System.ArgumentOutOfRangeException">The topic has no such partition.</exception>
+    /// <exception cref="global::System.InvalidOperationException">The key is stored on another partition.</exception>
+    public void AddOrUpdateAndProduce(int partition, global::Shop.Stock document)
+        => AddOrUpdateAndProduce(partition, document, false);
+
+    /// <summary>
+    /// Stores a row as of now, and produces it to <paramref name="partition"/>. Unless <paramref name="force"/> is true,
+    /// a row the cache holds an equal of is not produced.
+    /// </summary>
+    /// <exception cref="global::System.ArgumentOutOfRangeException">The topic has no such partition.</exception>
+    /// <exception cref="global::System.InvalidOperationException">The key is stored on another partition.</exception>
+    public void AddOrUpdateAndProduce(int partition, global::Shop.Stock document, bool force)
+    {
+        var key = document.Key;
+        partition = PartitionOf(key, partition);
+        var origin = document.__PragueMetadata__;
+        ((IPragueMetadataSettable)document).SetPragueMetadata(origin.Timestamp, origin.Offset, partition);
+        if (Cache.AddOrUpdate(key, document) || force)
+            Producer.Produce(Topic, partition, key, document);
+    }
+
+    /// <summary>
+    /// Removes the row under <paramref name="key"/> and produces its deletion, which is produced even when the cache
+    /// holds no such row. Returns whether it held one.
+    /// </summary>
+    public bool RemoveAndProduce((int, string) key) => RemoveAndProduce(PersistenceInfo.UnknownPartition, key);
+
+    /// <summary>
+    /// Removes the row under <paramref name="key"/> and produces its deletion to <paramref name="partition"/>, even when
+    /// the cache holds no such row. Returns whether it held one.
+    /// </summary>
+    /// <exception cref="global::System.ArgumentOutOfRangeException">The topic has no such partition.</exception>
+    /// <exception cref="global::System.InvalidOperationException">The key is stored on another partition.</exception>
+    public bool RemoveAndProduce(int partition, (int, string) key)
+    {
+        partition = PartitionOf(key, partition);
+        var removed = Cache.Remove(key, out _);
+        Producer.Delete(Topic, partition, key);
+        return removed;
+    }
+
+    /// <summary>
+    /// Produces a row and leaves this cache as it is. The consumer drops what its own process produced, so the cache
+    /// does not get the row from the topic either.
+    /// </summary>
+    public void Produce(global::Shop.Stock document) => Produce(PersistenceInfo.UnknownPartition, document);
+
+    /// <summary>Produces a row to <paramref name="partition"/>, which is not checked, and leaves this cache as it is.</summary>
+    public void Produce(int partition, global::Shop.Stock document) => Producer.Produce(Topic, partition, document.Key, document);
+
+    /// <summary>
+    /// Produces the deletion of <paramref name="key"/> and leaves this cache as it is. The consumer drops what its own
+    /// process produced, so the cache keeps the row.
+    /// </summary>
+    public void ProduceDelete((int, string) key) => ProduceDelete(PersistenceInfo.UnknownPartition, key);
+
+    /// <summary>
+    /// Produces the deletion of <paramref name="key"/> to <paramref name="partition"/>, which is not checked, and leaves
+    /// this cache as it is.
+    /// </summary>
+    public void ProduceDelete(int partition, (int, string) key) => Producer.Delete(Topic, partition, key);
+
+    /// <summary>
+    /// Produces every row the cache holds, and returns how many. It is for repairing a topic: it locks the whole store
+    /// while it copies the rows, and does not wait for their delivery.
+    /// </summary>
+    public int ForceProduceAll()
+    {
+        var producer = Producer;
+        using var rows = Cache.Query().ExecutePooled();
+        for (var i = 0; i < rows.Count; i++)
+            producer.Produce(Topic, rows[i].__PragueMetadata__.Partition, rows[i].Key, rows[i]);
+        return rows.Count;
+    }
+
+    private global::Prague.Kafka.IO.KafkaCacheProducer Producer
+        => _producer ?? throw new global::System.InvalidOperationException("StockCache has no producer: it is not registered as a cache that Kafka feeds.");
+
+    private int PartitionOf((int, string) key, int requested)
+    {
+        var stored = Cache.TryGet(key, out var resident) ? resident.__PragueMetadata__.Partition : PersistenceInfo.UnknownPartition;
+        return global::Prague.Kafka.Generated.PartitionRouting.Resolve(requested, stored, _partitionCount, Topic);
+    }
 
     /// <summary>Gives the row under <paramref name="key"/>. Returns false when there is none.</summary>
     public bool TryGet((int, string) key, [MaybeNullWhen(false)] out global::Shop.Stock document) => Cache.TryGet(key, out document);

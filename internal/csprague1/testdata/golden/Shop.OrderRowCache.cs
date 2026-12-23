@@ -12,7 +12,10 @@ namespace Shop;
 public sealed partial class OrderRowCache :
     IDataCache<long, global::Shop.OrderRow>,
     IDataCache<OrderRowCache, long, global::Shop.OrderRow>,
-    ICacheRegisterable<OrderRowCache>
+    ICacheRegisterable<OrderRowCache>,
+    global::Prague.Kafka.IKafkaCache,
+    global::Prague.Kafka.IKafkaConfigurable<OrderRowCache>,
+    global::Prague.Kafka.IKafkaProducerConfigurable<OrderRowCache>
 {
     /// <summary>The topic the rows are read from, unless a registration names another.</summary>
     public const string TopicNameTemplate = "shop.orders";
@@ -100,6 +103,54 @@ public sealed partial class OrderRowCache :
 
     bool IDataCache<long, global::Shop.OrderRow>.Remove(long key, long timestamp, [MaybeNullWhen(false)] out global::Shop.OrderRow value)
         => Cache.Remove(key, timestamp, out value);
+
+    private string? _topic;
+    private int _partitionCount;
+
+    /// <summary>The topic the rows are read from: the one its registration resolved, else <see cref="TopicNameTemplate"/>.</summary>
+    public string Topic => _topic ?? TopicNameTemplate;
+
+    /// <summary>How many partitions the topic has, read when the consumer starts. 0 until then, or when it is not known.</summary>
+    public int PartitionCount => _partitionCount;
+
+    static void global::Prague.Kafka.IKafkaConfigurable<OrderRowCache>.ConfigureTopic(OrderRowCache cache, string topicName)
+        => cache._topic = topicName;
+
+    static void global::Prague.Kafka.IKafkaConfigurable<OrderRowCache>.ConfigurePartitionCount(OrderRowCache cache, int partitionCount)
+        => cache._partitionCount = partitionCount;
+
+    /// <summary>Writes every row to the file at <paramref name="path"/>, as the Kafka records they would be.</summary>
+    public void CreateDump(string path)
+    {
+        using var rows = Cache.Query().ExecutePooled();
+        var records = new List<global::Prague.Kafka.Dump.PragueConsumeResult>(rows.Count);
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var row = rows[i];
+            var headers = new global::Nanov.Kafka.Headers();
+            global::Shop.OrderRow.Derich(row, headers);
+            var written = new List<global::Prague.Kafka.Dump.PragueHeader>(headers.Count);
+            for (var h = 0; h < headers.Count; h++)
+                written.Add(new global::Prague.Kafka.Dump.PragueHeader { Key = headers[h].Key, Value = headers[h].GetValueBytes() });
+            var origin = row.__PragueMetadata__;
+            records.Add(new global::Prague.Kafka.Dump.PragueConsumeResult
+            {
+                Topic = Topic,
+                Partition = origin.Partition,
+                Offset = origin.Offset,
+                TimestampMs = origin.Timestamp,
+                Key = global::Prague.Kafka.Generated.CacheSerde<long>.Serialize(row.Id),
+                Value = global::Prague.Kafka.Generated.CacheSerde<global::Shop.OrderRow>.Serialize(row),
+                Headers = written,
+            });
+        }
+        var bytes = global::MessagePack.MessagePackSerializer.Serialize(records, global::Prague.Kafka.PragueMessagePack.Options);
+        if (global::System.IO.Path.GetDirectoryName(path) is { Length: > 0 } directory)
+            global::System.IO.Directory.CreateDirectory(directory);
+        global::System.IO.File.WriteAllBytes(path, bytes);
+    }
+
+    static void global::Prague.Kafka.IKafkaProducerConfigurable<OrderRowCache>.ConfigureProducer(OrderRowCache cache, global::Prague.Kafka.IO.KafkaCacheProducer producer) { }
 
     /// <summary>Gives the row under <paramref name="key"/>. Returns false when there is none.</summary>
     public bool TryGet(long key, [MaybeNullWhen(false)] out global::Shop.OrderRow document) => Cache.TryGet(key, out document);

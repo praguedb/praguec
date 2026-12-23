@@ -53,3 +53,11 @@ client Halls {
   consume HallRow;
   consume EventRow;
 }
+
+// Lists whose rows may be missing, one inside another.
+table Gaps [topic("shop.gaps")] {
+  key int64 id = 1;
+  list<Line?> lines = 2;
+  list<Line?>? more = 3;
+  list<list<Line?>> groups = 4;
+}

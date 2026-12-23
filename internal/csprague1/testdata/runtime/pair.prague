@@ -198,3 +198,9 @@ client Box {
   consume, produce Price;
   consume, produce Node;
 }
+
+// Shares Show with Box.
+client Till {
+  consume, produce Order;
+  consume Show;
+}

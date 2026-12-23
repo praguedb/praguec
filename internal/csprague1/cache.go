@@ -92,9 +92,9 @@ func emitCache(s *check.Schema, d *check.Decl) string {
 	writeForeignKeyIndexes(&b, r, d)
 	writeJoinedCaches(&b, joins)
 	if readOnly(d) {
-		r.WriteString(&b, cacheInterfaceWrites)
+		r.WriteString(&b, cacheInterfaceWrites+cacheKafka+cacheNoProduce)
 	} else {
-		r.WriteString(&b, cacheWrites)
+		r.WriteString(&b, cacheWrites+cacheKafka+cacheProduce)
 	}
 	reads, rest, _ := strings.Cut(cacheReads, "$Joins")
 	r.WriteString(&b, reads)
@@ -110,7 +110,10 @@ const cacheHead = `/// <summary>The cache of <see cref="$Name">$Name</see> rows.
 public sealed partial class $Cache :
     IDataCache<$Key, $Row>,
     IDataCache<$Cache, $Key, $Row>,
-    ICacheRegisterable<$Cache>
+    ICacheRegisterable<$Cache>,
+    global::Prague.Kafka.IKafkaCache,
+    global::Prague.Kafka.IKafkaConfigurable<$Cache>,
+    global::Prague.Kafka.IKafkaProducerConfigurable<$Cache>
 {
     /// <summary>The topic the rows are read from, unless a registration names another.</summary>
     public const string TopicNameTemplate = "$Topic";

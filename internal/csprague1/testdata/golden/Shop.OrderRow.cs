@@ -52,7 +52,7 @@ public sealed partial class OrderRow :
         return other is not null
             && Id == other.Id
             && Name == other.Name
-            && __EqualLines(Lines.AsSpan(), other.Lines.AsSpan(), forceDeep)
+            && global::Prague.Core.PragueEquality.CacheEquals(Lines.AsSpan(), other.Lines.AsSpan(), forceDeep)
             && Region == other.Region
             && StampedAt == other.StampedAt;
     }
@@ -63,27 +63,10 @@ public sealed partial class OrderRow :
         var hash = new global::System.HashCode();
         hash.Add(Id);
         hash.Add(Name);
-        foreach (var item in Lines.AsSpan())
-        {
-            hash.Add(item?.CacheGetHashCode() ?? 0);
-        }
+        global::Prague.Core.PragueEquality.AddCacheHash(ref hash, Lines.AsSpan());
         hash.Add(Region);
         hash.Add(StampedAt);
         return hash.ToHashCode();
-    }
-
-    private static bool __EqualLines(global::System.ReadOnlySpan<Line> left, global::System.ReadOnlySpan<Line> right, bool forceDeep)
-    {
-        if (left.Length != right.Length)
-            return false;
-        if (!forceDeep && left == right)
-            return true;
-        for (var i = 0; i < left.Length; i++)
-        {
-            if (!(left[i] is null ? right[i] is null : left[i].CacheEquals(right[i], forceDeep)))
-                return false;
-        }
-        return true;
     }
 
     /// <summary>Compares rows with <see cref="CacheEquals(OrderRow)">CacheEquals</see>.</summary>

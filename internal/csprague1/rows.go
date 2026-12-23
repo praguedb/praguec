@@ -5,10 +5,10 @@
 // Prague.Codegen generates nothing from them. The two share no code, so that
 // csharp can be deleted.
 //
-// It writes the first parts so far: immutable rows, their equality and hash,
-// the persistence metadata and the Kafka enricher, and a cache class per keyed
-// row, with lookups by key, writes and unfiltered queries. The WithX filters
-// and indexes, joins, client registration and update types are not written yet.
+// It writes immutable rows, their equality and hash, the persistence metadata
+// and the Kafka enricher; a cache class per keyed row, with its indexes, WithX
+// filters, joins and Kafka half; and a registration class per client. Update
+// types are not written yet.
 //
 // The text targets the runtime that has Prague.Primitives, and MessagePack 4.
 package csprague1
@@ -36,7 +36,9 @@ const (
 
 // Unit is one declaration's emission.
 type Unit struct {
-	Decl      *check.Decl
+	Decl *check.Decl
+	// Client is set, and Decl nil, on a client's registration class.
+	Client    *check.Client
 	Namespace string
 	TypeName  string
 	Source    string
@@ -44,7 +46,7 @@ type Unit struct {
 
 // Emit turns a checked schema into one Unit per declaration, in the schema's
 // own order, and one more after a cached row for its cache class. An extern is
-// written by hand. A client emits nothing yet; SkippedClients says which.
+// written by hand, and a client that only produces registers no cache.
 func Emit(s *check.Schema) []Unit {
 	var units []Unit
 	for _, f := range s.Files {
@@ -56,21 +58,13 @@ func Emit(s *check.Schema) []Unit {
 				units = append(units, Unit{Decl: d, Namespace: f.Namespace, TypeName: cacheName(d), Source: emitCache(s, d)})
 			}
 		}
-	}
-	return units
-}
-
-// SkippedClients are the clients that register caches, which Emit leaves out.
-func SkippedClients(s *check.Schema) []*check.Client {
-	var out []*check.Client
-	for _, f := range s.Files {
 		for _, cl := range f.Clients {
 			if len(cl.Consumes) > 0 {
-				out = append(out, cl)
+				units = append(units, Unit{Client: cl, Namespace: f.Namespace, TypeName: clientClass(cl), Source: emitClient(cl)})
 			}
 		}
 	}
-	return out
+	return units
 }
 
 func emitDecl(d *check.Decl) string {

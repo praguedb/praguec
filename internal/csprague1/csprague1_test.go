@@ -154,22 +154,44 @@ client Reader {
 	}
 }
 
-// A client's registration is not written yet.
-func TestClientsAreSkipped(t *testing.T) {
+// A client's registration names its members from any namespace, keeps clear of
+// a member named like its nested class, and is not written for a client that
+// only produces.
+func TestClients(t *testing.T) {
 	s := schemaOf(t, "a.prague", `revision 1;
 namespace A;
-table T [topic("t")] {
+table Caches [topic("c")] {
   key int64 id = 1;
+}
+table T [topic("t")] [cs: DataCache("Ts")] {
+  key id = 1 (a, b);
+  int64 a = 2;
+  uuid b = 3;
 }
 client Reader {
   consume T;
+  consume Caches;
+}
+client Writer {
+  produce T;
 }
 `)
-	if units := Emit(s); len(units) != 2 || units[0].TypeName != "T" || units[1].TypeName != "TCache" {
-		t.Errorf("a client was written: %v", units)
+	var clients []Unit
+	for _, u := range Emit(s) {
+		if u.Client != nil {
+			clients = append(clients, u)
+		}
 	}
-	if got := SkippedClients(s); len(got) != 1 || got[0].Name != "Reader" {
-		t.Errorf("SkippedClients = %v, want Reader", got)
+	if len(clients) != 1 || clients[0].TypeName != "ReaderClient" || clients[0].Decl != nil {
+		t.Fatalf("wrote %v, want ReaderClient", clients)
+	}
+	for _, want := range []string{
+		"AddPragueReaderCaches(", "public sealed class ClientCaches", "Action<ClientCaches>? caches = null)",
+		"T = builder.AddCache<global::A.Ts, (long, Guid), global::A.T>();",
+	} {
+		if !strings.Contains(clients[0].Source, want) {
+			t.Errorf("missing %q in:\n%s", want, clients[0].Source)
+		}
 	}
 }
 
@@ -259,7 +281,7 @@ func TestAgainstTheRuntime(t *testing.T) {
 	}
 	// One text, compiled against both families: the methods have the same
 	// names, take the same arguments and keep the same rows.
-	for _, name := range []string{"Filters", "Joins"} {
+	for _, name := range []string{"Filters", "Joins", "Produce"} {
 		text := readFixture(t, filepath.Join("runtime", name+".template"))
 		for _, namespace := range []string{"Legacy", "Fresh"} {
 			write(namespace, name, strings.ReplaceAll(text, "NAMESPACE", namespace))

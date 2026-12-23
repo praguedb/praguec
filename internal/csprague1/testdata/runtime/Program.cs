@@ -276,6 +276,15 @@ Check(Fresh.CompositeKeys.Run() == "3 4", "a prepared filter on a composite key'
 	Check(halls.GetCache<Views.HallRowCache>().Query().JoinWithEventRow().Execute().Single().Right.Single().Id == 2, "a reverse join by a missing key");
 }
 
+// A missing row in a list equals only another.
+{
+	Views.Gaps Row(params Views.Line?[] lines) => new() { Id = 1, Lines = [.. lines], More = [.. lines], Groups = [[.. lines]] };
+	Views.Line line = new() { Sku = "a" };
+	var gaps = Row(null, line);
+	Check(gaps.CacheEquals(Row(null, new() { Sku = "a" })) && gaps.CacheGetHashCode() == Row(null, new() { Sku = "a" }).CacheGetHashCode(), "equal lists with a gap differ");
+	Check(!gaps.CacheEquals(Row(line, null)) && !gaps.CacheEquals(Row(line, line)) && !gaps.CacheEquals(Row(null, null)) && !gaps.CacheEquals(Row(null, line, null)), "a gap equals a row");
+}
+
 // A view's own indexes, against a scan with the same condition.
 var (many, ranges) = (new Views.ManyCache(), new Views.RangesCache());
 for (var round = 0; round < 2; round++) {
@@ -452,6 +461,8 @@ settable.SetPragueMetadata(5, 6, 7);
 Check(settable.__PragueMetadata__ is { Timestamp: 5, Offset: 6, Partition: 7 }, "the metadata is not kept");
 
 Console.WriteLine(failures == 0 ? "ok" : $"{failures} failed");
+await Broker.Run(Check);
+
 return failures == 0 ? 0 : 1;
 
 static Legacy.Order Sample() => new() {
