@@ -85,6 +85,8 @@ func TestIndexRules(t *testing.T) {
 		{"one index per member", "", "  status [index] [index];", diag.DuplicateIndex, "already indexed"},
 		{"unique belongs to the source", "", "  id [unique];", diag.UniqueOutsideSource, "producer's fact"},
 		{"index belongs to the view", "  int64 other = 6 [index];", "  id;", diag.IndexOutsideView, "consumer's view"},
+		{"a list has no one value to be unique", "  list<int64> others = 6 [unique];", "  id;", diag.IndexTypeUnsupported, "is a list"},
+		{"nor has an optional list", "  list<int64>? others = 6 [unique];", "  id;", diag.IndexTypeUnsupported, "is a list"},
 		{"unique takes no argument", "  int64 other = 6 [unique(yes)];", "  id;", diag.MalformedIndex, "takes no arguments"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

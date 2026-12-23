@@ -62,8 +62,7 @@ func Check(files FileSet, bag *diag.Bag) *Schema { return CheckWith(files, bag, 
 type Options struct {
 	// UniqueForeignKeys makes a foreign key with `[unique]` one-to-one: no two
 	// rows hold its value, so the target has at most one row that names it. A
-	// view that asks for `[index(many)]` there keeps many-to-one, and a list
-	// is never one-to-one. The other backends derive a cardinality from the
+	// view that asks for `[index(many)]` there keeps many-to-one. The other backends derive a cardinality from the
 	// key alone, and have released output that depends on it.
 	UniqueForeignKeys bool
 }

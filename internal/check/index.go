@@ -92,7 +92,7 @@ func (c *checker) indexOnForeignKey(w *fileWork, m *Member, a *syntax.Annotation
 // uniqueForeignKey is whether m is a foreign key that no two rows share by the
 // producer's word.
 func (c *checker) uniqueForeignKey(m *Member) bool {
-	return c.options.UniqueForeignKeys && m.Unique && len(m.Relations) > 0 && m.Type.Kind != TypeCollection
+	return c.options.UniqueForeignKeys && m.Unique && len(m.Relations) > 0
 }
 
 // manyToOneKey is whether m holds a ManyToOne foreign key.
@@ -130,6 +130,10 @@ func (c *checker) uniqueMember(w *fileWork, d *Decl, m *Member, a *syntax.Annota
 			"`%s` is on the %s `%s`; put it on a field", syntax.UniqueAnnotation, m.Kind, m.Name)
 	case strings.TrimSpace(a.Text) != syntax.UniqueAnnotation:
 		w.sink.Raise(diag.MalformedIndex, a.Span, "`%s` takes no arguments", syntax.UniqueAnnotation)
+	case m.Type.Kind == TypeCollection:
+		w.sink.Raise(diag.IndexTypeUnsupported, a.Span,
+			"`%s` is a list, and `[%s]` is about one value per row; nothing would hold its elements to it",
+			m.Name, syntax.UniqueAnnotation)
 	default:
 		m.Unique = true
 	}

@@ -3043,7 +3043,7 @@ func TestAUniqueForeignKey(t *testing.T) {
 		{"uint16 quote = 2 [references(CurrencyInfo)] [unique]", "[index(many)]", []diag.Code{diag.IndexOnForeignKey}, nil, OneToOne, ManyToOne},
 		{"uint16 quote = 2 [references(CurrencyInfo)] [unique]", "[index(range)]", []diag.Code{diag.IndexConflictsWithForeignKey}, []diag.Code{diag.IndexConflictsWithForeignKey}, OneToOne, OneToOne},
 		{"uint16 quote = 2 [references(CurrencyInfo)]", "[index]", []diag.Code{diag.IndexOnForeignKey}, []diag.Code{diag.IndexOnForeignKey}, ManyToOne, ManyToOne},
-		{"list<uint16> quote = 2 [references(CurrencyInfo)] [unique]", "", nil, nil, ManyToOne, ManyToOne},
+		{"list<uint16> quote = 2 [references(CurrencyInfo)]", "", nil, nil, ManyToOne, ManyToOne},
 	} {
 		src := relationSchema(tc.field + ";")
 		src["a.prague"] += "view SlimRate of ExchangeRate { id; quote " + tc.index + "; }\n"

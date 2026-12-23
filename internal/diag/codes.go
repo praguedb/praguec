@@ -338,7 +338,8 @@ const (
 	// writes, so it is stated once on the source and every view inherits it.
 	UniqueOutsideSource Code = 333
 	// IndexTypeUnsupported is `[index(range)]` on a member whose type has no
-	// order -- a bool, bytes, raw, a collection or a struct.
+	// order -- a bool, bytes, raw, a collection or a struct -- or `[unique]`
+	// on a list, whose row has many values rather than one.
 	IndexTypeUnsupported Code = 334
 	// RelationTypeMismatch is a foreign key whose type is not its target's
 	// key type: `uint16 quote [references(CurrencyInfo)]` beside
