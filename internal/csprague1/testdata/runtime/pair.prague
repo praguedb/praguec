@@ -134,3 +134,67 @@ table Item [topic("shop.items")] {
   list<uuid> owners = 23 [array];
   date due = 24;
 }
+
+// Every shape of a foreign key: over a string, part of a key,
+// two onto one table, the whole key, a list, an enum over the target's key,
+// and a row's own table.
+table Venue [topic("shop.venues")] {
+  key string code = 1;
+  int32 size = 2;
+}
+
+table Show [topic("shop.shows")] {
+  key int64 id = 1;
+  string name = 2;
+  string venue = 3 [references(Venue)];
+}
+
+table Ticket [topic("shop.tickets")] {
+  key key = 1 (show_id, seat);
+  int64 show_id = 2 [references(Show)];
+  int32 seat = 3;
+  int64 swap_id = 4 [references(Show)];
+  bool sold = 5;
+}
+
+table Live [topic("shop.live")] {
+  key int64 show_id = 1 [references(Show)];
+  int32 viewers = 2;
+}
+
+table Playlist [topic("shop.playlists")] {
+  key int32 id = 1;
+  list<int64> shows = 2 [references(Show)];
+}
+
+enum Coin : uint16 {
+  NONE = 0;
+  EURO = 1;
+  POUND = 2;
+}
+
+table Rate [topic("shop.rates")] {
+  key uint16 number = 1;
+  double value = 2;
+}
+
+table Price [topic("shop.prices")] {
+  key int32 id = 1;
+  Coin coin = 2 [references(Rate)];
+}
+
+table Node [topic("shop.nodes")] {
+  key int32 id = 1;
+  int32 parent = 2 [references(Node)];
+}
+
+client Box {
+  consume, produce Venue;
+  consume, produce Show;
+  consume, produce Ticket;
+  consume, produce Live;
+  consume, produce Playlist;
+  consume, produce Rate;
+  consume, produce Price;
+  consume, produce Node;
+}

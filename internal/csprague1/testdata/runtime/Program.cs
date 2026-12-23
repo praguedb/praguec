@@ -251,6 +251,31 @@ foreach (var (want, got) in filtered)
 	Check(want == got, $"{got}\n  Prague.Codegen's {want}");
 Check(filtered.Length > 200 && filtered.Count(f => !f.Second.EndsWith(": ")) > 180, $"{filtered.Length} filters compared");
 
+foreach (var ticketsFirst in new[] { true, false }) {
+	var joined = Legacy.Joins.Run(ticketsFirst).Zip(Fresh.Joins.Run(ticketsFirst)).ToArray();
+	foreach (var (want, got) in joined)
+		Check(want == got, $"{got}\n  Prague.Codegen's {want}");
+	Check(joined.Length > 90 && joined.Count(j => !j.Second.EndsWith(": ")) > 85, $"{joined.Length} joins compared");
+}
+
+Check(Fresh.CompositeKeys.Run() == "3 4", "a prepared filter on a composite key's row");
+
+// Views, joined by a key that may be missing.
+{
+	DerivedIndexes<Views.EventRowCache>.Register(static c => c.Cache.TryAddDerivedIndex("Hall", DerivedIndexUse.ForeignKey, static s => Views.EventRowCache.CreateDerivedForeignKeyIndexHall(s)));
+	var halls = new DataCacheRegistryBuilder().Register<Views.HallRowCache>().Build();
+	IDataCache<string, Views.HallRow> named = halls.GetCache<Views.HallRowCache>();
+	IDataCache<long, Views.EventRow> events = halls.GetCache<Views.EventRowCache>();
+	named.AddOrUpdate(new Views.HallRow { Code = "a" }, 1, out _);
+	events.AddOrUpdate(new Views.EventRow { Id = 1, Hall = "a" }, 1, out _);
+	events.AddOrUpdate(new Views.EventRow { Id = 2 }, 1, out _);
+	events.AddOrUpdate(new Views.EventRow { Id = 1 }, 2, out _);
+	events.AddOrUpdate(new Views.EventRow { Id = 2, Hall = "a" }, 2, out _);
+	events.AddOrUpdate(new Views.EventRow { Id = 3 }, 2, out _);
+	Check(string.Join(" ", halls.GetCache<Views.EventRowCache>().Query().JoinWithHallRow().Execute().Select(r => $"{r.Left.Id}:{r.Right?.Code}").Order()) == "1: 2:a 3:", "a join by a missing key");
+	Check(halls.GetCache<Views.HallRowCache>().Query().JoinWithEventRow().Execute().Single().Right.Single().Id == 2, "a reverse join by a missing key");
+}
+
 // A view's own indexes, against a scan with the same condition.
 var (many, ranges) = (new Views.ManyCache(), new Views.RangesCache());
 for (var round = 0; round < 2; round++) {
@@ -507,5 +532,21 @@ namespace Shop {
 	[MessagePackObject]
 	public sealed record Geo {
 		[Key(0)] public string Name { get; init; } = "";
+	}
+}
+
+namespace Fresh {
+	/// <summary>What Prague.Codegen does not write: a prepared filter on a joined row with a composite key.</summary>
+	static class CompositeKeys {
+		public readonly record struct Args(int Seat);
+
+		public static string Run() {
+			var registry = new DataCacheRegistryBuilder().Register<ShowCache>().Build();
+			registry.GetCache<ShowCache>().AddOrUpdate(new Show { Id = 1 });
+			for (var i = 1; i <= 4; i++)
+				registry.GetCache<TicketCache>().AddOrUpdate(new Ticket { ShowId = 1, Seat = i });
+			var query = registry.GetCache<ShowCache>().Prepare<Args>().JoinWithTicketByShowId(static t => t.Where(static (x, in a) => x.Seat > a.Seat)).Build();
+			return string.Join(" ", query.Execute(new(2)).Single().Right.Select(t => t.Seat).Order());
+		}
 	}
 }

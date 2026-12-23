@@ -62,7 +62,7 @@ func parsed(t check.Type) bool {
 	return t.Kind == check.TypeScalar && scalars[t.Name] != "" && t.Name != "string" && t.Name != "raw"
 }
 
-func emitCache(d *check.Decl) string {
+func emitCache(s *check.Schema, d *check.Decl) string {
 	var b strings.Builder
 	b.WriteString("#nullable enable\n\n")
 	// A cache writes no attribute of MessagePack's, only its row's types.
@@ -83,21 +83,26 @@ func emitCache(d *check.Decl) string {
 		"$Topic", or(d.Topic, "Cache."+d.Name),
 		"$Parsable", fmt.Sprint(parsableKey(d)),
 	)
-	filters := filtersOf(d)
+	filters, joins := filtersOf(d), joinsOf(s, d)
 	head, tail, _ := strings.Cut(cacheHead, "$Indexes")
 	r.WriteString(&b, head)
 	writeExplicitIndexes(&b, filters)
 	r.WriteString(&b, tail)
 	writeIndexProperties(&b, r, filters)
+	writeForeignKeyIndexes(&b, r, d)
+	writeJoinedCaches(&b, joins)
 	if readOnly(d) {
 		r.WriteString(&b, cacheInterfaceWrites)
 	} else {
 		r.WriteString(&b, cacheWrites)
 	}
-	r.WriteString(&b, cacheReads)
+	reads, rest, _ := strings.Cut(cacheReads, "$Joins")
+	r.WriteString(&b, reads)
+	writeWiring(&b, joins)
+	r.WriteString(&b, rest)
 	writeQueryParser(&b, r, d)
 	b.WriteString("}\n")
-	writeFilters(&b, r, d, filters)
+	writeFilters(&b, r, d, filters, joins)
 	return b.String()
 }
 
@@ -246,7 +251,7 @@ const cacheReads = `
             cache.QueryParser.QueryableFields,
             query => cache.QueryParser.StringQueryPooled(query),
             static row => (($Row)row).$key));
-    }
+$Joins    }
 
     private static long Now() => global::System.DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 `

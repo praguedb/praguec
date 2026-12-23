@@ -236,7 +236,7 @@ public sealed partial class OrderRowCache :
     }
 }
 
-/// <summary>The filters of a OrderRowCache query, over its key and its own indexes.</summary>
+/// <summary>The filters of a OrderRowCache query, over its key and its own indexes, and its joins.</summary>
 public static class OrderRowCacheQueryExtensions
 {
     extension<TDiscriminator, TExecutor, TResolverChain, TResult>(

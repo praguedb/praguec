@@ -27,3 +27,29 @@ view Ranges of Item {
   until [index(range)];
   weight [index(range)];
 }
+
+// A client that joins a view to a view, by a key that may be missing.
+table Hall [topic("shop.halls")] {
+  key string code = 1;
+  int32 size = 2;
+}
+
+table Event [topic("shop.events")] {
+  key int64 id = 1;
+  string? hall = 2 [references(Hall)];
+  int32 kind = 3;
+}
+
+view HallRow of Hall {
+  code;
+}
+
+view EventRow of Event {
+  id;
+  hall;
+}
+
+client Halls {
+  consume HallRow;
+  consume EventRow;
+}

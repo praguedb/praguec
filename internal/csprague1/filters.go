@@ -25,6 +25,7 @@ type filter struct {
 	text     bool // key is string, the one reference type
 	unique   bool
 	ordered  bool // has a range index
+	foreign  bool // a client joins by it, and its index serves the filters too
 	constant bool // its values can be C# constants, which WithoutX(value) needs
 }
 
@@ -55,6 +56,9 @@ func filtersOf(d *check.Decl) []filter {
 }
 
 func filterOf(d *check.Decl, m *check.Member) (filter, bool) {
+	if r := foreignKey(m); r != nil && m != d.Key {
+		return filter{name: indexName(d, m), key: keyType(r.Join), list: isList(emittedType(d, m)), foreign: true}, true
+	}
 	if m.Kind == check.MemberCompositeKey || m == d.Key && m.Index != check.IndexRange {
 		return filter{}, false
 	}
@@ -189,6 +193,9 @@ const hidden = "    [global::System.ComponentModel.EditorBrowsable(global::Syste
 // writeIndexProperties writes a property per index a filter reads.
 func writeIndexProperties(b *strings.Builder, r *strings.Replacer, fs []filter) {
 	for _, f := range fs {
+		if f.foreign {
+			continue
+		}
 		if f.kind != check.IndexNone {
 			r.WriteString(b, fmt.Sprintf("\n    /// <summary>The rows by their %s.</summary>\n    public %s %sIndex { get; }\n", f.name, f.indexType(f.explicitUse()), f.name))
 			continue
@@ -233,10 +240,10 @@ func writeIndexProperties(b *strings.Builder, r *strings.Replacer, fs []filter) 
 // writeFilters writes the extension classes with the WithX methods. The class
 // names are part of the contract: Prague.Codegen finds the cache of a derived
 // WithX call by the class that holds it.
-func writeFilters(b *strings.Builder, r *strings.Replacer, d *check.Decl, fs []filter) {
+func writeFilters(b *strings.Builder, r *strings.Replacer, d *check.Decl, fs []filter, js []join) {
 	var explicit, implicit []filter
 	for _, f := range fs {
-		if f.kind != check.IndexNone {
+		if f.kind != check.IndexNone || f.foreign {
 			explicit = append(explicit, f)
 		} else {
 			implicit = append(implicit, f)
@@ -252,10 +259,12 @@ func writeFilters(b *strings.Builder, r *strings.Replacer, d *check.Decl, fs []f
 	if name := strings.TrimPrefix(propertyName(d, d.Key), "@"); name != "Key" {
 		keys = append(keys, name)
 	}
-	class := func(suffix, doc, head string, body func(w methods)) {
+	class := func(suffix, doc, head string, body func(w methods), joins ...join) {
 		r.WriteString(b, "\n/// <summary>"+doc+"</summary>\npublic static class $Cache"+suffix+"\n{\n"+head)
 		body(methods{b, r, strings.HasSuffix(suffix, "PreparedQueryExtensions")})
-		b.WriteString("    }\n" + strings.NewReplacer("$Cache", cacheName(d), "$Row", qualified(d), "$Key", keyType(d)).Replace(cacheOf) + "}\n")
+		b.WriteString("    }\n")
+		writeJoins(b, d, joins)
+		b.WriteString(strings.NewReplacer("$Cache", cacheName(d), "$Row", qualified(d), "$Key", keyType(d)).Replace(cacheOf) + "}\n")
 	}
 	own := func(w methods) {
 		for i, name := range keys {
@@ -273,7 +282,7 @@ func writeFilters(b *strings.Builder, r *strings.Replacer, d *check.Decl, fs []f
 			}
 		}
 	}
-	class("QueryExtensions", "The filters of a $Cache query, over its key and its own indexes.", eagerHead, own)
+	class("QueryExtensions", "The filters of a $Cache query, over its key and its own indexes, and its joins.", eagerHead, own, js...)
 	class("PreparedQueryExtensions", "The filters of a prepared $Cache query, over its key and its own indexes.", preparedHead, own)
 	if len(implicit) == 0 {
 		return

@@ -288,7 +288,7 @@ public sealed partial class StockCache :
     }
 }
 
-/// <summary>The filters of a StockCache query, over its key and its own indexes.</summary>
+/// <summary>The filters of a StockCache query, over its key and its own indexes, and its joins.</summary>
 public static class StockCacheQueryExtensions
 {
     extension<TDiscriminator, TExecutor, TResolverChain, TResult>(

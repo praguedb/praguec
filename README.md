@@ -71,8 +71,10 @@ bytes.
   class per keyed row with lookups, writes, queries and the `WithX` filters. A
   view's `[index]` builds an index. A filter on any other member needs one that
   Prague.Codegen registers in the executable, and it does not do that for these
-  caches yet. It writes no joins, client registration or update types yet, and
-  it says on stderr what it left out. Rows are immutable: members are `init`, a list is a
+  caches yet. Caches one `client` consumes get `JoinWith` methods for the
+  relations between them, whose indexes Prague.Codegen registers too. It writes
+  no client registration or update types yet, and it says on stderr what it
+  left out. Rows are immutable: members are `init`, a list is a
   `PragueList<T>`, and `bytes` or an `[array]` list is a `PragueArray<T>`. A
   project that compiles them turns off two MessagePack warnings, `MsgPack007`
   for composite keys and `MsgPack111` for views. A row with a `[default(...)]`

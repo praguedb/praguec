@@ -246,17 +246,24 @@ func TestAgainstTheRuntime(t *testing.T) {
 		}
 	}
 	for _, u := range csharp.Emit(in("Legacy")) {
+		if u.Decl == nil {
+			continue // the client's registration, which is not part of this comparison
+		}
 		// The indexes cs-prague1's caches always have: Prague.Codegen registers
 		// them from the calls it sees. --lang cs does not write [unique].
 		source := strings.Replace(u.Source, `[DataCache]`, `[DataCache(DeriveIndexes = true)]`, 1)
-		source = strings.Replace(source, "public string Code ", "[DataCacheUnique] public string Code ", 1)
+		if u.TypeName == "Item" {
+			source = strings.Replace(source, "public string Code ", "[DataCacheUnique] public string Code ", 1)
+		}
 		write(u.Namespace, u.TypeName, source)
 	}
-	// One text, compiled against both families: the filters have the same
+	// One text, compiled against both families: the methods have the same
 	// names, take the same arguments and keep the same rows.
-	filters := readFixture(t, filepath.Join("runtime", "Filters.template"))
-	for _, namespace := range []string{"Legacy", "Fresh"} {
-		write(namespace, "Filters", strings.ReplaceAll(filters, "NAMESPACE", namespace))
+	for _, name := range []string{"Filters", "Joins"} {
+		text := readFixture(t, filepath.Join("runtime", name+".template"))
+		for _, namespace := range []string{"Legacy", "Fresh"} {
+			write(namespace, name, strings.ReplaceAll(text, "NAMESPACE", namespace))
+		}
 	}
 	for _, u := range Emit(views) {
 		write(u.Namespace, u.TypeName, u.Source)
@@ -307,5 +314,53 @@ func copyFile(t *testing.T, from, to string) {
 	}
 	if err := os.WriteFile(to, b, 0o644); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Two keys onto one table need names that tell them apart, a view is joined
+// in its table's place, and a relation no client joins writes nothing.
+func TestJoinNames(t *testing.T) {
+	schema := schemaOf(t, "a.prague", `revision 1;
+namespace A;
+table Show {
+  key int64 id = 1;
+}
+table Venue {
+  key int64 id = 1;
+}
+table Ticket {
+  key int64 id = 1;
+  int64 show_id = 2 [references(Show)];
+  int64 swap_id = 3 [references(Show)];
+  int64 venue_id = 4 [references(Venue)];
+}
+view ShowRow of Show {
+  id;
+}
+client Box {
+  consume ShowRow;
+  consume Ticket;
+}
+`)
+	names := func(row string) []string {
+		var out []string
+		for _, d := range schema.Files[0].Decls {
+			if d.Name == row {
+				for _, j := range joinsOf(schema, d) {
+					out = append(out, j.name)
+				}
+			}
+		}
+		return out
+	}
+	for row, want := range map[string][]string{
+		"Ticket":  {"ShowRowByShowId", "ShowRowBySwapId"},
+		"ShowRow": {"TicketByShowId", "TicketBySwapId"},
+		"Show":    nil,
+		"Venue":   nil,
+	} {
+		if got := names(row); !slices.Equal(got, want) {
+			t.Errorf("%s joins %v, want %v", row, got, want)
+		}
 	}
 }

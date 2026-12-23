@@ -324,7 +324,7 @@ func report(w io.Writer, format diag.Format, res *load.Result, bag *diag.Bag) {
 // prague1Notes says on stderr what cs-prague1 leaves out of this run: it is
 // built part by part, and a missing part must not look like a schema's fault.
 func prague1Notes(w io.Writer, schema *check.Schema, decls map[*check.Decl]bool, targets []string) {
-	fmt.Fprintln(w, "praguec: note: --lang cs-prague1 is incomplete: it writes rows and their cache classes, and no joins, client registration or update types yet")
+	fmt.Fprintln(w, "praguec: note: --lang cs-prague1 is incomplete: it writes rows and their cache classes, and no client registration or update types yet")
 	for _, cl := range csprague1.SkippedClients(schema) {
 		if slices.Contains(targets, cl.File.Path) {
 			fmt.Fprintf(w, "praguec: note: client %s is not written yet\n", cl.Name)

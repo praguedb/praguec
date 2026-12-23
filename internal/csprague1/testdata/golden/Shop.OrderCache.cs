@@ -761,7 +761,7 @@ public sealed partial class OrderCache :
     }
 }
 
-/// <summary>The filters of a OrderCache query, over its key and its own indexes.</summary>
+/// <summary>The filters of a OrderCache query, over its key and its own indexes, and its joins.</summary>
 public static class OrderCacheQueryExtensions
 {
     extension<TDiscriminator, TExecutor, TResolverChain, TResult>(

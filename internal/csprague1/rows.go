@@ -53,7 +53,7 @@ func Emit(s *check.Schema) []Unit {
 				units = append(units, Unit{Decl: d, Namespace: f.Namespace, TypeName: d.Name, Source: emitDecl(d)})
 			}
 			if isCache(d) {
-				units = append(units, Unit{Decl: d, Namespace: f.Namespace, TypeName: cacheName(d), Source: emitCache(d)})
+				units = append(units, Unit{Decl: d, Namespace: f.Namespace, TypeName: cacheName(d), Source: emitCache(s, d)})
 			}
 		}
 	}

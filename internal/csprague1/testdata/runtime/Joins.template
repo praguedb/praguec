@@ -1,0 +1,133 @@
+// Compiled twice, with NAMESPACE as Legacy and as Fresh.
+#nullable enable
+using Prague.Core;
+
+namespace NAMESPACE;
+
+/// <summary>The named joins of the caches client Box consumes, as text a query's result reads as.</summary>
+static class Joins {
+	public readonly record struct Args(int Seat, bool Sold);
+
+	readonly struct Backwards : IComparer<Show> {
+		public int Compare(Show? x, Show? y) => y!.Id.CompareTo(x!.Id);
+	}
+
+	public static IEnumerable<string> Run(bool ticketsFirst) {
+		// Either end of the relations brings the others with it.
+		var builder = new DataCacheRegistryBuilder();
+		builder = ticketsFirst ? builder.Register<TicketCache>() : builder.Register<ShowCache>();
+		var registry = builder.Register<PriceCache>().Register<NodeCache>().Build(collectStatistics: true);
+		yield return "caches: " + string.Join(" ", registry.GetCaches().Select(c => c.Name).Order());
+		// Typed in full: Prague.Codegen traces a query to its cache by the text.
+		VenueCache venues = registry.GetCache<VenueCache>();
+		ShowCache shows = registry.GetCache<ShowCache>();
+		TicketCache tickets = registry.GetCache<TicketCache>();
+		LiveCache live = registry.GetCache<LiveCache>();
+		PlaylistCache playlists = registry.GetCache<PlaylistCache>();
+		RateCache rates = registry.GetCache<RateCache>();
+		PriceCache prices = registry.GetCache<PriceCache>();
+		NodeCache nodes = registry.GetCache<NodeCache>();
+
+		for (var i = 1; i <= 3; i++)
+			venues.AddOrUpdate(new Venue { Code = "v" + i, Size = i * 10 });
+		for (var i = 1; i <= 12; i++)
+			shows.AddOrUpdate(new Show { Id = i, Name = "s" + i % 4, Venue = "v" + i % 5 }); // v0 and v4 are nowhere
+		for (var i = 1; i <= 40; i++)
+			tickets.AddOrUpdate(new Ticket { ShowId = 1 + i % 14, Seat = i, SwapId = 1 + i % 3, Sold = i % 3 == 0 }); // 13 and 14 are not shows
+		for (var i = 2; i <= 16; i += 2)
+			live.AddOrUpdate(new Live { ShowId = i, Viewers = i * 100 });
+		for (var i = 1; i <= 6; i++)
+			playlists.AddOrUpdate(new Playlist { Id = i, Shows = i == 6 ? [] : [i, i + 1, 40 + i] });
+		rates.AddOrUpdate(new Rate { Number = 1, Value = 1.5 });
+		for (var i = 0; i < 6; i++) {
+			prices.AddOrUpdate(new Price { Id = i, Coin = (Coin)(i % 3) });
+			nodes.AddOrUpdate(new Node { Id = i, Parent = i / 2 });
+		}
+		foreach (var line in Queries("filled"))
+			yield return line;
+		shows.AddOrUpdate(new Show { Id = 3, Name = "moved", Venue = "v1" });
+		shows.Remove(4);
+		for (var i = 1; i <= 40; i += 5)
+			tickets.AddOrUpdate(new Ticket { ShowId = 1 + i % 14, Seat = i, SwapId = 9, Sold = true });
+		tickets.Remove((3, 2));
+		live.Remove(6);
+		playlists.AddOrUpdate(new Playlist { Id = 6, Shows = [1, 2, 3, 4] });
+		venues.Remove("v2");
+		foreach (var line in Queries("changed"))
+			yield return line;
+
+		List<string> Queries(string when) {
+			var all = new List<string>();
+			void Add<T>(string name, QueryResults<T> rows, Func<T, string> text, bool ordered = false) {
+				var lines = rows.Select(text);
+				all.Add($"{when}, {name}: {string.Join(" ", ordered ? lines : lines.Order(StringComparer.Ordinal))}");
+			}
+			string T(Ticket t) => $"{t.ShowId}/{t.Seat}";
+			string Ts(QueryResults<Ticket> r) => "[" + string.Join(",", r.Select(T).Order(StringComparer.Ordinal)) + "]";
+			string Ss(QueryResults<Show> r) => "[" + string.Join(",", r.Select(x => x.Id).Order()) + "]";
+			string Ps(QueryResults<Playlist> r) => "[" + string.Join(",", r.Select(x => x.Id).Order()) + "]";
+
+			// Forward, many to one.
+			Add("venue", shows.Query().JoinWithVenue().Execute(), r => $"{r.Left.Id}:{r.Right?.Size}");
+			Add("inner venue", shows.Query().InnerJoinWithVenue().Execute(), r => $"{r.Left.Id}:{r.Right!.Size}");
+			Add("some venues", shows.Query().JoinWithVenue(static v => v.WithKey("v1")).Execute(), r => $"{r.Left.Id}:{r.Right?.Size}");
+			Add("some inner venues", shows.Query().InnerJoinWithVenue(static (v, n) => v.Where(x => x.Size > n), 10).Execute(), r => $"{r.Left.Id}:{r.Right!.Size}");
+			Add("a show's filter", shows.Query().WithVenue("v1").JoinWithVenue().Execute(), r => $"{r.Left.Id}:{r.Right?.Size}");
+			Add("a sorted venue", shows.Query().Sort(new Backwards()).JoinWithVenue().Execute(), r => $"{r.Left.Id}:{r.Right?.Size}", ordered: true);
+			// Forward, two keys onto one table, one of them part of the key.
+			Add("show", tickets.Query().JoinWithShowByShowId().Execute(), r => $"{T(r.Left)}:{r.Right?.Name}");
+			Add("swap", tickets.Query().InnerJoinWithShowBySwapId().Execute(), r => $"{T(r.Left)}:{r.Right!.Name}");
+			Add("both", tickets.Query().InnerJoinWithShowByShowId().JoinWithShowBySwapId().Execute(), r => $"{T(r.Left)}:{r.Right!.Name}:{r.Right2?.Id}");
+			Add("tickets of a show", tickets.Query().WithShowId(3L).Execute(), T);
+			Add("tickets of shows", tickets.Query().WithSwapId(new long[] { 1, 9 }).WithSold(true).Execute(), T);
+			// Reverse, one to many.
+			Add("tickets", shows.Query().JoinWithTicketByShowId().Execute(), r => $"{r.Left.Id}:{Ts(r.Right)}");
+			Add("inner tickets", shows.Query().InnerJoinWithTicketBySwapId().Execute(), r => $"{r.Left.Id}:{Ts(r.Right)}");
+			Add("sold tickets", shows.Query().JoinWithTicketByShowId(static t => t.WithSold(true)).Execute(), r => $"{r.Left.Id}:{Ts(r.Right)}");
+			Add("one join twice", shows.Query().JoinWithTicketByShowId(static t => t.WithSold(true)).JoinWithTicketByShowId(static t => t.WithSold(false)).Execute(), r => $"{r.Left.Id}:{Ts(r.Right)}{Ts(r.Right2)}");
+			Add("count", shows.Query().CountJoinWithTicketByShowId().Execute(), r => $"{r.Left.Id}:{r.Right.Value}");
+			Add("inner count", shows.Query().InnerCountJoinWithTicketBySwapId(static (t, n) => t.Where(x => x.Seat > n), 35).Execute(), r => $"{r.Left.Id}:{r.Right.Value}");
+			Add("sorted count", shows.Query().Sort(new Backwards()).CountJoinWithTicketByShowId().Execute(), r => $"{r.Left.Id}:{r.Right.Value}", ordered: true);
+			Add("shows of a venue", venues.Query().JoinWithShow().Execute(), r => $"{r.Left.Code}:{Ss(r.Right)}");
+			Add("nested", venues.Query().JoinWithShow(static s => s.InnerJoinWithTicketByShowId()).Execute(),
+				r => $"{r.Left.Code}:[{string.Join(",", r.Right.Select(x => x.Left.Id + Ts(x.Right)).Order(StringComparer.Ordinal))}]");
+			Add("inner nested", venues.Query().InnerJoinWithShow(static s => s.InnerJoinWithLive()).Execute(),
+				r => $"{r.Left.Code}:[{string.Join(",", r.Right.Select(x => $"{x.Left.Id}={x.Right!.Viewers}").Order(StringComparer.Ordinal))}]");
+			// One to one, the whole key, both ways.
+			Add("live", shows.Query().JoinWithLive().Execute(), r => $"{r.Left.Id}:{r.Right?.Viewers}");
+			Add("inner live", shows.Query().InnerJoinWithLive(static l => l.Where(static x => x.Viewers > 500)).Execute(), r => $"{r.Left.Id}:{r.Right!.Viewers}");
+			Add("live show", live.Query().JoinWithShow().Execute(), r => $"{r.Left.ShowId}:{r.Right?.Name}");
+			Add("inner live show", live.Query().InnerJoinWithShow().Execute(), r => $"{r.Left.ShowId}:{r.Right!.Name}");
+			Add("live by its key", live.Query().WithShowId(4L).Execute(), r => $"{r.Viewers}");
+			// A list, both ways.
+			Add("listed shows", playlists.Query().JoinWithShow().Execute(), r => $"{r.Left.Id}:{Ss(r.Right)}");
+			Add("inner listed shows", playlists.Query().InnerJoinWithShow(static s => s.WithName("s1")).Execute(), r => $"{r.Left.Id}:{Ss(r.Right)}");
+			Add("listed count", playlists.Query().CountJoinWithShow().Execute(), r => $"{r.Left.Id}:{r.Right.Value}");
+			Add("inner listed count", playlists.Query().InnerCountJoinWithShow().Execute(), r => $"{r.Left.Id}:{r.Right.Value}");
+			Add("playlists", shows.Query().JoinWithPlaylist().Execute(), r => $"{r.Left.Id}:{Ps(r.Right)}");
+			Add("inner playlists", shows.Query().InnerJoinWithPlaylist().Execute(), r => $"{r.Left.Id}:{Ps(r.Right)}");
+			Add("playlist count", shows.Query().CountJoinWithPlaylist().Execute(), r => $"{r.Left.Id}:{r.Right.Value}");
+			Add("inner playlist count", shows.Query().InnerCountJoinWithPlaylist().Execute(), r => $"{r.Left.Id}:{r.Right.Value}");
+			// An enum over the target's key, and a row's own table.
+			Add("rate", prices.Query().JoinWithRate().Execute(), r => $"{r.Left.Id}:{r.Right?.Value}");
+			Add("prices", rates.Query().JoinWithPrice().Execute(), r => $"{r.Left.Number}:[{string.Join(",", r.Right.Select(x => x.Id).Order())}]");
+			Add("prices by coin", prices.Query().WithCoin((ushort)2).Execute(), r => $"{r.Id}");
+			Add("parent", nodes.Query().JoinWithNode().Execute(), r => $"{r.Left.Id}:{r.Right?.Id}");
+			// Five in one query.
+			Add("five", shows.Query().WithName("s1").JoinWithVenue().JoinWithTicketByShowId().CountJoinWithTicketBySwapId().JoinWithLive().JoinWithPlaylist().Execute(),
+				r => $"{r.Left.Id}:{r.Right?.Size}:{Ts(r.Right2)}:{r.Right3.Value}:{r.Right4?.Viewers}:{Ps(r.Right5)}");
+			// Prepared.
+			Add("prepared venue", shows.Prepare().JoinWithVenue().Build().Execute(), r => $"{r.Left.Id}:{r.Right?.Size}");
+			Add("prepared count", shows.Prepare().InnerCountJoinWithTicketByShowId().BuildFrozen().Execute(), r => $"{r.Left.Id}:{r.Right.Value}");
+			var filtered = venues.Prepare<Args>().JoinWithShow(static s => s.WithName(static a => a.Sold ? "s1" : "s2").Where(static (x, in a) => x.Id > a.Seat - 18)).Build();
+			var inner = playlists.Prepare<Args>().InnerJoinWithShow(static s => s.WithId(static a => (long)a.Seat)).Build();
+			var chain = tickets.Prepare<Args>().WithSold(static a => a.Sold).InnerJoinWithShowByShowId(static s => s.WithName("s1")).JoinWithShowBySwapId().Build();
+			foreach (var args in new Args[] { new(3, true), new(20, false) }) {
+				Add($"prepared shows {args.Seat}", filtered.Execute(args), r => $"{r.Left.Code}:{Ss(r.Right)}");
+				Add($"prepared playlists {args.Seat}", inner.Execute(args), r => $"{r.Left.Id}:{Ss(r.Right)}");
+				Add($"prepared chain {args.Seat}", chain.Execute(args), r => $"{T(r.Left)}:{r.Right!.Id}:{r.Right2?.Id}");
+			}
+			return all;
+		}
+	}
+}
