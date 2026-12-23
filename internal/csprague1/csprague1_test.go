@@ -33,7 +33,7 @@ func schemaOf(t *testing.T, name, src string) *check.Schema {
 	t.Helper()
 	var bag diag.Bag
 	f := source.NewFile(name, src)
-	schema := check.Check(check.FileSet{name: check.Unit{Source: f, File: syntax.Parse(f, &bag)}}, &bag)
+	schema := check.CheckWith(check.FileSet{name: check.Unit{Source: f, File: syntax.Parse(f, &bag)}}, &bag, check.Options{UniqueForeignKeys: true})
 	if bag.Len() != 0 {
 		t.Fatalf("the fixture does not check cleanly:\n%s", diag.RenderAll(f, &bag))
 	}
@@ -415,7 +415,21 @@ table Playlist {
   key int64 id = 1;
   list<int64> shows = 2 [references(Show)];
 }
+table Badge {
+  key int64 id = 1;
+  int64 show_id = 2 [references(Show)] [unique];
+}
+table Pass {
+  key int64 id = 1;
+  int64 show_id = 2 [references(Show)] [unique];
+}
+view PassRow of Pass {
+  id;
+  show_id [index(many)];
+}
 client Box {
+  consume Badge;
+  consume PassRow;
   consume ShowRow;
   consume Ticket;
   consume Live;
@@ -435,7 +449,9 @@ client Box {
 	}
 	for row, want := range map[string][]string{
 		"Ticket":   {"ShowRowByShowId ManyToOne", "ShowRowBySwapId ManyToOne"},
-		"ShowRow":  {"TicketByShowId ManyToOne, Reverse = true", "TicketBySwapId ManyToOne, Reverse = true", "Live OneToOne, Reverse = true", "Playlist ManyToMany, Reverse = true"},
+		"ShowRow":  {"TicketByShowId ManyToOne, Reverse = true", "TicketBySwapId ManyToOne, Reverse = true", "Live OneToOne, Reverse = true", "Playlist ManyToMany, Reverse = true", "Badge OneToOne, Reverse = true", "PassRow ManyToOne, Reverse = true"},
+		"Badge":    {"ShowRow OneToOne"},
+		"PassRow":  {"ShowRow ManyToOne"},
 		"Live":     {"ShowRow OneToOne"},
 		"Playlist": {"ShowRow ManyToMany"},
 		"Show":     nil,

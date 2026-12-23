@@ -27,6 +27,9 @@ static class Joins {
 		RateCache rates = registry.GetCache<RateCache>();
 		PriceCache prices = registry.GetCache<PriceCache>();
 		NodeCache nodes = registry.GetCache<NodeCache>();
+		BadgeCache badges = registry.GetCache<BadgeCache>();
+		PassRowCache passes = registry.GetCache<PassRowCache>();
+		QuoteCache quotes = registry.GetCache<QuoteCache>();
 
 		for (var i = 1; i <= 3; i++)
 			venues.AddOrUpdate(new Venue { Code = "v" + i, Size = i * 10 });
@@ -43,6 +46,12 @@ static class Joins {
 			prices.AddOrUpdate(new Price { Id = i, Coin = (Coin)(i % 3) });
 			nodes.AddOrUpdate(new Node { Id = i, Parent = i / 2 });
 		}
+		for (var i = 1; i <= 7; i++) {
+			badges.AddOrUpdate(new Badge { Id = i, ShowId = i * 2, Label = "b" + i % 2 }); // show 14 is nowhere
+			passes.Cache.AddOrUpdate(i, new PassRow { Id = i, ShowId = 1 + i % 3 }); // the producer broke its word
+		}
+		for (var i = 0; i < 3; i++)
+			quotes.AddOrUpdate(new Quote { Id = 10 + i, Coin = (Coin)i });
 		foreach (var line in Queries("filled"))
 			yield return line;
 		shows.AddOrUpdate(new Show { Id = 3, Name = "moved", Venue = "v1" });
@@ -52,6 +61,9 @@ static class Joins {
 		tickets.Remove((3, 2));
 		live.Remove(6);
 		playlists.AddOrUpdate(new Playlist { Id = 6, Shows = [1, 2, 3, 4] });
+		badges.AddOrUpdate(new Badge { Id = 1, ShowId = 5, Label = "b9" }); // from 2 to 5
+		badges.AddOrUpdate(new Badge { Id = 8, ShowId = 10, Label = "b8" }); // 10 is badge 5's too: the last write wins
+		badges.Remove(3);
 		venues.Remove("v2");
 		foreach (var line in Queries("changed"))
 			yield return line;
@@ -99,6 +111,24 @@ static class Joins {
 			Add("live show", live.Query().JoinWithShow().Execute(), r => $"{r.Left.ShowId}:{r.Right?.Name}");
 			Add("inner live show", live.Query().InnerJoinWithShow().Execute(), r => $"{r.Left.ShowId}:{r.Right!.Name}");
 			Add("live by its key", live.Query().WithShowId(4L).Execute(), r => $"{r.Viewers}");
+			// One to one, a unique key beside the row's own, both ways.
+			Add("badge", shows.Query().JoinWithBadge().Execute(), r => $"{r.Left.Id}:{r.Right?.Id}");
+			Add("inner badge", shows.Query().InnerJoinWithBadge(static b => b.WithLabel("b1")).Execute(), r => $"{r.Left.Id}:{r.Right!.Id}");
+			Add("badge show", badges.Query().JoinWithShow().Execute(), r => $"{r.Left.Id}:{r.Right?.Name}");
+			Add("inner badge show", badges.Query().InnerJoinWithShow(static (s, n) => s.Where(x => x.Id > n), 4L).Execute(), r => $"{r.Left.Id}:{r.Right!.Name}");
+			Add("badge by show", badges.Query().WithShowId(4L).Execute(), r => $"{r.Id}");
+			Add("badges by shows", badges.Query().WithShowId(new long[] { 6, 8, 99 }).Execute(), r => $"{r.Id}");
+			Add("a badge's show's badge", badges.Query().JoinWithShow().Execute(), r => $"{r.Left.ShowId}:{r.Right?.Id}");
+			Add("prepared badge", shows.Prepare().JoinWithBadge().Build().Execute(), r => $"{r.Left.Id}:{r.Right?.Id}");
+			Add("prepared badge show", badges.Prepare().InnerJoinWithShow().Build().Execute(), r => $"{r.Left.Id}:{r.Right!.Id}");
+			Add("nested badge", venues.Query().JoinWithShow(static s => s.InnerJoinWithBadge()).Execute(),
+				r => $"{r.Left.Code}:[{string.Join(",", r.Right.Select(x => $"{x.Left.Id}={x.Right!.Id}").Order(StringComparer.Ordinal))}]");
+			Add("quote", rates.Query().JoinWithQuote().Execute(), r => $"{r.Left.Number}:{r.Right?.Id}");
+			Add("quoted rate", quotes.Query().JoinWithRate().Execute(), r => $"{r.Left.Id}:{r.Right?.Value}");
+			// The consumer asked for many.
+			Add("passes", shows.Query().JoinWithPassRow().Execute(), r => $"{r.Left.Id}:[{string.Join(",", r.Right.Select(x => x.Id).Order())}]");
+			Add("pass count", shows.Query().InnerCountJoinWithPassRow().Execute(), r => $"{r.Left.Id}:{r.Right.Value}");
+			Add("pass show", passes.Query().JoinWithShow().Execute(), r => $"{r.Left.Id}:{r.Right?.Id}");
 			// A list, both ways.
 			Add("listed shows", playlists.Query().JoinWithShow().Execute(), r => $"{r.Left.Id}:{Ss(r.Right)}");
 			Add("inner listed shows", playlists.Query().InnerJoinWithShow(static s => s.WithName("s1")).Execute(), r => $"{r.Left.Id}:{Ss(r.Right)}");

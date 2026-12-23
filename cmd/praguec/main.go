@@ -249,7 +249,7 @@ func compile(name string, args []string, write bool, stdout, stderr io.Writer) i
 		return loadFailed(stderr, "praguec:", err)
 	}
 
-	schema := check.Check(res.Set, &bag)
+	schema := check.CheckWith(res.Set, &bag, check.Options{UniqueForeignKeys: write && *lang == "cs-prague1"})
 	report(stderr, errFormat, res, &bag)
 	if bag.HasErrors() {
 		return exitDiags

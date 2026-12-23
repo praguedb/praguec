@@ -56,11 +56,24 @@ type FileSet map[string]Unit
 // did, so checking it would bury the one mistake under a hundred names that
 // look undeclared. This is also what keeps `map` reported once, by the parser,
 // as the not-yet-implemented construct it is.
-func Check(files FileSet, bag *diag.Bag) *Schema {
+func Check(files FileSet, bag *diag.Bag) *Schema { return CheckWith(files, bag, Options{}) }
+
+// Options are rules not every backend has yet.
+type Options struct {
+	// UniqueForeignKeys makes a foreign key with `[unique]` one-to-one: no two
+	// rows hold its value, so the target has at most one row that names it. A
+	// view that asks for `[index(many)]` there keeps many-to-one, and a list
+	// is never one-to-one. The other backends derive a cardinality from the
+	// key alone, and have released output that depends on it.
+	UniqueForeignKeys bool
+}
+
+// CheckWith is Check under options.
+func CheckWith(files FileSet, bag *diag.Bag, options Options) *Schema {
 	if bag.HasErrors() {
 		return nil
 	}
-	c := &checker{bag: bag, set: files, byPath: make(map[string]*fileWork, len(files))}
+	c := &checker{bag: bag, options: options, set: files, byPath: make(map[string]*fileWork, len(files))}
 
 	// Sorted, because a map has no order and a compiler that reported its
 	// diagnostics in a different order on every run could not be diffed.
@@ -141,10 +154,11 @@ func Check(files FileSet, bag *diag.Bag) *Schema {
 }
 
 type checker struct {
-	bag    *diag.Bag
-	set    FileSet
-	work   []*fileWork
-	byPath map[string]*fileWork
+	options Options
+	bag     *diag.Bag
+	set     FileSet
+	work    []*fileWork
+	byPath  map[string]*fileWork
 
 	// qualified is every declaration by its namespace-qualified name, built
 	// on first use; see qualifiedDecls.
@@ -1033,6 +1047,9 @@ func valueType(t Type) bool {
 //	the FK is part of a composite many-to-one, the rest of the composite
 //	                              distinguishing the many
 //	the FK is in no key           many-to-one, unconstrained
+//
+// Options.UniqueForeignKeys adds a row, which uniqueForeignKey applies once
+// `[unique]` and `[index]` are read.
 //
 // Sound and not complete. Every one-to-one it reports is real; a many-to-one
 // may be one-to-one in truth with nothing in the schema saying so, and the rule

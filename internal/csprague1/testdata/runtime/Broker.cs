@@ -65,7 +65,7 @@ sealed class Broker {
 	}
 
 	public static async Task Run(Action<bool, string> check) {
-		string[] topics = ["shop.orders", "shop.shows", "shop.tickets", "shop.venues", "shop.live", "shop.playlists", "shop.rates", "shop.prices", "shop.nodes"];
+		string[] topics = ["shop.orders", "shop.shows", "shop.tickets", "shop.venues", "shop.live", "shop.playlists", "shop.rates", "shop.prices", "shop.nodes", "shop.badges", "shop.passes", "shop.quotes"];
 		var broker = new Broker([.. topics, "legacy.shop.shows", "legacy.shop.tickets", "legacy.shop.orders", "other.items"]);
 		broker.Write("shop.shows", 1L, new Fresh.Show { Id = 1, Name = "one", Venue = "v1" });
 		broker.Write("shop.shows", 2L, new Fresh.Show { Id = 2, Name = "kept out" });
@@ -89,8 +89,8 @@ sealed class Broker {
 				kafka.AddInternalCache<Legacy.PlaylistCache, int, Legacy.Playlist>();
 			}));
 		}).Build();
-		await host.DataCachesLoadCompletion();
-		await host.StartAsync();
+		await host.DataCachesLoadCompletion().WaitAsync(TimeSpan.FromSeconds(60));
+		await host.StartAsync().WaitAsync(TimeSpan.FromSeconds(60)); // a topic missing above would never load
 		var registry = host.Services.GetRequiredService<IDataCacheRegistry>();
 		var shows = registry.GetCache<Fresh.ShowCache>();
 

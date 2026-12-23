@@ -57,7 +57,7 @@ func filtersOf(d *check.Decl) []filter {
 
 func filterOf(d *check.Decl, m *check.Member) (filter, bool) {
 	if r := foreignKey(m); r != nil && m != d.Key {
-		return filter{name: indexName(d, m), key: keyType(r.Join), list: isList(emittedType(d, m)), foreign: true}, true
+		return filter{name: indexName(d, m), key: keyType(r.Join), list: isList(emittedType(d, m)), foreign: true, unique: r.Cardinality == check.OneToOne}, true
 	}
 	if m.Kind == check.MemberCompositeKey || m == d.Key && m.Index != check.IndexRange {
 		return filter{}, false

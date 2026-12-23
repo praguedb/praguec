@@ -48,7 +48,12 @@ func (c *checker) resolveIndexes(w *fileWork, views bool) {
 					c.uniqueMember(w, d, m, a)
 				case syntax.IndexAnnotation:
 					c.indexMember(w, d, m, a)
-					indexOnForeignKey(w, m, a)
+					c.indexOnForeignKey(w, m, a)
+				}
+			}
+			if c.uniqueForeignKey(m) && m.Index != IndexMany {
+				for _, r := range m.Relations {
+					r.Cardinality = OneToOne
 				}
 			}
 		}
@@ -60,8 +65,17 @@ func (c *checker) resolveIndexes(w *fileWork, views bool) {
 // key, the reverse lookup a join walks. A Many index there is redundant and
 // is not emitted; any other kind cannot coexist with the key (Prague's
 // CACHE041), and is refused here rather than in the consumer's build.
-func indexOnForeignKey(w *fileWork, m *Member, a *syntax.Annotation) {
+func (c *checker) indexOnForeignKey(w *fileWork, m *Member, a *syntax.Annotation) {
 	if m.Index == IndexNone || !manyToOneKey(m) {
+		return
+	}
+	if c.uniqueForeignKey(m) {
+		// A bare index is the one the key has, and many chooses the other.
+		if m.Index == IndexRange {
+			w.sink.Raise(diag.IndexConflictsWithForeignKey, a.Span,
+				"%s is a foreign key, whose index Prague builds; a range index cannot sit beside it. Drop the index, or make it many",
+				m.Name)
+		}
 		return
 	}
 	if m.Index == IndexMany {
@@ -73,6 +87,12 @@ func indexOnForeignKey(w *fileWork, m *Member, a *syntax.Annotation) {
 	w.sink.Raise(diag.IndexConflictsWithForeignKey, a.Span,
 		"%s has a ManyToOne foreign key, whose index Prague builds as a symmetric Many index; a %s index cannot sit beside it (Prague's CACHE041). Drop the index, or make it many",
 		m.Name, indexKindName(m.Index))
+}
+
+// uniqueForeignKey is whether m is a foreign key that no two rows share by the
+// producer's word.
+func (c *checker) uniqueForeignKey(m *Member) bool {
+	return c.options.UniqueForeignKeys && m.Unique && len(m.Relations) > 0 && m.Type.Kind != TypeCollection
 }
 
 // manyToOneKey is whether m holds a ManyToOne foreign key.

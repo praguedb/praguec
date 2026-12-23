@@ -188,6 +188,28 @@ table Node [topic("shop.nodes")] {
   int32 parent = 2 [references(Node)];
 }
 
+// A foreign key no two rows share, and a consumer that keeps the list.
+table Badge [topic("shop.badges")] {
+  key int32 id = 1;
+  int64 show_id = 2 [references(Show)] [unique];
+  string label = 3;
+}
+
+table Pass [topic("shop.passes")] {
+  key int32 id = 1;
+  int64 show_id = 2 [references(Show)] [unique];
+}
+
+view PassRow of Pass {
+  id;
+  show_id [index(many)];
+}
+
+table Quote [topic("shop.quotes")] {
+  key int32 id = 1;
+  Coin coin = 2 [references(Rate)] [unique];
+}
+
 client Box {
   consume, produce Venue;
   consume, produce Show;
@@ -197,6 +219,9 @@ client Box {
   consume, produce Rate;
   consume, produce Price;
   consume, produce Node;
+  consume, produce Badge;
+  consume PassRow;
+  consume, produce Quote;
 }
 
 // Shares Show with Box.

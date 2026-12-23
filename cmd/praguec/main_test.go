@@ -993,3 +993,40 @@ client Reader {
 		t.Errorf("wrote %v, want ReaderClient.cs, T.cs, TCache.cs, V.cs, VCache.cs and VUpdate.cs", entries)
 	}
 }
+
+// Only cs-prague1 joins a [unique] foreign key one to one, so only it takes a
+// bare [index] there.
+func TestAUniqueForeignKeyIsPrague1s(t *testing.T) {
+	dir := t.TempDir()
+	schema := filepath.Join(dir, "a.prague")
+	if err := os.WriteFile(schema, []byte(`revision 1;
+namespace A;
+table User [topic("users")] { key int64 id = 1; }
+table Profile [topic("profiles")] {
+  key int64 id = 1;
+  int64 user_id = 2 [references(User)] [unique];
+}
+view ProfileRow of Profile { id; user_id [index]; }
+client Web { consume User; consume ProfileRow; }
+`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		args []string
+		want int
+	}{
+		{[]string{"generate", "--lang", "cs-prague1"}, exitOK},
+		{[]string{"generate"}, exitDiags},
+		{[]string{"generate", "--lang", "rust"}, exitDiags},
+		{[]string{"check"}, exitDiags},
+	} {
+		args := tc.args
+		if args[0] == "generate" {
+			args = append(args, "-o", t.TempDir())
+		}
+		var stdout, stderr bytes.Buffer
+		if got := run(append(args, schema), &stdout, &stderr); got != tc.want {
+			t.Errorf("%v exited %d, want %d:\n%s", tc.args, got, tc.want, stderr.String())
+		}
+	}
+}

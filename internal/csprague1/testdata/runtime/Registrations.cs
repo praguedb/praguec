@@ -61,6 +61,16 @@ namespace Fresh.Generated {
                 cache.Cache.TryAddDerivedIndex("Until", global::Prague.Core.DerivedIndexUse.NoValue, static c => c.AddKeySetIndex(static (key, doc) => !(doc.Until.HasValue)));
                 cache.Cache.TryAddDerivedWindow<uint>("Wide", (global::Prague.Core.RangeValueType)1, (uint)((uint)(55)), (global::Prague.Core.RangeValueType)0, default(uint), static (key, doc) => doc.Wide > (uint)((uint)(55)));
             });
+            global::Prague.Core.DerivedIndexes<global::Fresh.BadgeCache>.Register(static cache => {
+                cache.Cache.TryAddDerivedIndex("Label", global::Prague.Core.DerivedIndexUse.Equality, static c => c.CacheKeyValueListIndex(static (key, doc) => doc.Label));
+                cache.Cache.TryAddDerivedIndex("ShowId", global::Prague.Core.DerivedIndexUse.ForeignKey, static c => global::Fresh.BadgeCache.CreateDerivedForeignKeyIndexShowId(c));
+            });
+            global::Prague.Core.DerivedIndexes<global::Fresh.PassRowCache>.Register(static cache => {
+                cache.Cache.TryAddDerivedIndex("ShowId", global::Prague.Core.DerivedIndexUse.ForeignKey, static c => global::Fresh.PassRowCache.CreateDerivedForeignKeyIndexShowId(c));
+            });
+            global::Prague.Core.DerivedIndexes<global::Fresh.QuoteCache>.Register(static cache => {
+                cache.Cache.TryAddDerivedIndex("Coin", global::Prague.Core.DerivedIndexUse.ForeignKey, static c => global::Fresh.QuoteCache.CreateDerivedForeignKeyIndexCoin(c));
+            });
             global::Prague.Core.DerivedIndexes<global::Fresh.LiveCache>.Register(static cache => {
                 cache.Cache.TryAddDerivedIndex("ShowId", global::Prague.Core.DerivedIndexUse.ForeignKey, static c => global::Fresh.LiveCache.CreateDerivedForeignKeyIndexShowId(c));
             });

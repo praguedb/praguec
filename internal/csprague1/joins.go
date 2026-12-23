@@ -18,7 +18,8 @@ type join struct {
 	name    string        // the methods are JoinWith and this name
 	reverse bool
 	list    bool // the foreign key is a list
-	one     bool // the foreign key is the holder's whole key
+	one     bool // at most one row holds each value of the foreign key
+	whole   bool // the foreign key is the holder's whole key, and needs no index forward
 }
 
 // foreignKey is the relation m joins by, nil when no client joins it. A member
@@ -43,14 +44,14 @@ func joinsOf(s *check.Schema, d *check.Decl) []join {
 					continue
 				}
 				j := join{holder: holder, member: m, other: r.Join, reverse: reverse,
-					list: isList(emittedType(holder, m)), one: r.Cardinality == check.OneToOne}
+					list: isList(emittedType(holder, m)), one: r.Cardinality == check.OneToOne, whole: wholeKey(holder, m)}
 				if reverse {
 					j.other = holder
 				}
 				j.name = j.other.Name + joinSuffix(holder, m, r.Join)
 				// Two enums over one scalar, or an enum and its scalar: the keys
 				// are equal, but of two types, and Prague joins key to key by type.
-				if j.one && !reverse && keyType(holder) != keyType(r.Join) {
+				if j.whole && !reverse && keyType(holder) != keyType(r.Join) {
 					continue
 				}
 				out = append(out, j)
@@ -67,6 +68,13 @@ func joinsOf(s *check.Schema, d *check.Decl) []join {
 		}
 	}
 	return out
+}
+
+// wholeKey reports whether m is all of d's key, also as a composite of one.
+func wholeKey(d *check.Decl, m *check.Member) bool {
+	k := d.Key
+	return k == m || k != nil && k.Kind == check.MemberCompositeKey && len(k.Parts) == 1 &&
+		(k.Parts[0] == m || k.Parts[0].Aliased == m)
 }
 
 // joinSuffix tells apart the joins of two foreign keys onto one row.
@@ -108,6 +116,9 @@ func foreignKeyIndex(d *check.Decl, m *check.Member) (typ, create string) {
 	}
 	if keyPart(t) != key && !t.Optional {
 		value = "(" + key + ")" + value
+	}
+	if r.Cardinality == check.OneToOne && !wholeKey(d, m) {
+		return "CacheSymmetricUniqueIndex<$Key, $Row, " + key + ">", "AddSymmetricKeyValueIndex(static (_, row) => " + value + ")"
 	}
 	if r.Cardinality == check.OneToOne {
 		return "CacheUniqueIndex<$Key, $Row, " + key + ">", "AddKeyValueIndex(static (_, row) => " + value + ")"
@@ -218,6 +229,8 @@ func (j join) slots() []slot {
 			count("JoinManyCollectionForwardBuckets<$LKey, $RKey, $LRow>", "CollectionForward")...)
 	case j.one && j.reverse:
 		return pair("JoinOneRightUniqueIndexResolver"+head+"$LKey, $RRow, $F, IdentitySelector<$LKey>>", one, "JoinOne")
+	case j.one && !j.whole:
+		return pair("JoinOneLeftUniqueIndexResolver"+head+"$RKey, $RRow, $F, IdentitySelector<$RKey>>", one, "JoinOne")
 	case j.one:
 		return pair("JoinOneResolver"+head+"$RRow, $F, IdentitySelector<$LKey>>", one, "JoinOne")
 	case j.reverse:
@@ -238,7 +251,7 @@ func (j join) arguments() string {
 		return right + ", " + right + "." + index
 	case j.list:
 		return right + ", cache." + index
-	case j.one:
+	case j.whole:
 		return right
 	}
 	return "cache." + index + ", " + right

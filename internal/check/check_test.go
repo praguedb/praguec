@@ -3030,6 +3030,41 @@ func TestAnIndexOnAForeignKey(t *testing.T) {
 	}
 }
 
+// Options.UniqueForeignKeys: a [unique] key is one-to-one unless the view asks
+// for many, and then neither index is reported.
+func TestAUniqueForeignKey(t *testing.T) {
+	for _, tc := range []struct {
+		field, index    string
+		without, with   []diag.Code
+		table, expected Cardinality
+	}{
+		{"uint16 quote = 2 [references(CurrencyInfo)] [unique]", "", nil, nil, OneToOne, OneToOne},
+		{"uint16 quote = 2 [references(CurrencyInfo)] [unique]", "[index]", []diag.Code{diag.IndexConflictsWithForeignKey}, nil, OneToOne, OneToOne},
+		{"uint16 quote = 2 [references(CurrencyInfo)] [unique]", "[index(many)]", []diag.Code{diag.IndexOnForeignKey}, nil, OneToOne, ManyToOne},
+		{"uint16 quote = 2 [references(CurrencyInfo)] [unique]", "[index(range)]", []diag.Code{diag.IndexConflictsWithForeignKey}, []diag.Code{diag.IndexConflictsWithForeignKey}, OneToOne, OneToOne},
+		{"uint16 quote = 2 [references(CurrencyInfo)]", "[index]", []diag.Code{diag.IndexOnForeignKey}, []diag.Code{diag.IndexOnForeignKey}, ManyToOne, ManyToOne},
+		{"list<uint16> quote = 2 [references(CurrencyInfo)] [unique]", "", nil, nil, ManyToOne, ManyToOne},
+	} {
+		src := relationSchema(tc.field + ";")
+		src["a.prague"] += "view SlimRate of ExchangeRate { id; quote " + tc.index + "; }\n"
+		set, s, bag := checkSet(t, src)
+		assertCodes(t, set, bag, tc.without...)
+		for _, d := range []string{"ExchangeRate", "SlimRate"} {
+			if got := s.File("a.prague").Decl(d).Member("quote").Relations[0].Cardinality; got != ManyToOne {
+				t.Errorf("%s %s: %s is %v without the option", tc.field, tc.index, d, got)
+			}
+		}
+		var with diag.Bag
+		s = CheckWith(set, &with, Options{UniqueForeignKeys: true})
+		assertCodes(t, set, &with, tc.with...)
+		for d, want := range map[string]Cardinality{"ExchangeRate": tc.table, "SlimRate": tc.expected} {
+			if got := s.File("a.prague").Decl(d).Member("quote").Relations[0].Cardinality; got != want {
+				t.Errorf("%s %s: %s is %v, want %v", tc.field, tc.index, d, got, want)
+			}
+		}
+	}
+}
+
 func TestNamesRules(t *testing.T) {
 	for _, tc := range []struct {
 		src  string
