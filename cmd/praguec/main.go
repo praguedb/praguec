@@ -272,6 +272,13 @@ func compile(name string, args []string, write bool, stdout, stderr io.Writer) i
 	case "rust":
 		written, err = emitRust(*outDir, schema, files, *emitMode == "plain", wantViews)
 	case "cs-prague1":
+		problems := slices.DeleteFunc(csprague1.Problems(schema), func(p csprague1.Problem) bool { return !decls[p.Decl] })
+		for _, p := range problems {
+			fmt.Fprintln(stderr, "praguec: error:", p.Text)
+		}
+		if len(problems) > 0 {
+			return exitDiags
+		}
 		prague1Notes(stderr, schema, decls)
 		var units []csharp.Unit
 		for _, u := range csprague1.Emit(schema) {
@@ -331,6 +338,15 @@ func prague1Notes(w io.Writer, schema *check.Schema, decls map[*check.Decl]bool)
 			}
 			for _, m := range csprague1.SkippedIndexes(d) {
 				fmt.Fprintf(w, "praguec: note: %s.%s: its [index] is not written, because Prague has no such index over this type\n", d.Name, m.Name)
+			}
+			// The join from the target back to d is a method for the target's
+			// cache, so a run without the target leaves it out.
+			for _, m := range d.Members {
+				for _, r := range m.Relations {
+					if r.Join != nil && !decls[r.Join] {
+						fmt.Fprintf(w, "praguec: note: %s.%s: %s is not generated in this run, so its cache has no join back to %s; the join from %s to it is written\n", d.Name, m.Name, r.Join.Name, d.Name, d.Name)
+					}
+				}
 			}
 			for _, m := range csprague1.LostDefaults(d) {
 				fmt.Fprintf(w, "praguec: note: %s.%s: a message without this member reads as zero or null, not as its [default], because %s names a MessagePackFormatter\n", d.Name, m.Name, d.Name)

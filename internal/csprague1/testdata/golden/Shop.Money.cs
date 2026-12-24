@@ -15,8 +15,8 @@ public partial struct Money : global::System.IEquatable<Money>
     public string Currency { get; set; }
 
     /// <inheritdoc/>
-    public bool Equals(Money other) => Amount == other.Amount
-        && Currency == other.Currency;
+    public bool Equals(Money other) => this.Amount == other.Amount
+        && this.Currency == other.Currency;
 
     /// <inheritdoc/>
     public override bool Equals(object? obj) => obj is Money other && Equals(other);

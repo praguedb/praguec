@@ -2,6 +2,7 @@ package csprague1
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/praguedb/praguec/internal/check"
@@ -33,7 +34,7 @@ func clientMethod(cl *check.Client) string { return "AddPrague" + cl.Name + "Cac
 // once.
 func emitClient(cl *check.Client) string {
 	var b strings.Builder
-	b.WriteString("#nullable enable\n\nusing System;\n\nnamespace " + cl.File.Namespace + ";\n\n")
+	b.WriteString("#nullable enable\n\nnamespace " + cl.File.Namespace + ";\n\n")
 	if cl.Doc != "" {
 		writeDoc(&b, "", cl.Doc)
 	} else {
@@ -87,12 +88,11 @@ func emitClient(cl *check.Client) string {
 // registers. C# forbids a member named like its enclosing type, so a client
 // that consumes a member named Caches gets ClientCaches.
 func cachesClass(cl *check.Client) string {
-	for _, d := range cl.Consumes {
-		if d.Name == "Caches" {
-			return "ClientCaches"
-		}
+	name := "Caches"
+	for slices.ContainsFunc(cl.Consumes, func(d *check.Decl) bool { return d.Name == name }) {
+		name = "Client" + name
 	}
-	return "Caches"
+	return name
 }
 
 // cacheTypes are the type arguments Prague.Kafka names a cache by.

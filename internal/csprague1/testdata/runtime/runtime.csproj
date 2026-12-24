@@ -10,8 +10,9 @@
     <!-- Checks the generated doc comments' crefs, as a consumer's build would. -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <!-- MsgPack007: a composite key is written and never read back. MsgPack111: a view leaves its
-         table's other slots out. CS0472: Prague.Codegen's null check of a non-nullable enum header. -->
-    <NoWarn>$(NoWarn);CS1591;MsgPack007;MsgPack111;CS0472</NoWarn>
+         table's other slots out. CS0472: Prague.Codegen's null check of a non-nullable enum header.
+         CACHE070: Legacy is [DataCache], which Prague 1 deprecates. -->
+    <NoWarn>$(NoWarn);CS1591;MsgPack007;MsgPack111;CS0472;CACHE070</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="MessagePack" Version="$(MessagePackVersion)" />

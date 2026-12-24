@@ -13,8 +13,9 @@ import (
 // rows compares through PragueEquality, and a list of lists through a private
 // method, collected in helpers and written after the methods that call them.
 type comparison struct {
-	deep    string // the expression that is forceDeep where the comparison runs
-	helpers strings.Builder
+	deep     string // the expression that is forceDeep where the comparison runs
+	inStruct bool
+	helpers  strings.Builder
 }
 
 // nullSafe is `null equals null`, for a reference that may be one.
@@ -34,13 +35,14 @@ func (c *comparison) equal(t check.Type, a, z, name string, nullSafe bool) strin
 			return c.span(t, a, z, name)
 		}
 		value := ".GetValueOrDefault()"
-		return fmt.Sprintf("%s.HasValue == %s.HasValue && %s", a, z, c.span(t, a+value, z+value, name))
+		return fmt.Sprintf("(%s.HasValue == %s.HasValue && %s)", a, z, c.span(t, a+value, z+value, name))
 	case isRow(t):
 		return c.row(a, z, nullSafe || t.Optional)
-	case isExtern(t), t.Kind == check.TypeScalar && t.Name == "double" && t.Optional:
+	case isExtern(t), isDouble(t) && (t.Optional || c.inStruct):
 		// An extern's == is not known to exist. A double? compares as
 		// Nullable.Equals does, under which NaN is itself, as Prague.Codegen
-		// compares it, and without its box.
+		// compares it, and without its box. In a struct a double does so too:
+		// a struct must equal itself.
 		return fmt.Sprintf("%s<%s>.Default.Equals(%s, %s)", comparerOf, typeName(t), a, z)
 	}
 	return a + " == " + z
@@ -57,8 +59,8 @@ func (c *comparison) span(t check.Type, a, z, name string) string {
 		return fmt.Sprintf("%s.CacheEquals%s(%s, %s, %s)", pragueEquality, rowArgument(item), rowSpan(item, a), rowSpan(item, z), c.deep)
 	}
 	method := "__Equal" + name
-	cmp := &comparison{deep: "forceDeep"}
-	each := cmp.equal(item, "left[i]", "right[i]", name+"Item", true) // one call or in parentheses: `!` binds to all of it
+	cmp := &comparison{deep: "forceDeep", inStruct: c.inStruct}
+	each := cmp.equal(item, "left[i]", "right[i]", name+"Item", true)
 	fmt.Fprintf(&c.helpers, `
     private static bool %s(global::System.ReadOnlySpan<%s> left, global::System.ReadOnlySpan<%s> right, bool forceDeep)
     {
@@ -68,7 +70,7 @@ func (c *comparison) span(t check.Type, a, z, name string) string {
             return true;
         for (var i = 0; i < left.Length; i++)
         {
-            if (!%s)
+            if (!(%s))
                 return false;
         }
         return true;
@@ -150,7 +152,7 @@ func (c *comparison) all(d *check.Decl, ms []*check.Member, nullSafe bool) strin
 	parts := make([]string, len(ms))
 	for i, m := range ms {
 		name := propertyName(d, m)
-		parts[i] = c.equal(m.Type, name, "other."+name, strings.TrimPrefix(name, "@"), nullSafe)
+		parts[i] = c.equal(m.Type, "this."+name, "other."+name, bare(name), nullSafe)
 	}
 	return strings.Join(parts, "\n            && ")
 }
@@ -160,7 +162,7 @@ func writeCacheEquality(b *strings.Builder, d *check.Decl) {
 	ms := compared(d)
 	var h strings.Builder
 	for _, m := range ms {
-		hash(&h, m.Type, propertyName(d, m), "        ", 0, false)
+		hash(&h, m.Type, "this."+propertyName(d, m), "        ", 0, false)
 	}
 	writeCacheEquatable(b, d.Name, c.all(d, ms, false), h.String())
 	b.WriteString(c.helpers.String())
@@ -221,11 +223,11 @@ func writeRowStructEquality(b *strings.Builder, d *check.Decl) {
 		writeEquality(b, d)
 		return
 	}
-	c := &comparison{deep: "false"}
+	c := &comparison{deep: "false", inStruct: true}
 	n := d.Name
 	var h strings.Builder
 	for _, m := range fs {
-		hash(&h, m.Type, propertyName(d, m), "        ", 0, true)
+		hash(&h, m.Type, "this."+propertyName(d, m), "        ", 0, true)
 	}
 	fmt.Fprintf(b, `
     /// <inheritdoc/>
@@ -265,11 +267,11 @@ func writeEquality(b *strings.Builder, d *check.Decl) {
 		if i > 0 {
 			b.WriteString("\n        && ")
 		}
-		name := keepName(keepOf(d, m), m.Name)
+		name := propertyName(d, m)
 		if plainEquals(m.Type) {
-			fmt.Fprintf(b, "%s == other.%s", name, name)
+			fmt.Fprintf(b, "this.%s == other.%s", name, name)
 		} else {
-			fmt.Fprintf(b, "global::System.Collections.Generic.EqualityComparer<%s>.Default.Equals(%s, other.%s)", fieldType(m), name, name)
+			fmt.Fprintf(b, "%s<%s>.Default.Equals(this.%s, other.%s)", comparerOf, fieldType(m), name, name)
 		}
 	}
 	b.WriteString(";\n")
@@ -279,18 +281,18 @@ func writeEquality(b *strings.Builder, d *check.Decl) {
 	case len(fs) == 0:
 		b.WriteString(" => 0;\n")
 	case len(fs) <= 8:
-		b.WriteString(" => global::System.HashCode.Combine(")
+		b.WriteString(" => " + hashCode + ".Combine(")
 		for i, m := range fs {
 			if i > 0 {
 				b.WriteString(", ")
 			}
-			b.WriteString(keepName(keepOf(d, m), m.Name))
+			b.WriteString(propertyName(d, m))
 		}
 		b.WriteString(");\n")
 	default:
-		b.WriteString("\n    {\n        var hash = new global::System.HashCode();\n")
+		b.WriteString("\n    {\n        var hash = new " + hashCode + "();\n")
 		for _, m := range fs {
-			fmt.Fprintf(b, "        hash.Add(%s);\n", keepName(keepOf(d, m), m.Name))
+			fmt.Fprintf(b, "        hash.Add(this.%s);\n", propertyName(d, m))
 		}
 		b.WriteString("        return hash.ToHashCode();\n    }\n")
 	}

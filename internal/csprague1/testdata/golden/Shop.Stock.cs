@@ -43,13 +43,19 @@ public partial class Stock :
     /// <summary>A copy of this row to edit and write. A nested row or a list is copied when the edit first reads it.</summary>
     public StockUpdate ToUpdate()
     {
-        __TakeEdits();
+        __CloseEdits();
         return new(this);
     }
 
-    /// <summary>For the cache, before a write: moves the lists and nested rows an update has opened into the row.</summary>
+    /// <summary>For an update: moves the lists and nested rows it has opened into the row, and lets go of them.</summary>
+    private protected virtual void __CloseEdits() { }
+
+    /// <summary>For the cache, before a write: closes the edits of this row and of every row in it.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
-    public virtual void __TakeEdits() { }
+    public void __TakeEdits()
+    {
+        __CloseEdits();
+    }
 
     /// <summary>Whether <paramref name="other"/> holds the same values, compared at every depth.</summary>
     public bool CacheEquals(Stock? other) => CacheEquals(other, false);
@@ -63,18 +69,18 @@ public partial class Stock :
         if (!forceDeep && ReferenceEquals(this, other))
             return true;
         return other is not null
-            && Shop == other.Shop
-            && Sku == other.Sku
-            && Left == other.Left;
+            && this.Shop == other.Shop
+            && this.Sku == other.Sku
+            && this.Left == other.Left;
     }
 
     /// <summary>A hash that is equal for two rows <see cref="CacheEquals(Stock)">CacheEquals</see> calls equal.</summary>
     public int CacheGetHashCode()
     {
         var hash = new global::System.HashCode();
-        hash.Add(Shop);
-        hash.Add(Sku);
-        hash.Add(Left);
+        hash.Add(this.Shop);
+        hash.Add(this.Sku);
+        hash.Add(this.Left);
         return hash.ToHashCode();
     }
 

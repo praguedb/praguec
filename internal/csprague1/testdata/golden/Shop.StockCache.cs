@@ -54,12 +54,12 @@ public sealed partial class StockCache :
     /// <inheritdoc/>
     public IQueryParser<global::Shop.Stock> QueryParser { get; }
 
-    /// <summary>The index WithShop and WithoutShop use, which the executable registers.</summary>
+    /// <summary>An index the filters by Shop use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheKeyValueListIndex<(int, string), global::Shop.Stock, int> ShopDerivedIndex
         => field ??= Cache.GetDerivedIndex<CacheKeyValueListIndex<(int, string), global::Shop.Stock, int>>("Shop", DerivedIndexUse.Equality, "StockCache");
 
-    /// <summary>The index WithShop and WithoutShop use, which the executable registers.</summary>
+    /// <summary>An index the filters by Shop use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheRangeIndex<(int, string), global::Shop.Stock, int> ShopDerivedRangeIndex
         => field ??= Cache.GetDerivedIndex<CacheRangeIndex<(int, string), global::Shop.Stock, int>>("Shop", DerivedIndexUse.Range, "StockCache");
@@ -77,12 +77,12 @@ public sealed partial class StockCache :
     public CacheKeySetIndex<(int, string), global::Shop.Stock> ShopDerivedNotEqualIndexFor(int value)
         => Cache.GetDerivedNotEqual("Shop", value, "StockCache");
 
-    /// <summary>The index WithSku and WithoutSku use, which the executable registers.</summary>
+    /// <summary>An index the filters by Sku use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheKeyValueListIndex<(int, string), global::Shop.Stock, string> SkuDerivedIndex
         => field ??= Cache.GetDerivedIndex<CacheKeyValueListIndex<(int, string), global::Shop.Stock, string>>("Sku", DerivedIndexUse.Equality, "StockCache");
 
-    /// <summary>The index WithSku and WithoutSku use, which the executable registers.</summary>
+    /// <summary>An index the filters by Sku use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheRangeIndex<(int, string), global::Shop.Stock, string> SkuDerivedRangeIndex
         => field ??= Cache.GetDerivedIndex<CacheRangeIndex<(int, string), global::Shop.Stock, string>>("Sku", DerivedIndexUse.Range, "StockCache");
@@ -100,12 +100,12 @@ public sealed partial class StockCache :
     public CacheKeySetIndex<(int, string), global::Shop.Stock> SkuDerivedNotEqualIndexFor(string value)
         => Cache.GetDerivedNotEqual("Sku", value, "StockCache");
 
-    /// <summary>The index WithLeft and WithoutLeft use, which the executable registers.</summary>
+    /// <summary>An index the filters by Left use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheKeyValueListIndex<(int, string), global::Shop.Stock, int> LeftDerivedIndex
         => field ??= Cache.GetDerivedIndex<CacheKeyValueListIndex<(int, string), global::Shop.Stock, int>>("Left", DerivedIndexUse.Equality, "StockCache");
 
-    /// <summary>The index WithLeft and WithoutLeft use, which the executable registers.</summary>
+    /// <summary>An index the filters by Left use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheRangeIndex<(int, string), global::Shop.Stock, int> LeftDerivedRangeIndex
         => field ??= Cache.GetDerivedIndex<CacheRangeIndex<(int, string), global::Shop.Stock, int>>("Left", DerivedIndexUse.Range, "StockCache");
@@ -163,8 +163,8 @@ public sealed partial class StockCache :
     /// <summary>
     /// Stores a row under its key, as of now. If the cache holds no equal row, <paramref name="onWrite"/> gets the row
     /// about to be stored, to edit it, and the row it replaces, or null for a new key. It runs at most once, under the
-    /// store's lock: it must not use the cache, and a new key or an exception stores nothing. Returns whether the row was
-    /// stored.
+    /// store's lock: it must not use the cache. If it changes the key or throws, nothing is stored. Returns whether the row
+    /// was stored.
     /// </summary>
     /// <exception cref="global::System.InvalidOperationException"><paramref name="onWrite"/> changed the key.</exception>
     public bool AddOrUpdate(global::Shop.StockUpdate document, Action<global::Shop.StockUpdate, global::Shop.Stock?> onWrite)
@@ -810,12 +810,12 @@ public static class StockCacheDerivedPreparedQueryExtensions
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<(int, string), global::Shop.Stock, TArgs, NarrowerLink<TChain, ListIndexEqArg<(int, string), global::Shop.Stock, int, TArgs>, (int, string), global::Shop.Stock, TArgs>>, (int, string), global::Shop.Stock, TResolverChain, TResult> WithShop(Func<TArgs, int> selector)
             => builder.UseIndex(CacheOf(in builder).ShopDerivedIndex, selector);
 
-        /// <summary>Keeps the rows whose Shop is one of <paramref name="values"/>; an empty set keeps no row.</summary>
+        /// <summary>Keeps the rows whose Shop is one of <paramref name="values"/>; an empty set keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<(int, string), global::Shop.Stock, TArgs, NarrowerLink<TChain, ListIndexIn<(int, string), global::Shop.Stock, int, TArgs>, (int, string), global::Shop.Stock, TArgs>>, (int, string), global::Shop.Stock, TResolverChain, TResult> WithShop(ReadOnlyMemory<int> values)
             => builder.UseIndex(CacheOf(in builder).ShopDerivedIndex, values);
 
-        /// <summary>Keeps the rows whose Shop is one of <paramref name="values"/>; an empty array keeps no row.</summary>
+        /// <summary>Keeps the rows whose Shop is one of <paramref name="values"/>; an empty array keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<(int, string), global::Shop.Stock, TArgs, NarrowerLink<TChain, ListIndexIn<(int, string), global::Shop.Stock, int, TArgs>, (int, string), global::Shop.Stock, TArgs>>, (int, string), global::Shop.Stock, TResolverChain, TResult> WithShop(int[] values)
             => builder.UseIndex(CacheOf(in builder).ShopDerivedIndex, values);
@@ -868,12 +868,12 @@ public static class StockCacheDerivedPreparedQueryExtensions
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<(int, string), global::Shop.Stock, TArgs, NarrowerLink<TChain, ListIndexEqArg<(int, string), global::Shop.Stock, string, TArgs>, (int, string), global::Shop.Stock, TArgs>>, (int, string), global::Shop.Stock, TResolverChain, TResult> WithSku(Func<TArgs, string> selector)
             => builder.UseIndex(CacheOf(in builder).SkuDerivedIndex, selector);
 
-        /// <summary>Keeps the rows whose Sku is one of <paramref name="values"/>; an empty set keeps no row.</summary>
+        /// <summary>Keeps the rows whose Sku is one of <paramref name="values"/>; an empty set keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<(int, string), global::Shop.Stock, TArgs, NarrowerLink<TChain, ListIndexIn<(int, string), global::Shop.Stock, string, TArgs>, (int, string), global::Shop.Stock, TArgs>>, (int, string), global::Shop.Stock, TResolverChain, TResult> WithSku(ReadOnlyMemory<string> values)
             => builder.UseIndex(CacheOf(in builder).SkuDerivedIndex, values);
 
-        /// <summary>Keeps the rows whose Sku is one of <paramref name="values"/>; an empty array keeps no row.</summary>
+        /// <summary>Keeps the rows whose Sku is one of <paramref name="values"/>; an empty array keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<(int, string), global::Shop.Stock, TArgs, NarrowerLink<TChain, ListIndexIn<(int, string), global::Shop.Stock, string, TArgs>, (int, string), global::Shop.Stock, TArgs>>, (int, string), global::Shop.Stock, TResolverChain, TResult> WithSku(string[] values)
             => builder.UseIndex(CacheOf(in builder).SkuDerivedIndex, values);
@@ -926,12 +926,12 @@ public static class StockCacheDerivedPreparedQueryExtensions
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<(int, string), global::Shop.Stock, TArgs, NarrowerLink<TChain, ListIndexEqArg<(int, string), global::Shop.Stock, int, TArgs>, (int, string), global::Shop.Stock, TArgs>>, (int, string), global::Shop.Stock, TResolverChain, TResult> WithLeft(Func<TArgs, int> selector)
             => builder.UseIndex(CacheOf(in builder).LeftDerivedIndex, selector);
 
-        /// <summary>Keeps the rows whose Left is one of <paramref name="values"/>; an empty set keeps no row.</summary>
+        /// <summary>Keeps the rows whose Left is one of <paramref name="values"/>; an empty set keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<(int, string), global::Shop.Stock, TArgs, NarrowerLink<TChain, ListIndexIn<(int, string), global::Shop.Stock, int, TArgs>, (int, string), global::Shop.Stock, TArgs>>, (int, string), global::Shop.Stock, TResolverChain, TResult> WithLeft(ReadOnlyMemory<int> values)
             => builder.UseIndex(CacheOf(in builder).LeftDerivedIndex, values);
 
-        /// <summary>Keeps the rows whose Left is one of <paramref name="values"/>; an empty array keeps no row.</summary>
+        /// <summary>Keeps the rows whose Left is one of <paramref name="values"/>; an empty array keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<(int, string), global::Shop.Stock, TArgs, NarrowerLink<TChain, ListIndexIn<(int, string), global::Shop.Stock, int, TArgs>, (int, string), global::Shop.Stock, TArgs>>, (int, string), global::Shop.Stock, TResolverChain, TResult> WithLeft(int[] values)
             => builder.UseIndex(CacheOf(in builder).LeftDerivedIndex, values);

@@ -20,10 +20,10 @@ var scalars = map[string]string{
 	"string":    "string",
 	"double":    "double",
 	"bool":      "bool",
-	"uuid":      "Guid",
-	"timestamp": "DateTime",
-	"date":      "DateOnly",
-	"raw":       "ReadOnlyMemory<byte>",
+	"uuid":      "global::System.Guid",
+	"timestamp": "global::System.DateTime",
+	"date":      "global::System.DateOnly",
+	"raw":       "global::System.ReadOnlyMemory<byte>",
 	"decimal":   "decimal",
 }
 
@@ -66,6 +66,8 @@ func isList(t check.Type) bool {
 
 func isBytes(t check.Type) bool { return t.Kind == check.TypeScalar && t.Name == "bytes" }
 
+func isDouble(t check.Type) bool { return t.Kind == check.TypeScalar && t.Name == "double" }
+
 func isString(t check.Type) bool { return t.Kind == check.TypeScalar && t.Name == "string" }
 
 // isReference is a type that can be null without a `?`: a string or a class.
@@ -91,8 +93,13 @@ func keyType(d *check.Decl) string {
 	if d.Key.Kind != check.MemberCompositeKey {
 		return keyPart(d.Key.Type)
 	}
-	parts := make([]string, len(d.Key.Parts))
-	for i, p := range d.Key.Parts {
+	return tupleType(d.Key)
+}
+
+// tupleType is the tuple a composite key is.
+func tupleType(key *check.Member) string {
+	parts := make([]string, len(key.Parts))
+	for i, p := range key.Parts {
 		parts[i] = keyPart(p.Type)
 	}
 	if len(parts) == 1 {

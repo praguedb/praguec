@@ -19,7 +19,7 @@ type join struct {
 	reverse bool
 	list    bool // the foreign key is a list
 	one     bool // at most one row holds each value of the foreign key
-	whole   bool // the foreign key is the holder's whole key, and needs no index forward
+	whole   bool // the foreign key is the holder's own key, and needs no index forward
 }
 
 // foreignKey is the relation m joins by, nil when no client joins it. A member
@@ -44,15 +44,15 @@ func joinsOf(s *check.Schema, d *check.Decl) []join {
 					continue
 				}
 				j := join{holder: holder, member: m, other: r.Join, reverse: reverse,
-					list: isList(emittedType(holder, m)), one: r.Cardinality == check.OneToOne, whole: wholeKey(holder, m)}
+					list: isList(emittedType(holder, m)), one: r.Cardinality == check.OneToOne, whole: m == holder.Key}
 				if reverse {
 					j.other = holder
 				}
 				j.name = j.other.Name + joinSuffix(holder, m, r.Join)
-				// Two enums over one scalar, or an enum and its scalar: the keys
-				// are equal, but of two types, and Prague joins key to key by type.
-				if j.whole && !reverse && keyType(holder) != keyType(r.Join) {
-					continue
+				// Two rows that name each other: the join back is told apart by
+				// the key it reads.
+				if reverse && slices.ContainsFunc(out, func(o join) bool { return o.name == j.name }) {
+					j.name += "By" + indexName(holder, m)
 				}
 				out = append(out, j)
 			}
@@ -68,13 +68,6 @@ func joinsOf(s *check.Schema, d *check.Decl) []join {
 		}
 	}
 	return out
-}
-
-// wholeKey reports whether m is all of d's key, also as a composite of one.
-func wholeKey(d *check.Decl, m *check.Member) bool {
-	k := d.Key
-	return k == m || k != nil && k.Kind == check.MemberCompositeKey && len(k.Parts) == 1 &&
-		(k.Parts[0] == m || k.Parts[0].Aliased == m)
 }
 
 // joinSuffix tells apart the joins of two foreign keys onto one row.
@@ -94,7 +87,7 @@ func joinSuffix(holder *check.Decl, m *check.Member, target *check.Decl) string 
 }
 
 func indexName(d *check.Decl, m *check.Member) string {
-	return strings.TrimPrefix(propertyName(d, m), "@")
+	return bare(propertyName(d, m))
 }
 
 // foreignKeyIndex is the type of the index over a joined foreign key, and the
@@ -108,8 +101,14 @@ func foreignKeyIndex(d *check.Decl, m *check.Member) (typ, create string) {
 		if t.Optional {
 			value += ".GetValueOrDefault()"
 		}
+		value = "PragueCollectionsMarshal.AsArray(" + value + ")"
+		if isEnum(t.Args[0]) {
+			// An array of an enum is one of its number type to the runtime,
+			// though not to the compiler.
+			value = "(" + key + "[]?)(object?)" + value + " ?? []"
+		}
 		return "CacheCollectionSymmetricKeyValueListIndex<$Key, $Row, " + key + ">",
-			"CacheCollectionSymmetricKeyValueListIndex<" + key + ">(static (_, row) => PragueCollectionsMarshal.AsArray(" + value + "))"
+			"CacheCollectionSymmetricKeyValueListIndex<" + key + ">(static (_, row) => " + value + ")"
 	}
 	if t.Optional {
 		value += "!"
@@ -117,7 +116,7 @@ func foreignKeyIndex(d *check.Decl, m *check.Member) (typ, create string) {
 	if keyPart(t) != key && !t.Optional {
 		value = "(" + key + ")" + value
 	}
-	if r.Cardinality == check.OneToOne && !wholeKey(d, m) {
+	if r.Cardinality == check.OneToOne && m != d.Key {
 		return "CacheSymmetricUniqueIndex<$Key, $Row, " + key + ">", "AddSymmetricKeyValueIndex(static (_, row) => " + value + ")"
 	}
 	if r.Cardinality == check.OneToOne {

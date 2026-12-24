@@ -1,5 +1,6 @@
 // The slots of a query with several joins, by the names the Legacy family's
-// result has. Prague.Codegen does not name a Joined's slots yet.
+// result has, so that Joins.template reads both. Slots.cs has the names that
+// Prague.Codegen gives.
 
 using Prague.Core;
 

@@ -7,6 +7,7 @@ namespace Shop;
 /// <summary>
 /// A <see cref="Order">Order</see> to edit and write, from <see cref="Order.ToUpdate">ToUpdate</see> or new.
 /// A write stores this object: do not change it afterwards, and call ToUpdate on the stored row to edit again.
+/// A write or a ToUpdate ends the lists read before it, which then throw: read them again.
 /// </summary>
 public sealed partial class OrderUpdate : Order
 {
@@ -33,9 +34,9 @@ public sealed partial class OrderUpdate : Order
 
     public new double? Discount { get => _discount; set => _discount = value; }
 
-    public new Guid Reference { get => _reference; set => _reference = value; }
+    public new global::System.Guid Reference { get => _reference; set => _reference = value; }
 
-    public new DateTime Placed { get => _placed; set => _placed = value; }
+    public new global::System.DateTime Placed { get => _placed; set => _placed = value; }
 
     private byte[]? __openSignature;
 
@@ -97,19 +98,19 @@ public sealed partial class OrderUpdate : Order
 
     private PragueListUpdate<int>? __openCodes;
 
-    public new PragueListUpdate<int> Codes { get => __openCodes ??= new(_codes.AsSpan()); set => __openCodes = value ?? new(); }
+    public new PragueListUpdate<int> Codes { get => __openCodes ??= new PragueListUpdate<int>(_codes.AsSpan()); set => __openCodes = value ?? new(); }
 
     private PragueListUpdate<Status>? __openHistory;
 
-    public new PragueListUpdate<Status> History { get => __openHistory ??= new(_history.AsSpan()); set => __openHistory = value ?? new(); }
+    public new PragueListUpdate<Status> History { get => __openHistory ??= new PragueListUpdate<Status>(_history.AsSpan()); set => __openHistory = value ?? new(); }
 
     private PragueListUpdate<PragueList<Line>>? __openGroups;
 
-    public new PragueListUpdate<PragueList<Line>> Groups { get => __openGroups ??= new(_groups.AsSpan()); set => __openGroups = value ?? new(); }
+    public new PragueListUpdate<PragueList<Line>> Groups { get => __openGroups ??= new PragueListUpdate<PragueList<Line>>(_groups.AsSpan()); set => __openGroups = value ?? new(); }
 
     private PragueListUpdate<PragueArray<byte>>? __openParts;
 
-    public new PragueListUpdate<PragueArray<byte>> Parts { get => __openParts ??= new(_parts.AsSpan()); set => __openParts = value ?? new(); }
+    public new PragueListUpdate<PragueArray<byte>> Parts { get => __openParts ??= new PragueListUpdate<PragueArray<byte>>(_parts.AsSpan()); set => __openParts = value ?? new(); }
 
     private global::Shop.LineUpdate? __openGift;
 
@@ -118,7 +119,7 @@ public sealed partial class OrderUpdate : Order
         get
         {
             if (__openGift is null)
-                _gift = __openGift = _gift.ToUpdate();
+                _gift = __openGift = base.Gift.ToUpdate();
             return __openGift;
         }
         set => _gift = __openGift = value ?? new();
@@ -150,7 +151,7 @@ public sealed partial class OrderUpdate : Order
         get
         {
             if (__openPayment is null)
-                _payment = __openPayment = _payment.ToUpdate();
+                _payment = __openPayment = base.Payment.ToUpdate();
             return __openPayment;
         }
         set => _payment = __openPayment = value ?? new();
@@ -182,7 +183,7 @@ public sealed partial class OrderUpdate : Order
         set => _weights = PragueCollectionsMarshal.AsPragueArray(__openWeights = value ?? []);
     }
 
-    public new Guid RawId { get => _rawId; set => _rawId = value; }
+    public new global::System.Guid RawId { get => _rawId; set => _rawId = value; }
 
     public new string Token { get => _token; set => _token = value ?? ""; }
 
@@ -200,7 +201,7 @@ public sealed partial class OrderUpdate : Order
 
     public new long? Trace { get => _trace; set => _trace = value; }
 
-    public new Guid? Request { get => _request; set => _request = value; }
+    public new global::System.Guid? Request { get => _request; set => _request = value; }
 
     public new Status? Stage { get => _stage; set => _stage = value; }
 
@@ -209,25 +210,17 @@ public sealed partial class OrderUpdate : Order
     public new long OrderId { get => Id; set => Id = value; }
 
     /// <inheritdoc/>
-    public override void __TakeEdits()
+    private protected override void __CloseEdits()
     {
         __openSignature = null;
         __openThumbnail = null;
         if (__openLines is { } editedLines)
         {
-            foreach (var item0 in editedLines.AsSpan())
-            {
-                item0?.__TakeEdits();
-            }
             _lines = PragueCollectionsMarshal.AsPragueList<Line>(PragueCollectionsMarshal.TakeArray(editedLines));
             __openLines = null;
         }
         if (__openReturned is { } editedReturned)
         {
-            foreach (var item0 in editedReturned.AsSpan())
-            {
-                item0?.__TakeEdits();
-            }
             _returned = PragueCollectionsMarshal.AsPragueList<Line>(PragueCollectionsMarshal.TakeArray(editedReturned));
             __openReturned = null;
         }
@@ -243,13 +236,6 @@ public sealed partial class OrderUpdate : Order
         }
         if (__openGroups is { } editedGroups)
         {
-            foreach (var item0 in editedGroups.AsSpan())
-            {
-                foreach (var item1 in item0.AsSpan())
-                {
-                    item1?.__TakeEdits();
-                }
-            }
             _groups = PragueCollectionsMarshal.AsPragueList<PragueList<Line>>(PragueCollectionsMarshal.TakeArray(editedGroups));
             __openGroups = null;
         }
@@ -258,17 +244,9 @@ public sealed partial class OrderUpdate : Order
             _parts = PragueCollectionsMarshal.AsPragueList<PragueArray<byte>>(PragueCollectionsMarshal.TakeArray(editedParts));
             __openParts = null;
         }
-        __openGift?.__TakeEdits();
         __openGift = null;
-        __openExtra?.__TakeEdits();
         __openExtra = null;
-        foreach (var item0 in _box.Lines.AsSpan())
-        {
-            item0?.__TakeEdits();
-        }
-        __openPayment?.__TakeEdits();
         __openPayment = null;
-        __openRefund?.__TakeEdits();
         __openRefund = null;
         __openWeights = null;
     }

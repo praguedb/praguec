@@ -75,16 +75,14 @@ func writeEnricher(b *strings.Builder, d *check.Decl) {
 		b.WriteString("            }\n")
 	}
 	for _, m := range stamps {
-		value := "timestamp.UnixTimestampMs"
-		if m.Type.Name == "timestamp" {
-			value = "timestamp.UtcDateTime"
-		}
-		fmt.Fprintf(b, "            entity.%s = %s;\n", backingField(propertyName(d, m)), value)
+		fmt.Fprintf(b, "            entity.%s = timestamp.UnixTimestampMs;\n", backingField(propertyName(d, m)))
 	}
 	b.WriteString("        }\n    }\n")
 }
 
-func headerName(d *check.Decl, m *check.Member) string { return or(m.Header.Name, propertyName(d, m)) }
+func headerName(d *check.Decl, m *check.Member) string {
+	return or(m.Header.Name, bare(propertyName(d, m)))
+}
 
 // writeEnrich reads one header into its member, in the forms Prague.Codegen
 // reads: an int or long as its raw bytes or as MessagePack, a string as UTF-8,

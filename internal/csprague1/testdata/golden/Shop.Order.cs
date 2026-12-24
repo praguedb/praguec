@@ -81,15 +81,15 @@ public partial class Order :
     [Key(8)]
     public double? Discount { get => _discount; init => _discount = value; }
 
-    private protected Guid _reference;
+    private protected global::System.Guid _reference;
 
     [Key(9)]
-    public Guid Reference { get => _reference; init => _reference = value; }
+    public global::System.Guid Reference { get => _reference; init => _reference = value; }
 
-    private protected DateTime _placed;
+    private protected global::System.DateTime _placed;
 
     [Key(10)]
-    public DateTime Placed { get => _placed; init => _placed = value; }
+    public global::System.DateTime Placed { get => _placed; init => _placed = value; }
 
     private protected PragueArray<byte> _signature;
 
@@ -131,10 +131,12 @@ public partial class Order :
     [Key(18)]
     public PragueList<PragueArray<byte>> Parts { get => _parts; init => _parts = value; }
 
-    private protected Line _gift = new();
+    private static readonly Line s_emptyGift = new();
+
+    private protected Line? _gift;
 
     [Key(19)]
-    public Line Gift { get => _gift; init => _gift = value ?? new(); }
+    public Line Gift { get => _gift ?? s_emptyGift; init => _gift = value; }
 
     private protected Line? _extra;
 
@@ -156,10 +158,12 @@ public partial class Order :
     [Key(23)]
     public Box Box { get => _box; init => _box = value; }
 
-    private protected Payment _payment = new();
+    private static readonly Payment s_emptyPayment = new();
+
+    private protected Payment? _payment;
 
     [Key(24)]
-    public Payment Payment { get => _payment; init => _payment = value ?? new(); }
+    public Payment Payment { get => _payment ?? s_emptyPayment; init => _payment = value; }
 
     private protected Payment? _refund;
 
@@ -171,11 +175,11 @@ public partial class Order :
     [Key(26)]
     public PragueArray<double> Weights { get => _weights; init => _weights = value; }
 
-    private protected Guid _rawId;
+    private protected global::System.Guid _rawId;
 
     [Key(27)]
     [MessagePackFormatter(typeof(global::MessagePack.Formatters.DotNetOptimizedGuidFormatter<,>))]
-    public Guid RawId { get => _rawId; init => _rawId = value; }
+    public global::System.Guid RawId { get => _rawId; init => _rawId = value; }
 
     private protected string _token = "";
 
@@ -219,10 +223,10 @@ public partial class Order :
     [IgnoreMember]
     public long? Trace { get => _trace; init => _trace = value; }
 
-    private protected Guid? _request;
+    private protected global::System.Guid? _request;
 
     [IgnoreMember]
-    public Guid? Request { get => _request; init => _request = value; }
+    public global::System.Guid? Request { get => _request; init => _request = value; }
 
     private protected Status? _stage;
 
@@ -287,13 +291,50 @@ public partial class Order :
     /// <summary>A copy of this row to edit and write. A nested row or a list is copied when the edit first reads it.</summary>
     public OrderUpdate ToUpdate()
     {
-        __TakeEdits();
+        __CloseEdits();
         return new(this);
     }
 
-    /// <summary>For the cache, before a write: moves the lists and nested rows an update has opened into the row.</summary>
+    /// <summary>For an update: moves the lists and nested rows it has opened into the row, and lets go of them.</summary>
+    private protected virtual void __CloseEdits() { }
+
+    /// <summary>For the cache, before a write: closes the edits of this row and of every row in it.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
-    public virtual void __TakeEdits() { }
+    public void __TakeEdits()
+    {
+        __CloseEdits();
+        foreach (var held1 in _lines.AsSpan())
+        {
+            held1?.__TakeEdits();
+        }
+        if (_returned is { } held2)
+        {
+            foreach (var held3 in held2.AsSpan())
+            {
+                held3?.__TakeEdits();
+            }
+        }
+        foreach (var held4 in _groups.AsSpan())
+        {
+            foreach (var held5 in held4.AsSpan())
+            {
+                held5?.__TakeEdits();
+            }
+        }
+        _gift?.__TakeEdits();
+        _extra?.__TakeEdits();
+        __TakeBox0(_box);
+        _payment?.__TakeEdits();
+        _refund?.__TakeEdits();
+    }
+
+    private static void __TakeBox0(in global::Shop.Box value)
+    {
+        foreach (var held6 in value.Lines.AsSpan())
+        {
+            held6?.__TakeEdits();
+        }
+    }
 
     /// <summary>Whether <paramref name="other"/> holds the same values, compared at every depth.</summary>
     public bool CacheEquals(Order? other) => CacheEquals(other, false);
@@ -307,103 +348,103 @@ public partial class Order :
         if (!forceDeep && ReferenceEquals(this, other))
             return true;
         return other is not null
-            && Id == other.Id
-            && Name == other.Name
-            && Note == other.Note
-            && Currency == other.Currency
-            && Priority == other.Priority
-            && Status == other.Status
-            && Previous == other.Previous
-            && Weight == other.Weight
-            && global::System.Collections.Generic.EqualityComparer<double?>.Default.Equals(Discount, other.Discount)
-            && Reference == other.Reference
-            && Placed == other.Placed
-            && global::System.MemoryExtensions.SequenceEqual(Signature.AsSpan(), other.Signature.AsSpan(), null)
-            && Thumbnail.HasValue == other.Thumbnail.HasValue && global::System.MemoryExtensions.SequenceEqual(Thumbnail.GetValueOrDefault().AsSpan(), other.Thumbnail.GetValueOrDefault().AsSpan(), null)
-            && global::Prague.Core.PragueEquality.CacheEquals(Lines.AsSpan(), other.Lines.AsSpan(), forceDeep)
-            && Returned.HasValue == other.Returned.HasValue && global::Prague.Core.PragueEquality.CacheEquals(Returned.GetValueOrDefault().AsSpan(), other.Returned.GetValueOrDefault().AsSpan(), forceDeep)
-            && global::System.MemoryExtensions.SequenceEqual(Codes.AsSpan(), other.Codes.AsSpan(), null)
-            && global::System.MemoryExtensions.SequenceEqual(History.AsSpan(), other.History.AsSpan(), null)
-            && __EqualGroups(Groups.AsSpan(), other.Groups.AsSpan(), forceDeep)
-            && __EqualParts(Parts.AsSpan(), other.Parts.AsSpan(), forceDeep)
-            && Gift.CacheEquals(other.Gift, forceDeep)
-            && (Extra is null ? other.Extra is null : Extra.CacheEquals(other.Extra, forceDeep))
-            && Total == other.Total
-            && Tip == other.Tip
-            && Box == other.Box
-            && Payment.CacheEquals(other.Payment, forceDeep)
-            && (Refund is null ? other.Refund is null : Refund.CacheEquals(other.Refund, forceDeep))
-            && global::System.MemoryExtensions.SequenceEqual(Weights.AsSpan(), other.Weights.AsSpan(), null)
-            && RawId == other.RawId
-            && Token == other.Token
-            && global::System.Collections.Generic.EqualityComparer<Geo>.Default.Equals(Place, other.Place)
-            && RegionCode == other.RegionCode
-            && Region == other.Region
-            && Tenant == other.Tenant
-            && Tier == other.Tier
-            && Trace == other.Trace
-            && Request == other.Request
-            && Stage == other.Stage
-            && WrittenAt == other.WrittenAt;
+            && this.Id == other.Id
+            && this.Name == other.Name
+            && this.Note == other.Note
+            && this.Currency == other.Currency
+            && this.Priority == other.Priority
+            && this.Status == other.Status
+            && this.Previous == other.Previous
+            && this.Weight == other.Weight
+            && global::System.Collections.Generic.EqualityComparer<double?>.Default.Equals(this.Discount, other.Discount)
+            && this.Reference == other.Reference
+            && this.Placed == other.Placed
+            && global::System.MemoryExtensions.SequenceEqual(this.Signature.AsSpan(), other.Signature.AsSpan(), null)
+            && (this.Thumbnail.HasValue == other.Thumbnail.HasValue && global::System.MemoryExtensions.SequenceEqual(this.Thumbnail.GetValueOrDefault().AsSpan(), other.Thumbnail.GetValueOrDefault().AsSpan(), null))
+            && global::Prague.Core.PragueEquality.CacheEquals(this.Lines.AsSpan(), other.Lines.AsSpan(), forceDeep)
+            && (this.Returned.HasValue == other.Returned.HasValue && global::Prague.Core.PragueEquality.CacheEquals(this.Returned.GetValueOrDefault().AsSpan(), other.Returned.GetValueOrDefault().AsSpan(), forceDeep))
+            && global::System.MemoryExtensions.SequenceEqual(this.Codes.AsSpan(), other.Codes.AsSpan(), null)
+            && global::System.MemoryExtensions.SequenceEqual(this.History.AsSpan(), other.History.AsSpan(), null)
+            && __EqualGroups(this.Groups.AsSpan(), other.Groups.AsSpan(), forceDeep)
+            && __EqualParts(this.Parts.AsSpan(), other.Parts.AsSpan(), forceDeep)
+            && this.Gift.CacheEquals(other.Gift, forceDeep)
+            && (this.Extra is null ? other.Extra is null : this.Extra.CacheEquals(other.Extra, forceDeep))
+            && this.Total == other.Total
+            && this.Tip == other.Tip
+            && this.Box == other.Box
+            && this.Payment.CacheEquals(other.Payment, forceDeep)
+            && (this.Refund is null ? other.Refund is null : this.Refund.CacheEquals(other.Refund, forceDeep))
+            && global::System.MemoryExtensions.SequenceEqual(this.Weights.AsSpan(), other.Weights.AsSpan(), null)
+            && this.RawId == other.RawId
+            && this.Token == other.Token
+            && global::System.Collections.Generic.EqualityComparer<Geo>.Default.Equals(this.Place, other.Place)
+            && this.RegionCode == other.RegionCode
+            && this.Region == other.Region
+            && this.Tenant == other.Tenant
+            && this.Tier == other.Tier
+            && this.Trace == other.Trace
+            && this.Request == other.Request
+            && this.Stage == other.Stage
+            && this.WrittenAt == other.WrittenAt;
     }
 
     /// <summary>A hash that is equal for two rows <see cref="CacheEquals(Order)">CacheEquals</see> calls equal.</summary>
     public int CacheGetHashCode()
     {
         var hash = new global::System.HashCode();
-        hash.Add(Id);
-        hash.Add(Name);
-        hash.Add(Note);
-        hash.Add(Currency);
-        hash.Add(Priority);
-        hash.Add(Status);
-        hash.Add(Previous);
-        hash.Add(Weight);
-        hash.Add(Discount);
-        hash.Add(Reference);
-        hash.Add(Placed);
-        hash.AddBytes(Signature.AsSpan());
-        hash.AddBytes(Thumbnail.GetValueOrDefault().AsSpan());
-        global::Prague.Core.PragueEquality.AddCacheHash(ref hash, Lines.AsSpan());
-        global::Prague.Core.PragueEquality.AddCacheHash(ref hash, Returned.GetValueOrDefault().AsSpan());
-        foreach (var item in Codes.AsSpan())
+        hash.Add(this.Id);
+        hash.Add(this.Name);
+        hash.Add(this.Note);
+        hash.Add(this.Currency);
+        hash.Add(this.Priority);
+        hash.Add(this.Status);
+        hash.Add(this.Previous);
+        hash.Add(this.Weight);
+        hash.Add(this.Discount);
+        hash.Add(this.Reference);
+        hash.Add(this.Placed);
+        hash.AddBytes(this.Signature.AsSpan());
+        hash.AddBytes(this.Thumbnail.GetValueOrDefault().AsSpan());
+        global::Prague.Core.PragueEquality.AddCacheHash(ref hash, this.Lines.AsSpan());
+        global::Prague.Core.PragueEquality.AddCacheHash(ref hash, this.Returned.GetValueOrDefault().AsSpan());
+        foreach (var item in this.Codes.AsSpan())
         {
             hash.Add(item);
         }
-        foreach (var item in History.AsSpan())
+        foreach (var item in this.History.AsSpan())
         {
             hash.Add(item);
         }
-        foreach (var item in Groups.AsSpan())
+        foreach (var item in this.Groups.AsSpan())
         {
             global::Prague.Core.PragueEquality.AddCacheHash(ref hash, item.AsSpan());
         }
-        foreach (var item in Parts.AsSpan())
+        foreach (var item in this.Parts.AsSpan())
         {
             hash.AddBytes(item.AsSpan());
         }
-        hash.Add(Gift.CacheGetHashCode());
-        hash.Add(Extra?.CacheGetHashCode() ?? 0);
-        hash.Add(Total);
-        hash.Add(Tip);
-        hash.Add(Box);
-        hash.Add(Payment.CacheGetHashCode());
-        hash.Add(Refund?.CacheGetHashCode() ?? 0);
-        foreach (var item in Weights.AsSpan())
+        hash.Add(this.Gift.CacheGetHashCode());
+        hash.Add(this.Extra?.CacheGetHashCode() ?? 0);
+        hash.Add(this.Total);
+        hash.Add(this.Tip);
+        hash.Add(this.Box);
+        hash.Add(this.Payment.CacheGetHashCode());
+        hash.Add(this.Refund?.CacheGetHashCode() ?? 0);
+        foreach (var item in this.Weights.AsSpan())
         {
             hash.Add(item);
         }
-        hash.Add(RawId);
-        hash.Add(Token);
-        hash.Add(Place);
-        hash.Add(RegionCode);
-        hash.Add(Region);
-        hash.Add(Tenant);
-        hash.Add(Tier);
-        hash.Add(Trace);
-        hash.Add(Request);
-        hash.Add(Stage);
-        hash.Add(WrittenAt);
+        hash.Add(this.RawId);
+        hash.Add(this.Token);
+        hash.Add(this.Place);
+        hash.Add(this.RegionCode);
+        hash.Add(this.Region);
+        hash.Add(this.Tenant);
+        hash.Add(this.Tier);
+        hash.Add(this.Trace);
+        hash.Add(this.Request);
+        hash.Add(this.Stage);
+        hash.Add(this.WrittenAt);
         return hash.ToHashCode();
     }
 
@@ -415,7 +456,7 @@ public partial class Order :
             return true;
         for (var i = 0; i < left.Length; i++)
         {
-            if (!global::Prague.Core.PragueEquality.CacheEquals(left[i].AsSpan(), right[i].AsSpan(), forceDeep))
+            if (!(global::Prague.Core.PragueEquality.CacheEquals(left[i].AsSpan(), right[i].AsSpan(), forceDeep)))
                 return false;
         }
         return true;
@@ -429,7 +470,7 @@ public partial class Order :
             return true;
         for (var i = 0; i < left.Length; i++)
         {
-            if (!global::System.MemoryExtensions.SequenceEqual(left[i].AsSpan(), right[i].AsSpan(), null))
+            if (!(global::System.MemoryExtensions.SequenceEqual(left[i].AsSpan(), right[i].AsSpan(), null)))
                 return false;
         }
         return true;

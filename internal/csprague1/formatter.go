@@ -76,12 +76,12 @@ func writeRowFormatter(b *strings.Builder, d *check.Decl) {
 		}
 	}
 	slices.SortFunc(slots, func(a, z *check.Member) int { return int(a.Tag) - int(z.Tag) })
-	name := func(m *check.Member) string { return strings.TrimPrefix(propertyName(d, m), "@") }
+	name := func(m *check.Member) string { return bare(propertyName(d, m)) }
 	// What the wire may hold: a string or class slot may be nil whatever the
 	// schema says, and the row's accessor answers it.
 	wire := func(m *check.Member) string {
 		if m.Kind == check.MemberCompositeKey {
-			return keyType(&check.Decl{Key: m})
+			return tupleType(m)
 		}
 		if nullMeansDefault(m) {
 			return fieldType(m) + "?"
@@ -150,7 +150,7 @@ func writeRowFormatter(b *strings.Builder, d *check.Decl) {
         var count = buffer.ReadArrayHeader(ref state);
 `, d.Name)
 	// A composite key is computed from its parts, so its slot is skipped.
-	read := slices.DeleteFunc(slots, func(m *check.Member) bool { return m.Kind != check.MemberField })
+	read := slices.DeleteFunc(slices.Clone(slots), func(m *check.Member) bool { return m.Kind != check.MemberField })
 	for _, m := range read {
 		start := "default"
 		if lossy(m) {

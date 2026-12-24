@@ -1,6 +1,7 @@
 package csprague1
 
 import (
+	"context"
 	"flag"
 	"os"
 	"os/exec"
@@ -8,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/praguedb/praguec/internal/check"
 	"github.com/praguedb/praguec/internal/csharp"
@@ -34,8 +36,8 @@ func schemaOf(t *testing.T, name, src string) *check.Schema {
 	var bag diag.Bag
 	f := source.NewFile(name, src)
 	schema := check.CheckWith(check.FileSet{name: check.Unit{Source: f, File: syntax.Parse(f, &bag)}}, &bag, check.Options{UniqueForeignKeys: true})
-	if bag.Len() != 0 {
-		t.Fatalf("the fixture does not check cleanly:\n%s", diag.RenderAll(f, &bag))
+	if bag.HasErrors() {
+		t.Fatalf("the fixture does not check:\n%s", diag.RenderAll(f, &bag))
 	}
 	return schema
 }
@@ -116,8 +118,8 @@ func TestCacheNames(t *testing.T) {
 	}
 }
 
-// A row nothing keys, and a table the run only embeds, have no cache. A cache
-// only the consumer fills has no public writes.
+// A row nothing keys has no cache. A cache only the consumer fills has no
+// public writes, and neither has any view's.
 func TestWhichCachesAreWritten(t *testing.T) {
 	units := Emit(schemaOf(t, "a.prague", `revision 1;
 namespace A;
@@ -133,12 +135,15 @@ table Written [topic("written")] {
 table Unlisted {
   key int64 id = 1;
 }
+view UnlistedRow of Unlisted {
+  id;
+}
 client Reader {
   consume Read;
   consume, produce Written;
 }
 `))
-	want := map[string]bool{"ReadCache": false, "WrittenCache": true, "UnlistedCache": true}
+	want := map[string]bool{"ReadCache": false, "WrittenCache": true, "UnlistedCache": true, "UnlistedRowCache": false}
 	for _, u := range units {
 		writes, isCache := want[u.TypeName]
 		if strings.HasSuffix(u.TypeName, "Cache") != isCache {
@@ -202,9 +207,56 @@ client Service {
 	}
 }
 
-// A client's registration names its members from any namespace, keeps clear of
-// a member named like its nested class, and is not written for a client that
-// only produces.
+// What C# or the runtime cannot take is refused before anything is written.
+func TestProblems(t *testing.T) {
+	s := schemaOf(t, "a.prague", `revision 1;
+namespace A;
+enum Kind : uint8 { NONE = 0; RAW = 1; PAY = 2; }
+enum Coin : uint16 { NONE = 0; }
+record Line { string line = 1; }
+record Hidden { int32 to_string = 1; int32 get_hash_code = 2; }
+record Same { int32 a = 1; int32 id = 2 [keep_case]; int32 Id = 3 [keep_case]; }
+union Pay of Kind { NONE; RAW int32; PAY string; }
+record Tree { Tree child = 1; }
+record Left { Right right = 1; }
+struct Right { Left left = 1; }
+struct Node { Node? next = 1; }
+record Chain { Chain? next = 1; list<Chain> all = 2; }
+table Shop [topic("shops")] {
+  key int64 id = 1;
+  int32 to_update = 2;
+  string topic_name = 3;
+  string region [header("r")];
+  string region_header = 4;
+  int32 rate = 5;
+}
+view ShopRow of Shop { id; rate; to_update as rate_derived [index]; }
+record ShopCache { int32 a = 1; }
+table ByCoin { key Coin coin = 1; }
+table ByMaybe { key int64? id = 1; }
+table ByLine { key Line line = 1; }
+`)
+	var got []string
+	for _, p := range Problems(s) {
+		at, _, _ := strings.Cut(p.Text, ":")
+		got = append(got, at)
+	}
+	slices.Sort(got)
+	want := []string{"ByCoin.coin", "ByLine.line", "ByMaybe.id", "Hidden.get_hash_code", "Hidden.to_string", "Left", "Line.line", "Node", "Pay.PAY", "Pay.RAW", "Right",
+		"Same.Id", "Shop", "Shop", "Shop.region", "Shop.to_update", "ShopRow.RateDerived", "Tree"}
+	if !slices.Equal(got, want) {
+		t.Errorf("problems with %v,\nwant %v", got, want)
+	}
+	for _, fixture := range []string{shopFixture, filepath.Join("runtime", "pair.prague"), filepath.Join("runtime", "odd.prague")} {
+		text := strings.Replace(readFixture(t, fixture), "NAMESPACE", "A", 1)
+		for _, p := range Problems(schemaOf(t, fixture, text)) {
+			t.Errorf("%s: %s", fixture, p.Text)
+		}
+	}
+}
+
+// A client's registration keeps clear of a member named like its nested class,
+// and is not written for a client that only produces.
 func TestClients(t *testing.T) {
 	s := schemaOf(t, "a.prague", `revision 1;
 namespace A;
@@ -235,7 +287,7 @@ client Writer {
 	}
 	for _, want := range []string{
 		"AddPragueReaderCaches(", "public sealed class ClientCaches", "Action<ClientCaches>? caches = null)",
-		"T = builder.AddCache<global::A.Ts, (long, Guid), global::A.T>();",
+		"T = builder.AddCache<global::A.Ts, (long, global::System.Guid), global::A.T>();",
 	} {
 		if !strings.Contains(clients[0].Source, want) {
 			t.Errorf("missing %q in:\n%s", want, clients[0].Source)
@@ -282,8 +334,11 @@ record Names {
 // generates from the same schema: bytes, CacheEquals, enrichment.
 //
 // It runs where PRAGUE_NET names a prague.net checkout that has
-// Prague.Primitives, and is skipped elsewhere: no published package has it
-// yet. The checkout is copied, never built in.
+// Prague.Primitives, and is skipped elsewhere, CI included: no published
+// package has it yet. The checkout is copied, never built in.
+//
+// The Legacy half is --lang cs with what it cannot write added: derived
+// indexes, [DataCacheUnique], and the one-to-one joins of a [unique] key.
 func TestAgainstTheRuntime(t *testing.T) {
 	checkout := os.Getenv("PRAGUE_NET")
 	if checkout == "" {
@@ -321,11 +376,20 @@ func TestAgainstTheRuntime(t *testing.T) {
 		}
 		// The indexes cs-prague1's caches always have: Prague.Codegen registers
 		// them from the calls it sees. --lang cs does not write [unique].
-		source := strings.Replace(u.Source, `[DataCache]`, `[DataCache(DeriveIndexes = true)]`, 1)
-		if u.TypeName == "Item" {
-			source = strings.Replace(source, "public string Code ", "[DataCacheUnique] public string Code ", 1)
+		patch := func(old, new string) {
+			t.Helper()
+			if !strings.Contains(u.Source, old) {
+				t.Fatalf("%s: --lang cs no longer writes %q", u.TypeName, old)
+			}
+			u.Source = strings.Replace(u.Source, old, new, 1)
 		}
-		write(u.Namespace, u.TypeName, source)
+		if isCache(u.Decl) {
+			patch("[DataCache]", "[DataCache(DeriveIndexes = true)]")
+		}
+		if u.TypeName == "Item" {
+			patch("public string Code ", "[DataCacheUnique] public string Code ")
+		}
+		write(u.Namespace, u.TypeName, u.Source)
 	}
 	// One text, compiled against both families: the methods have the same
 	// names, take the same arguments and keep the same rows.
@@ -335,14 +399,22 @@ func TestAgainstTheRuntime(t *testing.T) {
 			write(namespace, name, strings.NewReplacer("NAMESPACE", namespace, "EDITED", map[string]string{"Fresh": "Update"}[namespace]).Replace(text))
 		}
 	}
-	for _, u := range Emit(views) {
+	odd := schemaOf(t, "odd.prague", readFixture(t, filepath.Join("runtime", "odd.prague")))
+	for _, u := range append(Emit(views), Emit(odd)...) {
 		write(u.Namespace, u.TypeName, u.Source)
 	}
 	for _, u := range append(Emit(in("Fresh")), Emit(schemaOf(t, shopFixture, readFixture(t, shopFixture)))...) {
 		write(u.Namespace, u.TypeName, u.Source)
 	}
 
-	cmd := exec.Command("dotnet", "run", "--project", filepath.Join(root, "runtime"))
+	// Stopped before the test binary is, which would leave dotnet running.
+	ctx := t.Context()
+	if deadline, ok := t.Deadline(); ok {
+		var stop context.CancelFunc
+		ctx, stop = context.WithDeadline(ctx, deadline.Add(-10*time.Second))
+		defer stop()
+	}
+	cmd := exec.CommandContext(ctx, "dotnet", "run", "--project", filepath.Join(root, "runtime"))
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)

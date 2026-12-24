@@ -62,16 +62,16 @@ func writeConsts(b *strings.Builder, d *check.Decl) bool {
 		if m.Header == nil {
 			continue
 		}
-		name := keepName(keepOf(d, m), m.Name)
+		name := propertyName(d, m)
 		header := m.Header.Name
 		if header == "" {
-			header = name
+			header = bare(name)
 		}
 		if wrote {
 			b.WriteString("\n")
 		}
 		writeConst(b, m.Header.Doc, fmt.Sprintf("<summary>The Kafka header %s is read from.</summary>", see(name)),
-			fmt.Sprintf("public const string %s = %q;", or(m.Header.Const, name+"Header"), header))
+			fmt.Sprintf("public const string %s = %q;", or(m.Header.Const, bare(name)+"Header"), header))
 		wrote = true
 	}
 	return wrote

@@ -951,8 +951,7 @@ func TestCheckTakesADirectory(t *testing.T) {
 	}
 }
 
-// cs-prague1 writes files as cs does, says on stderr what it leaves out, and
-// leaves --lang cs alone.
+// cs-prague1 writes files as cs does, and says on stderr what it leaves out.
 func TestPrague1SaysWhatItLeavesOut(t *testing.T) {
 	dir := t.TempDir()
 	schema := filepath.Join(dir, "a.prague")
@@ -989,8 +988,12 @@ client Reader {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(entries) != 6 || entries[0].Name() != "ReaderClient.cs" || entries[2].Name() != "TCache.cs" {
-		t.Errorf("wrote %v, want ReaderClient.cs, T.cs, TCache.cs, V.cs, VCache.cs and VUpdate.cs", entries)
+	var got []string
+	for _, e := range entries {
+		got = append(got, e.Name())
+	}
+	if want := []string{"ReaderClient.cs", "T.cs", "TCache.cs", "V.cs", "VCache.cs"}; !slices.Equal(got, want) {
+		t.Errorf("wrote %v, want %v", got, want)
 	}
 }
 
@@ -1027,6 +1030,50 @@ client Web { consume User; consume ProfileRow; }
 		var stdout, stderr bytes.Buffer
 		if got := run(append(args, schema), &stdout, &stderr); got != tc.want {
 			t.Errorf("%v exited %d, want %d:\n%s", tc.args, got, tc.want, stderr.String())
+		}
+	}
+}
+
+// cs-prague1 refuses a schema whose C# would not compile, and writes nothing.
+func TestPrague1RefusesWhatCannotCompile(t *testing.T) {
+	dir := t.TempDir()
+	schema := filepath.Join(dir, "a.prague")
+	if err := os.WriteFile(schema, []byte("revision 1;\nnamespace A;\nrecord Line { string line = 1; }\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(dir, "out")
+	var stdout, stderr strings.Builder
+	if got := run([]string{"generate", "--lang", "cs-prague1", "-o", out, schema}, &stdout, &stderr); got != exitDiags {
+		t.Errorf("generate exited %d, want %d", got, exitDiags)
+	}
+	if want := "Line.line: C# cannot have it as `Line`"; !strings.Contains(stderr.String(), want) {
+		t.Errorf("stderr lacks %q:\n%s", want, stderr.String())
+	}
+	if _, err := os.Stat(out); err == nil {
+		t.Error("it wrote files")
+	}
+}
+
+// A join's way back is on the target's cache, which --imports none leaves to
+// another run.
+func TestPrague1SaysWhichJoinIsMissing(t *testing.T) {
+	dir := t.TempDir()
+	for name, text := range map[string]string{
+		"user.prague": "table User [topic(\"users\")] { key int64 id = 1; }\n",
+		"web.prague":  "import \"user.prague\";\ntable Badge [topic(\"badges\")] { key int64 id = 1; int64 user_id = 2 [references(User)]; }\nclient Web { consume User; consume Badge; }\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("revision 1;\nnamespace A;\n"+text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for imports, missing := range map[string]bool{"none": true, "used": false} {
+		var stdout, stderr strings.Builder
+		args := []string{"generate", "--lang", "cs-prague1", "--imports", imports, "-o", t.TempDir(), filepath.Join(dir, "web.prague")}
+		if got := run(args, &stdout, &stderr); got != exitOK {
+			t.Fatalf("generate exited %d:\n%s", got, stderr.String())
+		}
+		if got := strings.Contains(stderr.String(), "its cache has no join back to Badge"); got != missing {
+			t.Errorf("--imports %s: the note is %v, want %v:\n%s", imports, got, missing, stderr.String())
 		}
 	}
 }

@@ -19,9 +19,9 @@ public partial struct Box : global::System.IEquatable<Box>
 
     /// <inheritdoc/>
     public bool Equals(Box other)
-        => Id == other.Id
-            && global::System.MemoryExtensions.SequenceEqual(Sizes.AsSpan(), other.Sizes.AsSpan(), null)
-            && global::Prague.Core.PragueEquality.CacheEquals(Lines.AsSpan(), other.Lines.AsSpan(), false);
+        => this.Id == other.Id
+            && global::System.MemoryExtensions.SequenceEqual(this.Sizes.AsSpan(), other.Sizes.AsSpan(), null)
+            && global::Prague.Core.PragueEquality.CacheEquals(this.Lines.AsSpan(), other.Lines.AsSpan(), false);
 
     /// <inheritdoc/>
     public override bool Equals(object? obj) => obj is Box other && Equals(other);
@@ -30,12 +30,12 @@ public partial struct Box : global::System.IEquatable<Box>
     public override int GetHashCode()
     {
         var hash = new global::System.HashCode();
-        hash.Add(Id);
-        foreach (var item in Sizes.AsSpan())
+        hash.Add(this.Id);
+        foreach (var item in this.Sizes.AsSpan())
         {
             hash.Add(item);
         }
-        global::Prague.Core.PragueEquality.AddCacheHash(ref hash, Lines.AsSpan());
+        global::Prague.Core.PragueEquality.AddCacheHash(ref hash, this.Lines.AsSpan());
         return hash.ToHashCode();
     }
 

@@ -8,30 +8,17 @@ import (
 
 // modifiers is a declaration's C# head. A protop record is a class: a C#
 // record's computed members break MessagePack's constructor matching (#20). A
-// view has its source's shape.
-func modifiers(d *check.Decl) string {
-	k := d.Kind
-	if k == check.DeclView {
-		if d.Of == nil {
-			// A view whose source did not resolve never reaches a backend:
-			// PRAGUEC0205 is an error and bag.HasErrors stops emission. Written
-			// so the function is total rather than to describe a real case.
-			return "public sealed partial class"
-		}
-		k = d.Of.Kind
-	}
-	switch k {
-	case check.DeclStruct:
-		if d.Readonly || (d.Kind == check.DeclView && d.Of.Readonly) {
-			return "public readonly partial struct"
-		}
+// class is sealed unless its update class derives from it.
+func modifiers(d *check.Decl, derived bool) string {
+	switch {
+	case readonlyStruct(d):
+		return "public readonly partial struct"
+	case emitsStruct(d):
 		return "public partial struct"
-	case check.DeclRecord:
-		return "public sealed partial class"
-	case check.DeclTable:
-		return "public sealed partial class"
+	case derived:
+		return "public partial class"
 	}
-	return "public class"
+	return "public sealed partial class"
 }
 
 // isCache reports whether d is a Prague cache: a keyed table or view, or one a
@@ -97,12 +84,10 @@ func defaultOf(m *check.Member) string {
 		t := m.Type
 		switch {
 		case m.DefaultArm != nil:
-			e := t.Decl
-			keep := check.KeepCase(e.Annotations) || check.KeepCase(m.DefaultArm.Annotations)
-			return "global::" + e.File.Namespace + "." + e.Name + "." + keepName(keep, m.DefaultArm.Name)
+			return qualified(t.Decl) + "." + armName(t.Decl, m.DefaultArm.Name)
 		case t.Kind == check.TypeScalar && t.Name == "decimal":
 			return m.Default + "m"
-		case t.Kind == check.TypeScalar && t.Name == "double" && !strings.ContainsAny(m.Default, ".eE"):
+		case isDouble(t) && !strings.ContainsAny(m.Default, ".eE"):
 			return m.Default + ".0"
 		}
 		return m.Default

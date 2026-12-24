@@ -1,0 +1,114 @@
+revision 1;
+namespace Odd;
+
+// What a schema may write and the generated code must survive: names that
+// are C# keywords or locals of its methods, types named like the system's,
+// and unusual shapes. Odd.cs checks what they do.
+
+enum Coin : uint16 [names("Coins")] {
+  NONE = 0;
+  EURO = 1;
+  EURO_CENT = 1;
+}
+
+enum Word : uint8 [keep_case] {
+  none = 0;
+  event = 1;
+}
+
+record Guid {
+  uuid id = 1;
+  timestamp at = 2;
+  date day = 3;
+}
+
+record Words [keep_case] {
+  string hash = 1;
+  bool forceDeep = 2;
+  Words? other = 3;
+  string event = 4;
+  int32 class = 5;
+  list<Words> value = 6;
+  list<list<string>> left = 7;
+  list<int32> rows = 8;
+  Coin? held = 9;
+}
+
+struct Spot [readonly] [keep_case] {
+  int32 eventId = 1;
+  string class = 2;
+  double other = 3;
+}
+
+record Leaf {
+  string text = 1;
+  list<string> tags = 2;
+}
+
+struct Box {
+  list<Box> kids = 1;
+  list<Leaf> leaves = 2;
+  Leaf? one = 3;
+  double weight = 4;
+}
+
+union Any of Word {
+  none;
+  event Leaf;
+}
+
+table Odd_ [topic("odd.odds")] {
+  key key = 1 (shop, coin);
+  int32 shop = 2;
+  Coin coin = 3;
+  alias pk = key;
+  Words words = 4;
+  Spot spot = 5;
+  Guid guid = 6;
+  Box? maybe = 7;
+  Box box = 8;
+  list<Leaf>? arr = 9 [array];
+  list<list<Leaf>?> deep = 10;
+  list<bytes?> blobs = 11;
+  Leaf leaf = 12;
+  list<Leaf> leaves = 13;
+  Any any = 14;
+  Leaf? extra = 15;
+}
+
+// Two tables that name each other.
+table Alpha [topic("odd.alphas")] {
+  key int64 id = 1;
+  int64 beta_id = 2 [references(Beta)];
+}
+
+table Beta [topic("odd.betas")] {
+  key int64 id = 1;
+  int64 alpha_id = 2 [references(Alpha)];
+}
+
+// A foreign key that is a key of one part, a list of an enum over the
+// target's key, and a unique enum.
+table Rate [topic("odd.rates")] {
+  key uint16 number = 1;
+  int32 rank = 2 [keep_case];
+}
+
+table Seat [topic("odd.seats")] {
+  key key = 1 (alpha_id);
+  int64 alpha_id = 2 [references(Alpha)];
+}
+
+table Purse [topic("odd.purses")] {
+  key int32 id = 1;
+  list<Coin> coins = 2 [references(Rate)];
+  Coin first = 3 [unique];
+}
+
+client Odds {
+  consume, produce Alpha;
+  consume, produce Beta;
+  consume, produce Rate;
+  consume, produce Seat;
+  consume, produce Purse;
+}

@@ -50,22 +50,22 @@ public sealed partial class OrderRow :
         if (!forceDeep && ReferenceEquals(this, other))
             return true;
         return other is not null
-            && Id == other.Id
-            && Name == other.Name
-            && global::Prague.Core.PragueEquality.CacheEquals(Lines.AsSpan(), other.Lines.AsSpan(), forceDeep)
-            && Region == other.Region
-            && StampedAt == other.StampedAt;
+            && this.Id == other.Id
+            && this.Name == other.Name
+            && global::Prague.Core.PragueEquality.CacheEquals(this.Lines.AsSpan(), other.Lines.AsSpan(), forceDeep)
+            && this.Region == other.Region
+            && this.StampedAt == other.StampedAt;
     }
 
     /// <summary>A hash that is equal for two rows <see cref="CacheEquals(OrderRow)">CacheEquals</see> calls equal.</summary>
     public int CacheGetHashCode()
     {
         var hash = new global::System.HashCode();
-        hash.Add(Id);
-        hash.Add(Name);
-        global::Prague.Core.PragueEquality.AddCacheHash(ref hash, Lines.AsSpan());
-        hash.Add(Region);
-        hash.Add(StampedAt);
+        hash.Add(this.Id);
+        hash.Add(this.Name);
+        global::Prague.Core.PragueEquality.AddCacheHash(ref hash, this.Lines.AsSpan());
+        hash.Add(this.Region);
+        hash.Add(this.StampedAt);
         return hash.ToHashCode();
     }
 

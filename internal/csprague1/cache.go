@@ -43,11 +43,12 @@ func dataCacheName(text string) string {
 	return strings.TrimSpace(name[strings.LastIndexAny(name, ".:")+1:])
 }
 
-// readOnly is a cache no service writes to: a view a client consumes, or a
-// table a client of the run consumes and none produces. Only the consumer
-// fills it, through the interface. A type no client lists is writable.
+// readOnly is a cache no service writes to: a view, which only selects from
+// what its table's producer wrote, or a table a client of the run consumes and
+// none produces. Only the consumer fills it, through the interface. A table no
+// client lists is writable.
 func readOnly(d *check.Decl) bool {
-	return d.Cached && (d.Kind == check.DeclView || !d.Produced)
+	return d.Kind == check.DeclView || d.Cached && !d.Produced
 }
 
 // parsableKey reports whether the runtime can read d's key from text, which is
@@ -74,7 +75,12 @@ func emitCache(s *check.Schema, d *check.Decl, ups updates) string {
 	}
 	b.WriteString("\nnamespace " + d.File.Namespace + ";\n\n")
 
+	producible := ""
+	if readOnly(d) {
+		producible = "(Producible = false)"
+	}
 	r := strings.NewReplacer(
+		"$Producible", producible,
 		"$Cache", cacheName(d),
 		"$Row", qualified(d),
 		"$Name", d.Name,
@@ -85,12 +91,7 @@ func emitCache(s *check.Schema, d *check.Decl, ups updates) string {
 		"$Parsable", fmt.Sprint(parsableKey(d)),
 	)
 	filters, joins := filtersOf(d), joinsOf(s, d)
-	// Prague.Codegen registers derived indexes only for the caches with the attribute.
-	producible := ""
-	if readOnly(d) {
-		producible = "(Producible = false)"
-	}
-	head, tail, _ := strings.Cut(strings.Replace(cacheHead, "$Producible", producible, 1), "$Indexes")
+	head, tail, _ := strings.Cut(cacheHead, "$Indexes")
 	r.WriteString(&b, head)
 	writeExplicitIndexes(&b, filters)
 	r.WriteString(&b, tail)
@@ -112,6 +113,7 @@ func emitCache(s *check.Schema, d *check.Decl, ups updates) string {
 	return b.String()
 }
 
+// Prague.Codegen registers derived indexes only for a cache with [PragueCache].
 const cacheHead = `/// <summary>The cache of <see cref="$Name">$Name</see> rows.</summary>
 [PragueCache$Producible]
 public sealed partial class $Cache :
@@ -202,8 +204,8 @@ const cacheWrites = `
     /// <summary>
     /// Stores a row under its key, as of now. If the cache holds no equal row, <paramref name="onWrite"/> gets the row
     /// about to be stored, to edit it, and the row it replaces, or null for a new key. It runs at most once, under the
-    /// store's lock: it must not use the cache, and a new key or an exception stores nothing. Returns whether the row was
-    /// stored.
+    /// store's lock: it must not use the cache. If it changes the key or throws, nothing is stored. Returns whether the row
+    /// was stored.
     /// </summary>
     /// <exception cref="global::System.InvalidOperationException"><paramref name="onWrite"/> changed the key.</exception>
     public bool AddOrUpdate($Update document, Action<$Update, $Row?> onWrite)
@@ -333,7 +335,7 @@ func writeQueryParser(b *strings.Builder, r *strings.Replacer, d *check.Decl) {
 	for _, m := range d.Members {
 		typ, display, ops := memberType(d, m)
 		f, ok := filterOf(d, m)
-		fmt.Fprintf(b, "            new(%q, typeof(%s), %q, %t, %s),\n", strings.TrimPrefix(propertyName(d, m), "@"), typ, display, ok && f.kind != check.IndexNone && !f.list, ops)
+		fmt.Fprintf(b, "            new(%q, typeof(%s), %q, %t, %s),\n", bare(propertyName(d, m)), typ, display, ok && f.kind != check.IndexNone && !f.list, ops)
 	}
 	r.WriteString(b, `        ];
 
@@ -370,9 +372,6 @@ func writeQueryParser(b *strings.Builder, r *strings.Replacer, d *check.Decl) {
 `)
 	var used []string
 	for _, m := range d.Members {
-		if m.Kind == check.MemberCompositeKey {
-			continue
-		}
 		t := emittedType(d, m)
 		var helper, arg string
 		switch {
@@ -380,7 +379,7 @@ func writeQueryParser(b *strings.Builder, r *strings.Replacer, d *check.Decl) {
 			helper = "Text"
 		case parsed(t):
 			helper, arg = "Compare", "<"+scalars[t.Name]+">"
-		case t.Kind == check.TypeDecl && t.Decl != nil && t.Decl.Kind == check.DeclEnum:
+		case isEnum(t):
 			helper, arg = "Arm", "<"+qualified(t.Decl)+">"
 		default:
 			continue
@@ -390,7 +389,7 @@ func writeQueryParser(b *strings.Builder, r *strings.Replacer, d *check.Decl) {
 		}
 		p := propertyName(d, m)
 		fmt.Fprintf(b, "            if (Named(param, %q))\n                return %s%s(param, static row => row.%s);\n",
-			strings.ToLower(strings.TrimPrefix(p, "@")), helper, arg, p)
+			strings.ToLower(bare(p)), helper, arg, p)
 	}
 	b.WriteString(`            return null;
         }
@@ -462,22 +461,20 @@ func memberType(d *check.Decl, m *check.Member) (typ, display, ops string) {
 		for i, p := range m.Parts {
 			parts[i] = displayType(p.Type) + " " + propertyName(d, p)
 		}
-		return keyType(&check.Decl{Key: m}), "(" + strings.Join(parts, ", ") + ")", equals
+		return tupleType(m), "(" + strings.Join(parts, ", ") + ")", equals
 	}
-	t := emittedType(d, m)
-	typ, display, ops = typeName(t), displayType(t), equals
 	if m.Kind == check.MemberAlias {
 		if target := aliasTarget(d, m); target != nil {
-			typ = fieldType(target)
+			return memberType(d, target)
 		}
-	} else {
-		typ = fieldType(m)
 	}
+	t := m.Type
+	typ, display, ops = fieldType(m), displayType(t), equals
 	if isReference(t) {
 		typ = strings.TrimSuffix(typ, "?") // typeof(string?) is an error
 	}
 	if isList(t) || isBytes(t) {
-		display = typ
+		display = strings.ReplaceAll(typ, "global::System.", "")
 	}
 	if !t.Optional && (isString(t) || parsed(t) && t.Name != "date" && t.Name != "bool") {
 		ops = ranges
@@ -486,7 +483,7 @@ func memberType(d *check.Decl, m *check.Member) (typ, display, ops string) {
 }
 
 func displayType(t check.Type) string {
-	name := typeName(t)
+	name := strings.ReplaceAll(typeName(t), "global::System.", "")
 	if isReference(t) {
 		return strings.TrimSuffix(name, "?")
 	}

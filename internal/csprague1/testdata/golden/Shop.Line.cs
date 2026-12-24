@@ -36,13 +36,19 @@ public partial class Line : global::Prague.Core.ICacheEquatable<Line>
     /// <summary>A copy of this row to edit and write. A nested row or a list is copied when the edit first reads it.</summary>
     public LineUpdate ToUpdate()
     {
-        __TakeEdits();
+        __CloseEdits();
         return new(this);
     }
 
-    /// <summary>For the cache, before a write: moves the lists and nested rows an update has opened into the row.</summary>
+    /// <summary>For an update: moves the lists and nested rows it has opened into the row, and lets go of them.</summary>
+    private protected virtual void __CloseEdits() { }
+
+    /// <summary>For the cache, before a write: closes the edits of this row and of every row in it.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
-    public virtual void __TakeEdits() { }
+    public void __TakeEdits()
+    {
+        __CloseEdits();
+    }
 
     /// <summary>Whether <paramref name="other"/> holds the same values, compared at every depth.</summary>
     public bool CacheEquals(Line? other) => CacheEquals(other, false);
@@ -56,18 +62,18 @@ public partial class Line : global::Prague.Core.ICacheEquatable<Line>
         if (!forceDeep && ReferenceEquals(this, other))
             return true;
         return other is not null
-            && Sku == other.Sku
-            && Count == other.Count
-            && global::System.MemoryExtensions.SequenceEqual(Tags.AsSpan(), other.Tags.AsSpan(), null);
+            && this.Sku == other.Sku
+            && this.Count == other.Count
+            && global::System.MemoryExtensions.SequenceEqual(this.Tags.AsSpan(), other.Tags.AsSpan(), null);
     }
 
     /// <summary>A hash that is equal for two rows <see cref="CacheEquals(Line)">CacheEquals</see> calls equal.</summary>
     public int CacheGetHashCode()
     {
         var hash = new global::System.HashCode();
-        hash.Add(Sku);
-        hash.Add(Count);
-        foreach (var item in Tags.AsSpan())
+        hash.Add(this.Sku);
+        hash.Add(this.Count);
+        foreach (var item in this.Tags.AsSpan())
         {
             hash.Add(item);
         }

@@ -85,9 +85,9 @@ func emitDecl(d *check.Decl, ups updates) string {
 	case check.DeclEnum:
 		writeEnum(&b, d)
 	case check.DeclUnion:
-		writeUnion(&b, d, ups[d])
+		writeUnion(&b, d, ups)
 	default:
-		writeRow(&b, d, ups[d])
+		writeRow(&b, d, ups)
 	}
 	return b.String()
 }
@@ -130,16 +130,9 @@ func nullMeansDefault(m *check.Member) bool {
 
 func enriched(m *check.Member) bool { return m.Header != nil || m.FromTimestamp }
 
-func propertyName(d *check.Decl, m *check.Member) string { return keepName(keepOf(d, m), m.Name) }
-
-func backingField(property string) string {
-	property = strings.TrimPrefix(property, "@")
-	return "_" + strings.ToLower(property[:1]) + property[1:]
-}
-
-// writeRow writes d's class or struct. update is the class that edits it, ""
-// where nothing writes it.
-func writeRow(b *strings.Builder, d *check.Decl, update string) {
+// writeRow writes d's class or struct.
+func writeRow(b *strings.Builder, d *check.Decl, ups updates) {
+	update := ups[d]
 	writeDoc(b, "", d.Doc)
 	b.WriteString("[MessagePackObject]\n")
 	if ownFormatter(d) {
@@ -150,11 +143,7 @@ func writeRow(b *strings.Builder, d *check.Decl, update string) {
 	writeAnnotations(b, "", slices.DeleteFunc(slices.Clone(d.Annotations), func(a *syntax.Annotation) bool {
 		return isDataCache(a.Text)
 	}))
-	head := modifiers(d)
-	if update != "" {
-		head = strings.Replace(head, "sealed ", "", 1)
-	}
-	b.WriteString(head + " " + d.Name)
+	b.WriteString(modifiers(d, update != "") + " " + d.Name)
 	switch {
 	case emitsStruct(d):
 		fmt.Fprintf(b, " : global::System.IEquatable<%s>", d.Name)
@@ -173,7 +162,7 @@ func writeRow(b *strings.Builder, d *check.Decl, update string) {
 		writeMember(b, d, m, update != "")
 	}
 	if update != "" {
-		writeUpdatable(b, d.Name, update, storedOf(d), isCache(d))
+		ups.writeUpdatable(b, d.Name, update, storedOf(d), isCache(d))
 	}
 	if emitsStruct(d) {
 		if readonlyStruct(d) {
@@ -208,9 +197,10 @@ func writeMember(b *strings.Builder, d *check.Decl, m *check.Member, updated boo
 
 // writeUnique says a cached row's member is `[unique]`. Prague.Codegen reads it
 // when it registers the member's derived index, whose type must be the one
-// the cache's property has.
+// the cache's property has: an enum has no unique index, because it is not an
+// IEquatable<T>.
 func writeUnique(b *strings.Builder, d *check.Decl, m *check.Member) {
-	if isCache(d) && isUnique(m) {
+	if isCache(d) && isUnique(m) && !isEnum(emittedType(d, m)) {
 		fmt.Fprintf(b, "    [%sDataCacheUnique]\n", coreNS)
 	}
 }
@@ -229,7 +219,13 @@ func writeField(b *strings.Builder, d *check.Decl, m *check.Member, updated bool
 	if updated {
 		access = "private protected"
 	}
-	if field {
+	// A row is not built for a member until something reads one that was never
+	// set: the message's own row would replace it at once. Rows do not change,
+	// so one empty row serves them all.
+	empty := isRow(m.Type) && nullMeansDefault(m) && !emitsStruct(d)
+	if empty {
+		fmt.Fprintf(b, "    private static readonly %s s_empty%s = new();\n\n    %s %s? %s;\n\n", typ, bare(name), access, typ, backingField(name))
+	} else if field {
 		fmt.Fprintf(b, "    %s %s %s", access, typ, backingField(name))
 		if start != "" {
 			b.WriteString(" = " + start)
@@ -245,6 +241,8 @@ func writeField(b *strings.Builder, d *check.Decl, m *check.Member, updated bool
 	writeAnnotations(b, "    ", m.Annotations)
 	fmt.Fprintf(b, "    public %s %s", typ, name)
 	switch {
+	case empty:
+		fmt.Fprintf(b, " { get => %s ?? s_empty%s; init => %s = value; }\n", backingField(name), bare(name), backingField(name))
 	case field && nullMeansDefault(m):
 		fmt.Fprintf(b, " { get => %s; init => %s = value ?? %s; }\n", backingField(name), backingField(name), start)
 	case field:
@@ -289,11 +287,17 @@ func writeKey(b *strings.Builder, m *check.Member) {
 
 func writeAlias(b *strings.Builder, d *check.Decl, m *check.Member) {
 	target := aliasTarget(d, m)
+	if aliased := m.Aliased; aliased != nil && aliased.Kind == check.MemberCompositeKey {
+		b.WriteString("    [IgnoreMember]\n")
+		writeAnnotations(b, "    ", m.Annotations)
+		fmt.Fprintf(b, "    public %s %s => %s;\n", tupleType(aliased), propertyName(d, m), aliasTo(d, m))
+		return
+	}
 	typ := typeName(emittedType(d, m))
 	if target != nil {
 		typ = fieldType(target)
 	}
-	to := keepName(keepOf(d, target), aliasTargetName(d, m))
+	to := aliasTo(d, m)
 	set := "init"
 	if emitsStruct(d) {
 		set = "set"
@@ -333,7 +337,7 @@ func writeConstructor(b *strings.Builder, d *check.Decl) {
 	for _, m := range fields(d) {
 		name := propertyName(d, m)
 		params = append(params, fieldType(m)+" "+parameterName(name))
-		body = append(body, fmt.Sprintf("        %s = %s;\n", name, parameterName(name)))
+		body = append(body, fmt.Sprintf("        this.%s = %s;\n", name, parameterName(name)))
 	}
 	fmt.Fprintf(b, "\n    /// <summary>Creates a %s from its fields.</summary>\n    [SerializationConstructor]\n    [global::System.Text.Json.Serialization.JsonConstructor]\n    public %s(%s)\n    {\n%s    }\n",
 		see(d.Name), d.Name, strings.Join(params, ", "), strings.Join(body, ""))

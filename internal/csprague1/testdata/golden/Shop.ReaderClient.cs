@@ -1,7 +1,5 @@
 #nullable enable
 
-using System;
-
 namespace Shop;
 
 /// <summary>The caches client <c>Reader</c> reads, registered with Prague.Kafka.</summary>

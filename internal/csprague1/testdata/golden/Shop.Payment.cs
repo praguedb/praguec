@@ -20,9 +20,9 @@ public partial class Payment : global::Prague.Core.ICacheEquatable<Payment>
 
     private protected long _cents;
 
-    public ReadOnlyMemory<byte> Blob { get => _blob; init => _blob = value; }
+    public global::System.ReadOnlyMemory<byte> Blob { get => _blob; init => _blob = value; }
 
-    private protected ReadOnlyMemory<byte> _blob;
+    private protected global::System.ReadOnlyMemory<byte> _blob;
 
     public string? Note { get => _note; init => _note = value; }
 
@@ -59,13 +59,20 @@ public partial class Payment : global::Prague.Core.ICacheEquatable<Payment>
     /// <summary>A copy of this row to edit and write. A nested row or a list is copied when the edit first reads it.</summary>
     public PaymentUpdate ToUpdate()
     {
-        __TakeEdits();
+        __CloseEdits();
         return new(this);
     }
 
-    /// <summary>For the cache, before a write: moves the lists and nested rows an update has opened into the row.</summary>
+    /// <summary>For an update: moves the lists and nested rows it has opened into the row, and lets go of them.</summary>
+    private protected virtual void __CloseEdits() { }
+
+    /// <summary>For the cache, before a write: closes the edits of this row and of every row in it.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
-    public virtual void __TakeEdits() { }
+    public void __TakeEdits()
+    {
+        __CloseEdits();
+        _card?.__TakeEdits();
+    }
 
     /// <summary>Whether <paramref name="other"/> holds the same values, compared at every depth.</summary>
     public bool CacheEquals(Payment? other) => CacheEquals(other, false);
@@ -80,13 +87,13 @@ public partial class Payment : global::Prague.Core.ICacheEquatable<Payment>
             return true;
         return other is not null
             && Kind == other.Kind
-            && (Card is null ? other.Card is null : Card.CacheEquals(other.Card, forceDeep))
-            && Cents == other.Cents
-            && global::System.MemoryExtensions.SequenceEqual(Blob.Span, other.Blob.Span)
-            && Note == other.Note
-            && global::System.MemoryExtensions.SequenceEqual(Tags.AsSpan(), other.Tags.AsSpan(), null)
-            && Maybe == other.Maybe
-            && global::System.MemoryExtensions.SequenceEqual(Raw.Span, other.Raw.Span);
+            && (this.Card is null ? other.Card is null : this.Card.CacheEquals(other.Card, forceDeep))
+            && this.Cents == other.Cents
+            && global::System.MemoryExtensions.SequenceEqual(this.Blob.Span, other.Blob.Span)
+            && this.Note == other.Note
+            && global::System.MemoryExtensions.SequenceEqual(this.Tags.AsSpan(), other.Tags.AsSpan(), null)
+            && this.Maybe == other.Maybe
+            && global::System.MemoryExtensions.SequenceEqual(this.Raw.Span, other.Raw.Span);
     }
 
     /// <summary>A hash that is equal for two rows <see cref="CacheEquals(Payment)">CacheEquals</see> calls equal.</summary>
@@ -94,16 +101,16 @@ public partial class Payment : global::Prague.Core.ICacheEquatable<Payment>
     {
         var hash = new global::System.HashCode();
         hash.Add(Kind);
-        hash.Add(Card?.CacheGetHashCode() ?? 0);
-        hash.Add(Cents);
-        hash.AddBytes(Blob.Span);
-        hash.Add(Note);
-        foreach (var item in Tags.AsSpan())
+        hash.Add(this.Card?.CacheGetHashCode() ?? 0);
+        hash.Add(this.Cents);
+        hash.AddBytes(this.Blob.Span);
+        hash.Add(this.Note);
+        foreach (var item in this.Tags.AsSpan())
         {
             hash.Add(item);
         }
-        hash.Add(Maybe);
-        hash.AddBytes(Raw.Span);
+        hash.Add(this.Maybe);
+        hash.AddBytes(this.Raw.Span);
         return hash.ToHashCode();
     }
 }

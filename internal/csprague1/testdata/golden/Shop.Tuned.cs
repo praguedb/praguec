@@ -18,7 +18,7 @@ public sealed partial class Tuned : global::Prague.Core.ICacheEquatable<Tuned>
 
     [Key(1)]
     [MessagePackFormatter(typeof(global::MessagePack.Formatters.DotNetOptimizedGuidFormatter<,>))]
-    public Guid Id { get; init; }
+    public global::System.Guid Id { get; init; }
 
     private string _token = "";
 
@@ -38,18 +38,18 @@ public sealed partial class Tuned : global::Prague.Core.ICacheEquatable<Tuned>
         if (!forceDeep && ReferenceEquals(this, other))
             return true;
         return other is not null
-            && Count == other.Count
-            && Id == other.Id
-            && Token == other.Token;
+            && this.Count == other.Count
+            && this.Id == other.Id
+            && this.Token == other.Token;
     }
 
     /// <summary>A hash that is equal for two rows <see cref="CacheEquals(Tuned)">CacheEquals</see> calls equal.</summary>
     public int CacheGetHashCode()
     {
         var hash = new global::System.HashCode();
-        hash.Add(Count);
-        hash.Add(Id);
-        hash.Add(Token);
+        hash.Add(this.Count);
+        hash.Add(this.Id);
+        hash.Add(this.Token);
         return hash.ToHashCode();
     }
 }
@@ -57,7 +57,7 @@ public sealed partial class Tuned : global::Prague.Core.ICacheEquatable<Tuned>
 /// <summary>Reads and writes a <see cref="Tuned">Tuned</see>, giving a member its message lacks the schema's default.</summary>
 public sealed partial class TunedFormatter<TWriteBuffer, TReadBuffer> : IMessagePackFormatter<TWriteBuffer, TReadBuffer, Tuned?>
 {
-    private IMessagePackFormatter<TWriteBuffer, TReadBuffer, Guid> _slotId = null!;
+    private IMessagePackFormatter<TWriteBuffer, TReadBuffer, global::System.Guid> _slotId = null!;
     private IMessagePackFormatter<TWriteBuffer, TReadBuffer, string?> _slotToken = null!;
 
     /// <inheritdoc/>
@@ -95,7 +95,7 @@ public sealed partial class TunedFormatter<TWriteBuffer, TReadBuffer> : IMessage
         state.Enter();
         var count = buffer.ReadArrayHeader(ref state);
         int vCount = 5;
-        Guid vId = default;
+        global::System.Guid vId = default;
         string? vToken = default;
         for (var i = 0; i < count; i++)
         {

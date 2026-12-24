@@ -26,7 +26,8 @@ target language. A backend never sees source or AST. C# is the first backend,
 not the only one — `internal/golang` is the second, emitting consumer-side
 decoders for `github.com/praguedb/prague.go` (`praguec generate --lang go`),
 and `internal/rust` the third, for `github.com/praguedb/prague.rs`
-(`--lang rust`).
+(`--lang rust`). `internal/csprague1` is C# again, for Prague 1
+(`--lang cs-prague1`), and will replace the first.
 
 ## oracle
 

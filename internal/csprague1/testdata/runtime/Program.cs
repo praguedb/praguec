@@ -1,6 +1,7 @@
 // Checks `--lang cs-prague1` against Prague's runtime. TestAgainstTheRuntime
 // builds it: Legacy.* is pair.prague by --lang cs with Prague.Codegen's output,
-// Fresh.* the same schema by --lang cs-prague1, Shop.* is shop.prague by it.
+// Fresh.* the same schema by --lang cs-prague1. Shop.*, Views.* and Odd.* are
+// other schemas by cs-prague1 alone.
 
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -288,11 +289,13 @@ Check(Fresh.Literals.Run() == "1 2|1 2 3|1 2|1|1 2", "a filter by a collection w
 
 // A view's own indexes, against a scan with the same condition.
 var (many, ranges) = (new Views.ManyCache(), new Views.RangesCache());
+IDataCache<long, Views.Many> manyRows = many; // nothing but a consumer writes a view
+IDataCache<long, Views.Ranges> rangesRows = ranges;
 for (var round = 0; round < 2; round++) {
 	for (var i = 1; i <= 60; i += 1 + round) {
 		var item = Write(Fresh.Filters.RowAs(i, i + 62 * round));
-		many.AddOrUpdate(Read<Views.Many>(item));
-		ranges.AddOrUpdate(Read<Views.Ranges>(item));
+		manyRows.AddOrUpdate(Read<Views.Many>(item));
+		rangesRows.AddOrUpdate(Read<Views.Ranges>(item));
 	}
 	void Same(string what, QueryResults<Views.Many> rows, Predicate<Views.Many> where) => SameIds(what, rows.Select(r => r.Id), many.Query().Where(where).Execute().Select(r => r.Id));
 	void Within(string what, QueryResults<Views.Ranges> rows, Predicate<Views.Ranges> where) => SameIds(what, rows.Select(r => r.Id), ranges.Query().Where(where).Execute().Select(r => r.Id));
@@ -461,11 +464,12 @@ IPragueMetadataSettable settable = Read<Shop.Order>(fullBytes);
 settable.SetPragueMetadata(5, 6, 7);
 Check(settable.__PragueMetadata__ is { Timestamp: 5, Offset: 6, Partition: 7 }, "the metadata is not kept");
 
-Console.WriteLine(failures == 0 ? "ok" : $"{failures} failed");
 Updates.Run(Write(Sample()), Check);
 Fresh.Slots.Run(Check);
+Odd.Check.Run(Check);
 await Broker.Run(Check);
 
+Console.WriteLine(failures == 0 ? "ok" : $"{failures} failed");
 return failures == 0 ? 0 : 1;
 
 static Legacy.Order Sample() => new() {

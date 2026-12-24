@@ -24,7 +24,11 @@ sealed class Broker {
 
 	public Broker(IEnumerable<string> topics) {
 		var client = rd_kafka_new(0, IntPtr.Zero, new byte[512], 512);
+		if (client == IntPtr.Zero)
+			throw new InvalidOperationException("librdkafka gave no client");
 		_cluster = rd_kafka_mock_cluster_new(client, 1);
+		if (_cluster == IntPtr.Zero)
+			throw new InvalidOperationException("librdkafka gave no mock cluster");
 		foreach (var topic in topics)
 			if (rd_kafka_mock_topic_create(_cluster, Encoding.UTF8.GetBytes(topic + "\0"), Partitions, 1) != 0)
 				throw new InvalidOperationException("cannot create " + topic);
@@ -61,7 +65,8 @@ sealed class Broker {
 		foreach (var (name, value) in headers)
 			message.Headers.Add(name, Encoding.UTF8.GetBytes(value));
 		producer.Produce(topic, message);
-		producer.Flush(TimeSpan.FromSeconds(20));
+		if (producer.Flush(TimeSpan.FromSeconds(20)) is > 0 and var left)
+			throw new TimeoutException($"{left} messages were not sent");
 	}
 
 	public static async Task Run(Action<bool, string> check) {

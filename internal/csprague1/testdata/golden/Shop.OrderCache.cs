@@ -54,12 +54,12 @@ public sealed partial class OrderCache :
     /// <inheritdoc/>
     public IQueryParser<global::Shop.Order> QueryParser { get; }
 
-    /// <summary>The index WithName and WithoutName use, which the executable registers.</summary>
+    /// <summary>An index the filters by Name use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheKeyValueListIndex<long, global::Shop.Order, string> NameDerivedIndex
         => field ??= Cache.GetDerivedIndex<CacheKeyValueListIndex<long, global::Shop.Order, string>>("Name", DerivedIndexUse.Equality, "OrderCache");
 
-    /// <summary>The index WithName and WithoutName use, which the executable registers.</summary>
+    /// <summary>An index the filters by Name use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheRangeIndex<long, global::Shop.Order, string> NameDerivedRangeIndex
         => field ??= Cache.GetDerivedIndex<CacheRangeIndex<long, global::Shop.Order, string>>("Name", DerivedIndexUse.Range, "OrderCache");
@@ -77,12 +77,12 @@ public sealed partial class OrderCache :
     public CacheKeySetIndex<long, global::Shop.Order> NameDerivedNotEqualIndexFor(string value)
         => Cache.GetDerivedNotEqual("Name", value, "OrderCache");
 
-    /// <summary>The index WithNote and WithoutNote use, which the executable registers.</summary>
+    /// <summary>An index the filters by Note use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheKeyValueListIndex<long, global::Shop.Order, string> NoteDerivedIndex
         => field ??= Cache.GetDerivedIndex<CacheKeyValueListIndex<long, global::Shop.Order, string>>("Note", DerivedIndexUse.Equality, "OrderCache");
 
-    /// <summary>The index WithNote and WithoutNote use, which the executable registers.</summary>
+    /// <summary>An index the filters by Note use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheRangeIndex<long, global::Shop.Order, string> NoteDerivedRangeIndex
         => field ??= Cache.GetDerivedIndex<CacheRangeIndex<long, global::Shop.Order, string>>("Note", DerivedIndexUse.Range, "OrderCache");
@@ -100,22 +100,22 @@ public sealed partial class OrderCache :
     public CacheKeySetIndex<long, global::Shop.Order> NoteDerivedNotEqualIndexFor(string value)
         => Cache.GetDerivedNotEqual("Note", value, "OrderCache");
 
-    /// <summary>The index WithNote and WithoutNote use, which the executable registers.</summary>
+    /// <summary>An index the filters by Note use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheKeySetIndex<long, global::Shop.Order> NoteDerivedHasValueIndex
         => field ??= Cache.GetDerivedIndex<CacheKeySetIndex<long, global::Shop.Order>>("Note", DerivedIndexUse.HasValue, "OrderCache");
 
-    /// <summary>The index WithNote and WithoutNote use, which the executable registers.</summary>
+    /// <summary>An index the filters by Note use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheKeySetIndex<long, global::Shop.Order> NoteDerivedNoValueIndex
         => field ??= Cache.GetDerivedIndex<CacheKeySetIndex<long, global::Shop.Order>>("Note", DerivedIndexUse.NoValue, "OrderCache");
 
-    /// <summary>The index WithCurrency and WithoutCurrency use, which the executable registers.</summary>
+    /// <summary>An index the filters by Currency use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheKeyValueListIndex<long, global::Shop.Order, string> CurrencyDerivedIndex
         => field ??= Cache.GetDerivedIndex<CacheKeyValueListIndex<long, global::Shop.Order, string>>("Currency", DerivedIndexUse.Equality, "OrderCache");
 
-    /// <summary>The index WithCurrency and WithoutCurrency use, which the executable registers.</summary>
+    /// <summary>An index the filters by Currency use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheRangeIndex<long, global::Shop.Order, string> CurrencyDerivedRangeIndex
         => field ??= Cache.GetDerivedIndex<CacheRangeIndex<long, global::Shop.Order, string>>("Currency", DerivedIndexUse.Range, "OrderCache");
@@ -133,12 +133,12 @@ public sealed partial class OrderCache :
     public CacheKeySetIndex<long, global::Shop.Order> CurrencyDerivedNotEqualIndexFor(string value)
         => Cache.GetDerivedNotEqual("Currency", value, "OrderCache");
 
-    /// <summary>The index WithPriority and WithoutPriority use, which the executable registers.</summary>
+    /// <summary>An index the filters by Priority use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheKeyValueListIndex<long, global::Shop.Order, int> PriorityDerivedIndex
         => field ??= Cache.GetDerivedIndex<CacheKeyValueListIndex<long, global::Shop.Order, int>>("Priority", DerivedIndexUse.Equality, "OrderCache");
 
-    /// <summary>The index WithPriority and WithoutPriority use, which the executable registers.</summary>
+    /// <summary>An index the filters by Priority use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheRangeIndex<long, global::Shop.Order, int> PriorityDerivedRangeIndex
         => field ??= Cache.GetDerivedIndex<CacheRangeIndex<long, global::Shop.Order, int>>("Priority", DerivedIndexUse.Range, "OrderCache");
@@ -156,7 +156,7 @@ public sealed partial class OrderCache :
     public CacheKeySetIndex<long, global::Shop.Order> PriorityDerivedNotEqualIndexFor(int value)
         => Cache.GetDerivedNotEqual("Priority", value, "OrderCache");
 
-    /// <summary>The index WithStatus and WithoutStatus use, which the executable registers.</summary>
+    /// <summary>An index the filters by Status use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheKeyValueListIndex<long, global::Shop.Order, global::Shop.Status> StatusDerivedIndex
         => field ??= Cache.GetDerivedIndex<CacheKeyValueListIndex<long, global::Shop.Order, global::Shop.Status>>("Status", DerivedIndexUse.Equality, "OrderCache");
@@ -166,7 +166,7 @@ public sealed partial class OrderCache :
     public CacheKeySetIndex<long, global::Shop.Order> StatusDerivedNotEqualIndexFor(global::Shop.Status value)
         => Cache.GetDerivedNotEqual("Status", value, "OrderCache");
 
-    /// <summary>The index WithPrevious and WithoutPrevious use, which the executable registers.</summary>
+    /// <summary>An index the filters by Previous use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheKeyValueListIndex<long, global::Shop.Order, global::Shop.Status> PreviousDerivedIndex
         => field ??= Cache.GetDerivedIndex<CacheKeyValueListIndex<long, global::Shop.Order, global::Shop.Status>>("Previous", DerivedIndexUse.Equality, "OrderCache");
@@ -176,86 +176,86 @@ public sealed partial class OrderCache :
     public CacheKeySetIndex<long, global::Shop.Order> PreviousDerivedNotEqualIndexFor(global::Shop.Status value)
         => Cache.GetDerivedNotEqual("Previous", value, "OrderCache");
 
-    /// <summary>The index WithPrevious and WithoutPrevious use, which the executable registers.</summary>
+    /// <summary>An index the filters by Previous use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheKeySetIndex<long, global::Shop.Order> PreviousDerivedHasValueIndex
         => field ??= Cache.GetDerivedIndex<CacheKeySetIndex<long, global::Shop.Order>>("Previous", DerivedIndexUse.HasValue, "OrderCache");
 
-    /// <summary>The index WithPrevious and WithoutPrevious use, which the executable registers.</summary>
+    /// <summary>An index the filters by Previous use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheKeySetIndex<long, global::Shop.Order> PreviousDerivedNoValueIndex
         => field ??= Cache.GetDerivedIndex<CacheKeySetIndex<long, global::Shop.Order>>("Previous", DerivedIndexUse.NoValue, "OrderCache");
 
-    /// <summary>The index WithReference and WithoutReference use, which the executable registers.</summary>
+    /// <summary>An index the filters by Reference use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
-    public CacheKeyValueListIndex<long, global::Shop.Order, Guid> ReferenceDerivedIndex
-        => field ??= Cache.GetDerivedIndex<CacheKeyValueListIndex<long, global::Shop.Order, Guid>>("Reference", DerivedIndexUse.Equality, "OrderCache");
+    public CacheKeyValueListIndex<long, global::Shop.Order, global::System.Guid> ReferenceDerivedIndex
+        => field ??= Cache.GetDerivedIndex<CacheKeyValueListIndex<long, global::Shop.Order, global::System.Guid>>("Reference", DerivedIndexUse.Equality, "OrderCache");
 
-    /// <summary>The index WithReference and WithoutReference use, which the executable registers.</summary>
+    /// <summary>An index the filters by Reference use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
-    public CacheRangeIndex<long, global::Shop.Order, Guid> ReferenceDerivedRangeIndex
-        => field ??= Cache.GetDerivedIndex<CacheRangeIndex<long, global::Shop.Order, Guid>>("Reference", DerivedIndexUse.Range, "OrderCache");
+    public CacheRangeIndex<long, global::Shop.Order, global::System.Guid> ReferenceDerivedRangeIndex
+        => field ??= Cache.GetDerivedIndex<CacheRangeIndex<long, global::Shop.Order, global::System.Guid>>("Reference", DerivedIndexUse.Range, "OrderCache");
 
     /// <summary>The index WithReference uses for the bounds <paramref name="bounds"/> gives.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
-    public DerivedRangeIndex<long, global::Shop.Order, Guid> ReferenceDerivedRangeIndexFor<TBounds>(Func<RangeQueryBuilder<Guid>, TBounds> bounds)
-        where TBounds : struct, IRangeQueryBuilder<Guid>
+    public DerivedRangeIndex<long, global::Shop.Order, global::System.Guid> ReferenceDerivedRangeIndexFor<TBounds>(Func<RangeQueryBuilder<global::System.Guid>, TBounds> bounds)
+        where TBounds : struct, IRangeQueryBuilder<global::System.Guid>
         => Cache.FindDerivedWindow("Reference", bounds) is { } window
             ? new(window, Cache.HasDerivedIndex("Reference", DerivedIndexUse.Range) ? ReferenceDerivedRangeIndex : null)
             : new(null, ReferenceDerivedRangeIndex);
 
-    /// <summary>The index WithPlaced and WithoutPlaced use, which the executable registers.</summary>
+    /// <summary>An index the filters by Placed use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
-    public CacheKeyValueListIndex<long, global::Shop.Order, DateTime> PlacedDerivedIndex
-        => field ??= Cache.GetDerivedIndex<CacheKeyValueListIndex<long, global::Shop.Order, DateTime>>("Placed", DerivedIndexUse.Equality, "OrderCache");
+    public CacheKeyValueListIndex<long, global::Shop.Order, global::System.DateTime> PlacedDerivedIndex
+        => field ??= Cache.GetDerivedIndex<CacheKeyValueListIndex<long, global::Shop.Order, global::System.DateTime>>("Placed", DerivedIndexUse.Equality, "OrderCache");
 
-    /// <summary>The index WithPlaced and WithoutPlaced use, which the executable registers.</summary>
+    /// <summary>An index the filters by Placed use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
-    public CacheRangeIndex<long, global::Shop.Order, DateTime> PlacedDerivedRangeIndex
-        => field ??= Cache.GetDerivedIndex<CacheRangeIndex<long, global::Shop.Order, DateTime>>("Placed", DerivedIndexUse.Range, "OrderCache");
+    public CacheRangeIndex<long, global::Shop.Order, global::System.DateTime> PlacedDerivedRangeIndex
+        => field ??= Cache.GetDerivedIndex<CacheRangeIndex<long, global::Shop.Order, global::System.DateTime>>("Placed", DerivedIndexUse.Range, "OrderCache");
 
     /// <summary>The index WithPlaced uses for the bounds <paramref name="bounds"/> gives.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
-    public DerivedRangeIndex<long, global::Shop.Order, DateTime> PlacedDerivedRangeIndexFor<TBounds>(Func<RangeQueryBuilder<DateTime>, TBounds> bounds)
-        where TBounds : struct, IRangeQueryBuilder<DateTime>
+    public DerivedRangeIndex<long, global::Shop.Order, global::System.DateTime> PlacedDerivedRangeIndexFor<TBounds>(Func<RangeQueryBuilder<global::System.DateTime>, TBounds> bounds)
+        where TBounds : struct, IRangeQueryBuilder<global::System.DateTime>
         => Cache.FindDerivedWindow("Placed", bounds) is { } window
             ? new(window, Cache.HasDerivedIndex("Placed", DerivedIndexUse.Range) ? PlacedDerivedRangeIndex : null)
             : new(null, PlacedDerivedRangeIndex);
 
-    /// <summary>The index WithCodes and WithoutCodes use, which the executable registers.</summary>
+    /// <summary>An index the filters by Codes use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheCollectionSymmetricKeyValueListIndex<long, global::Shop.Order, int> CodesDerivedIndex
         => field ??= Cache.GetDerivedIndex<CacheCollectionSymmetricKeyValueListIndex<long, global::Shop.Order, int>>("Codes", DerivedIndexUse.Equality, "OrderCache");
 
-    /// <summary>The index WithHistory and WithoutHistory use, which the executable registers.</summary>
+    /// <summary>An index the filters by History use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheCollectionSymmetricKeyValueListIndex<long, global::Shop.Order, global::Shop.Status> HistoryDerivedIndex
         => field ??= Cache.GetDerivedIndex<CacheCollectionSymmetricKeyValueListIndex<long, global::Shop.Order, global::Shop.Status>>("History", DerivedIndexUse.Equality, "OrderCache");
 
-    /// <summary>The index WithRawId and WithoutRawId use, which the executable registers.</summary>
+    /// <summary>An index the filters by RawId use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
-    public CacheKeyValueListIndex<long, global::Shop.Order, Guid> RawIdDerivedIndex
-        => field ??= Cache.GetDerivedIndex<CacheKeyValueListIndex<long, global::Shop.Order, Guid>>("RawId", DerivedIndexUse.Equality, "OrderCache");
+    public CacheKeyValueListIndex<long, global::Shop.Order, global::System.Guid> RawIdDerivedIndex
+        => field ??= Cache.GetDerivedIndex<CacheKeyValueListIndex<long, global::Shop.Order, global::System.Guid>>("RawId", DerivedIndexUse.Equality, "OrderCache");
 
-    /// <summary>The index WithRawId and WithoutRawId use, which the executable registers.</summary>
+    /// <summary>An index the filters by RawId use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
-    public CacheRangeIndex<long, global::Shop.Order, Guid> RawIdDerivedRangeIndex
-        => field ??= Cache.GetDerivedIndex<CacheRangeIndex<long, global::Shop.Order, Guid>>("RawId", DerivedIndexUse.Range, "OrderCache");
+    public CacheRangeIndex<long, global::Shop.Order, global::System.Guid> RawIdDerivedRangeIndex
+        => field ??= Cache.GetDerivedIndex<CacheRangeIndex<long, global::Shop.Order, global::System.Guid>>("RawId", DerivedIndexUse.Range, "OrderCache");
 
     /// <summary>The index WithRawId uses for the bounds <paramref name="bounds"/> gives.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
-    public DerivedRangeIndex<long, global::Shop.Order, Guid> RawIdDerivedRangeIndexFor<TBounds>(Func<RangeQueryBuilder<Guid>, TBounds> bounds)
-        where TBounds : struct, IRangeQueryBuilder<Guid>
+    public DerivedRangeIndex<long, global::Shop.Order, global::System.Guid> RawIdDerivedRangeIndexFor<TBounds>(Func<RangeQueryBuilder<global::System.Guid>, TBounds> bounds)
+        where TBounds : struct, IRangeQueryBuilder<global::System.Guid>
         => Cache.FindDerivedWindow("RawId", bounds) is { } window
             ? new(window, Cache.HasDerivedIndex("RawId", DerivedIndexUse.Range) ? RawIdDerivedRangeIndex : null)
             : new(null, RawIdDerivedRangeIndex);
 
-    /// <summary>The index WithToken and WithoutToken use, which the executable registers.</summary>
+    /// <summary>An index the filters by Token use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheKeyValueListIndex<long, global::Shop.Order, string> TokenDerivedIndex
         => field ??= Cache.GetDerivedIndex<CacheKeyValueListIndex<long, global::Shop.Order, string>>("Token", DerivedIndexUse.Equality, "OrderCache");
 
-    /// <summary>The index WithToken and WithoutToken use, which the executable registers.</summary>
+    /// <summary>An index the filters by Token use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheRangeIndex<long, global::Shop.Order, string> TokenDerivedRangeIndex
         => field ??= Cache.GetDerivedIndex<CacheRangeIndex<long, global::Shop.Order, string>>("Token", DerivedIndexUse.Range, "OrderCache");
@@ -273,12 +273,12 @@ public sealed partial class OrderCache :
     public CacheKeySetIndex<long, global::Shop.Order> TokenDerivedNotEqualIndexFor(string value)
         => Cache.GetDerivedNotEqual("Token", value, "OrderCache");
 
-    /// <summary>The index WithIgnored and WithoutIgnored use, which the executable registers.</summary>
+    /// <summary>An index the filters by Ignored use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheKeyValueListIndex<long, global::Shop.Order, string> IgnoredDerivedIndex
         => field ??= Cache.GetDerivedIndex<CacheKeyValueListIndex<long, global::Shop.Order, string>>("Ignored", DerivedIndexUse.Equality, "OrderCache");
 
-    /// <summary>The index WithIgnored and WithoutIgnored use, which the executable registers.</summary>
+    /// <summary>An index the filters by Ignored use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheRangeIndex<long, global::Shop.Order, string> IgnoredDerivedRangeIndex
         => field ??= Cache.GetDerivedIndex<CacheRangeIndex<long, global::Shop.Order, string>>("Ignored", DerivedIndexUse.Range, "OrderCache");
@@ -296,7 +296,7 @@ public sealed partial class OrderCache :
     public CacheKeySetIndex<long, global::Shop.Order> IgnoredDerivedNotEqualIndexFor(string value)
         => Cache.GetDerivedNotEqual("Ignored", value, "OrderCache");
 
-    /// <summary>The index WithRegionCode and WithoutRegionCode use, which the executable registers.</summary>
+    /// <summary>An index the filters by RegionCode use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheKeyValueListIndex<long, global::Shop.Order, global::Shop.Region> RegionCodeDerivedIndex
         => field ??= Cache.GetDerivedIndex<CacheKeyValueListIndex<long, global::Shop.Order, global::Shop.Region>>("RegionCode", DerivedIndexUse.Equality, "OrderCache");
@@ -306,12 +306,12 @@ public sealed partial class OrderCache :
     public CacheKeySetIndex<long, global::Shop.Order> RegionCodeDerivedNotEqualIndexFor(global::Shop.Region value)
         => Cache.GetDerivedNotEqual("RegionCode", value, "OrderCache");
 
-    /// <summary>The index WithRegion and WithoutRegion use, which the executable registers.</summary>
+    /// <summary>An index the filters by Region use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheKeyValueListIndex<long, global::Shop.Order, string> RegionDerivedIndex
         => field ??= Cache.GetDerivedIndex<CacheKeyValueListIndex<long, global::Shop.Order, string>>("Region", DerivedIndexUse.Equality, "OrderCache");
 
-    /// <summary>The index WithRegion and WithoutRegion use, which the executable registers.</summary>
+    /// <summary>An index the filters by Region use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheRangeIndex<long, global::Shop.Order, string> RegionDerivedRangeIndex
         => field ??= Cache.GetDerivedIndex<CacheRangeIndex<long, global::Shop.Order, string>>("Region", DerivedIndexUse.Range, "OrderCache");
@@ -329,12 +329,12 @@ public sealed partial class OrderCache :
     public CacheKeySetIndex<long, global::Shop.Order> RegionDerivedNotEqualIndexFor(string value)
         => Cache.GetDerivedNotEqual("Region", value, "OrderCache");
 
-    /// <summary>The index WithTenant and WithoutTenant use, which the executable registers.</summary>
+    /// <summary>An index the filters by Tenant use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheKeyValueListIndex<long, global::Shop.Order, string> TenantDerivedIndex
         => field ??= Cache.GetDerivedIndex<CacheKeyValueListIndex<long, global::Shop.Order, string>>("Tenant", DerivedIndexUse.Equality, "OrderCache");
 
-    /// <summary>The index WithTenant and WithoutTenant use, which the executable registers.</summary>
+    /// <summary>An index the filters by Tenant use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheRangeIndex<long, global::Shop.Order, string> TenantDerivedRangeIndex
         => field ??= Cache.GetDerivedIndex<CacheRangeIndex<long, global::Shop.Order, string>>("Tenant", DerivedIndexUse.Range, "OrderCache");
@@ -352,22 +352,22 @@ public sealed partial class OrderCache :
     public CacheKeySetIndex<long, global::Shop.Order> TenantDerivedNotEqualIndexFor(string value)
         => Cache.GetDerivedNotEqual("Tenant", value, "OrderCache");
 
-    /// <summary>The index WithTenant and WithoutTenant use, which the executable registers.</summary>
+    /// <summary>An index the filters by Tenant use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheKeySetIndex<long, global::Shop.Order> TenantDerivedHasValueIndex
         => field ??= Cache.GetDerivedIndex<CacheKeySetIndex<long, global::Shop.Order>>("Tenant", DerivedIndexUse.HasValue, "OrderCache");
 
-    /// <summary>The index WithTenant and WithoutTenant use, which the executable registers.</summary>
+    /// <summary>An index the filters by Tenant use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheKeySetIndex<long, global::Shop.Order> TenantDerivedNoValueIndex
         => field ??= Cache.GetDerivedIndex<CacheKeySetIndex<long, global::Shop.Order>>("Tenant", DerivedIndexUse.NoValue, "OrderCache");
 
-    /// <summary>The index WithTier and WithoutTier use, which the executable registers.</summary>
+    /// <summary>An index the filters by Tier use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheKeyValueListIndex<long, global::Shop.Order, int> TierDerivedIndex
         => field ??= Cache.GetDerivedIndex<CacheKeyValueListIndex<long, global::Shop.Order, int>>("Tier", DerivedIndexUse.Equality, "OrderCache");
 
-    /// <summary>The index WithTier and WithoutTier use, which the executable registers.</summary>
+    /// <summary>An index the filters by Tier use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheRangeIndex<long, global::Shop.Order, int> TierDerivedRangeIndex
         => field ??= Cache.GetDerivedIndex<CacheRangeIndex<long, global::Shop.Order, int>>("Tier", DerivedIndexUse.Range, "OrderCache");
@@ -385,12 +385,12 @@ public sealed partial class OrderCache :
     public CacheKeySetIndex<long, global::Shop.Order> TierDerivedNotEqualIndexFor(int value)
         => Cache.GetDerivedNotEqual("Tier", value, "OrderCache");
 
-    /// <summary>The index WithTrace and WithoutTrace use, which the executable registers.</summary>
+    /// <summary>An index the filters by Trace use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheKeyValueListIndex<long, global::Shop.Order, long> TraceDerivedIndex
         => field ??= Cache.GetDerivedIndex<CacheKeyValueListIndex<long, global::Shop.Order, long>>("Trace", DerivedIndexUse.Equality, "OrderCache");
 
-    /// <summary>The index WithTrace and WithoutTrace use, which the executable registers.</summary>
+    /// <summary>An index the filters by Trace use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheRangeIndex<long, global::Shop.Order, long> TraceDerivedRangeIndex
         => field ??= Cache.GetDerivedIndex<CacheRangeIndex<long, global::Shop.Order, long>>("Trace", DerivedIndexUse.Range, "OrderCache");
@@ -408,45 +408,45 @@ public sealed partial class OrderCache :
     public CacheKeySetIndex<long, global::Shop.Order> TraceDerivedNotEqualIndexFor(long value)
         => Cache.GetDerivedNotEqual("Trace", value, "OrderCache");
 
-    /// <summary>The index WithTrace and WithoutTrace use, which the executable registers.</summary>
+    /// <summary>An index the filters by Trace use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheKeySetIndex<long, global::Shop.Order> TraceDerivedHasValueIndex
         => field ??= Cache.GetDerivedIndex<CacheKeySetIndex<long, global::Shop.Order>>("Trace", DerivedIndexUse.HasValue, "OrderCache");
 
-    /// <summary>The index WithTrace and WithoutTrace use, which the executable registers.</summary>
+    /// <summary>An index the filters by Trace use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheKeySetIndex<long, global::Shop.Order> TraceDerivedNoValueIndex
         => field ??= Cache.GetDerivedIndex<CacheKeySetIndex<long, global::Shop.Order>>("Trace", DerivedIndexUse.NoValue, "OrderCache");
 
-    /// <summary>The index WithRequest and WithoutRequest use, which the executable registers.</summary>
+    /// <summary>An index the filters by Request use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
-    public CacheKeyValueListIndex<long, global::Shop.Order, Guid> RequestDerivedIndex
-        => field ??= Cache.GetDerivedIndex<CacheKeyValueListIndex<long, global::Shop.Order, Guid>>("Request", DerivedIndexUse.Equality, "OrderCache");
+    public CacheKeyValueListIndex<long, global::Shop.Order, global::System.Guid> RequestDerivedIndex
+        => field ??= Cache.GetDerivedIndex<CacheKeyValueListIndex<long, global::Shop.Order, global::System.Guid>>("Request", DerivedIndexUse.Equality, "OrderCache");
 
-    /// <summary>The index WithRequest and WithoutRequest use, which the executable registers.</summary>
+    /// <summary>An index the filters by Request use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
-    public CacheRangeIndex<long, global::Shop.Order, Guid> RequestDerivedRangeIndex
-        => field ??= Cache.GetDerivedIndex<CacheRangeIndex<long, global::Shop.Order, Guid>>("Request", DerivedIndexUse.Range, "OrderCache");
+    public CacheRangeIndex<long, global::Shop.Order, global::System.Guid> RequestDerivedRangeIndex
+        => field ??= Cache.GetDerivedIndex<CacheRangeIndex<long, global::Shop.Order, global::System.Guid>>("Request", DerivedIndexUse.Range, "OrderCache");
 
     /// <summary>The index WithRequest uses for the bounds <paramref name="bounds"/> gives.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
-    public DerivedRangeIndex<long, global::Shop.Order, Guid> RequestDerivedRangeIndexFor<TBounds>(Func<RangeQueryBuilder<Guid>, TBounds> bounds)
-        where TBounds : struct, IRangeQueryBuilder<Guid>
+    public DerivedRangeIndex<long, global::Shop.Order, global::System.Guid> RequestDerivedRangeIndexFor<TBounds>(Func<RangeQueryBuilder<global::System.Guid>, TBounds> bounds)
+        where TBounds : struct, IRangeQueryBuilder<global::System.Guid>
         => Cache.FindDerivedWindow("Request", bounds) is { } window
             ? new(window, Cache.HasDerivedIndex("Request", DerivedIndexUse.Range) ? RequestDerivedRangeIndex : null)
             : new(null, RequestDerivedRangeIndex);
 
-    /// <summary>The index WithRequest and WithoutRequest use, which the executable registers.</summary>
+    /// <summary>An index the filters by Request use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheKeySetIndex<long, global::Shop.Order> RequestDerivedHasValueIndex
         => field ??= Cache.GetDerivedIndex<CacheKeySetIndex<long, global::Shop.Order>>("Request", DerivedIndexUse.HasValue, "OrderCache");
 
-    /// <summary>The index WithRequest and WithoutRequest use, which the executable registers.</summary>
+    /// <summary>An index the filters by Request use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheKeySetIndex<long, global::Shop.Order> RequestDerivedNoValueIndex
         => field ??= Cache.GetDerivedIndex<CacheKeySetIndex<long, global::Shop.Order>>("Request", DerivedIndexUse.NoValue, "OrderCache");
 
-    /// <summary>The index WithStage and WithoutStage use, which the executable registers.</summary>
+    /// <summary>An index the filters by Stage use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheKeyValueListIndex<long, global::Shop.Order, global::Shop.Status> StageDerivedIndex
         => field ??= Cache.GetDerivedIndex<CacheKeyValueListIndex<long, global::Shop.Order, global::Shop.Status>>("Stage", DerivedIndexUse.Equality, "OrderCache");
@@ -456,22 +456,22 @@ public sealed partial class OrderCache :
     public CacheKeySetIndex<long, global::Shop.Order> StageDerivedNotEqualIndexFor(global::Shop.Status value)
         => Cache.GetDerivedNotEqual("Stage", value, "OrderCache");
 
-    /// <summary>The index WithStage and WithoutStage use, which the executable registers.</summary>
+    /// <summary>An index the filters by Stage use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheKeySetIndex<long, global::Shop.Order> StageDerivedHasValueIndex
         => field ??= Cache.GetDerivedIndex<CacheKeySetIndex<long, global::Shop.Order>>("Stage", DerivedIndexUse.HasValue, "OrderCache");
 
-    /// <summary>The index WithStage and WithoutStage use, which the executable registers.</summary>
+    /// <summary>An index the filters by Stage use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheKeySetIndex<long, global::Shop.Order> StageDerivedNoValueIndex
         => field ??= Cache.GetDerivedIndex<CacheKeySetIndex<long, global::Shop.Order>>("Stage", DerivedIndexUse.NoValue, "OrderCache");
 
-    /// <summary>The index WithWrittenAt and WithoutWrittenAt use, which the executable registers.</summary>
+    /// <summary>An index the filters by WrittenAt use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheKeyValueListIndex<long, global::Shop.Order, long> WrittenAtDerivedIndex
         => field ??= Cache.GetDerivedIndex<CacheKeyValueListIndex<long, global::Shop.Order, long>>("WrittenAt", DerivedIndexUse.Equality, "OrderCache");
 
-    /// <summary>The index WithWrittenAt and WithoutWrittenAt use, which the executable registers.</summary>
+    /// <summary>An index the filters by WrittenAt use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheRangeIndex<long, global::Shop.Order, long> WrittenAtDerivedRangeIndex
         => field ??= Cache.GetDerivedIndex<CacheRangeIndex<long, global::Shop.Order, long>>("WrittenAt", DerivedIndexUse.Range, "OrderCache");
@@ -489,12 +489,12 @@ public sealed partial class OrderCache :
     public CacheKeySetIndex<long, global::Shop.Order> WrittenAtDerivedNotEqualIndexFor(long value)
         => Cache.GetDerivedNotEqual("WrittenAt", value, "OrderCache");
 
-    /// <summary>The index WithOrderId and WithoutOrderId use, which the executable registers.</summary>
+    /// <summary>An index the filters by OrderId use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheKeyValueListIndex<long, global::Shop.Order, long> OrderIdDerivedIndex
         => field ??= Cache.GetDerivedIndex<CacheKeyValueListIndex<long, global::Shop.Order, long>>("OrderId", DerivedIndexUse.Equality, "OrderCache");
 
-    /// <summary>The index WithOrderId and WithoutOrderId use, which the executable registers.</summary>
+    /// <summary>An index the filters by OrderId use, which the executable registers.</summary>
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public CacheRangeIndex<long, global::Shop.Order, long> OrderIdDerivedRangeIndex
         => field ??= Cache.GetDerivedIndex<CacheRangeIndex<long, global::Shop.Order, long>>("OrderId", DerivedIndexUse.Range, "OrderCache");
@@ -552,8 +552,8 @@ public sealed partial class OrderCache :
     /// <summary>
     /// Stores a row under its key, as of now. If the cache holds no equal row, <paramref name="onWrite"/> gets the row
     /// about to be stored, to edit it, and the row it replaces, or null for a new key. It runs at most once, under the
-    /// store's lock: it must not use the cache, and a new key or an exception stores nothing. Returns whether the row was
-    /// stored.
+    /// store's lock: it must not use the cache. If it changes the key or throws, nothing is stored. Returns whether the row
+    /// was stored.
     /// </summary>
     /// <exception cref="global::System.InvalidOperationException"><paramref name="onWrite"/> changed the key.</exception>
     public bool AddOrUpdate(global::Shop.OrderUpdate document, Action<global::Shop.OrderUpdate, global::Shop.Order?> onWrite)
@@ -863,8 +863,8 @@ public sealed partial class OrderCache :
             new("Previous", typeof(Status?), "Status?", false, QueryOperations.Equals),
             new("Weight", typeof(double), "double", false, QueryOperations.Equals | QueryOperations.Range),
             new("Discount", typeof(double?), "double?", false, QueryOperations.Equals),
-            new("Reference", typeof(Guid), "Guid", false, QueryOperations.Equals | QueryOperations.Range),
-            new("Placed", typeof(DateTime), "DateTime", false, QueryOperations.Equals | QueryOperations.Range),
+            new("Reference", typeof(global::System.Guid), "Guid", false, QueryOperations.Equals | QueryOperations.Range),
+            new("Placed", typeof(global::System.DateTime), "DateTime", false, QueryOperations.Equals | QueryOperations.Range),
             new("Signature", typeof(PragueArray<byte>), "PragueArray<byte>", false, QueryOperations.Equals),
             new("Thumbnail", typeof(PragueArray<byte>?), "PragueArray<byte>?", false, QueryOperations.Equals),
             new("Lines", typeof(PragueList<Line>), "PragueList<Line>", false, QueryOperations.Equals),
@@ -881,7 +881,7 @@ public sealed partial class OrderCache :
             new("Payment", typeof(Payment), "Payment", false, QueryOperations.Equals),
             new("Refund", typeof(Payment), "Payment", false, QueryOperations.Equals),
             new("Weights", typeof(PragueArray<double>), "PragueArray<double>", false, QueryOperations.Equals),
-            new("RawId", typeof(Guid), "Guid", false, QueryOperations.Equals | QueryOperations.Range),
+            new("RawId", typeof(global::System.Guid), "Guid", false, QueryOperations.Equals | QueryOperations.Range),
             new("Token", typeof(string), "string", false, QueryOperations.Equals | QueryOperations.Range),
             new("Ignored", typeof(string), "string", false, QueryOperations.Equals | QueryOperations.Range),
             new("Place", typeof(Geo), "Geo", false, QueryOperations.Equals),
@@ -890,7 +890,7 @@ public sealed partial class OrderCache :
             new("Tenant", typeof(string), "string", false, QueryOperations.Equals),
             new("Tier", typeof(int), "int", false, QueryOperations.Equals | QueryOperations.Range),
             new("Trace", typeof(long?), "long?", false, QueryOperations.Equals),
-            new("Request", typeof(Guid?), "Guid?", false, QueryOperations.Equals),
+            new("Request", typeof(global::System.Guid?), "Guid?", false, QueryOperations.Equals),
             new("Stage", typeof(Status?), "Status?", false, QueryOperations.Equals),
             new("WrittenAt", typeof(long), "long", false, QueryOperations.Equals | QueryOperations.Range),
             new("OrderId", typeof(long), "long", false, QueryOperations.Equals | QueryOperations.Range),
@@ -945,11 +945,11 @@ public sealed partial class OrderCache :
             if (Named(param, "discount"))
                 return Compare<double>(param, static row => row.Discount);
             if (Named(param, "reference"))
-                return Compare<Guid>(param, static row => row.Reference);
+                return Compare<global::System.Guid>(param, static row => row.Reference);
             if (Named(param, "placed"))
-                return Compare<DateTime>(param, static row => row.Placed);
+                return Compare<global::System.DateTime>(param, static row => row.Placed);
             if (Named(param, "rawid"))
-                return Compare<Guid>(param, static row => row.RawId);
+                return Compare<global::System.Guid>(param, static row => row.RawId);
             if (Named(param, "token"))
                 return Text(param, static row => row.Token);
             if (Named(param, "ignored"))
@@ -965,7 +965,7 @@ public sealed partial class OrderCache :
             if (Named(param, "trace"))
                 return Compare<long>(param, static row => row.Trace);
             if (Named(param, "request"))
-                return Compare<Guid>(param, static row => row.Request);
+                return Compare<global::System.Guid>(param, static row => row.Request);
             if (Named(param, "stage"))
                 return Arm<global::Shop.Status>(param, static row => row.Stage);
             if (Named(param, "writtenat"))
@@ -1423,30 +1423,30 @@ public static class OrderCacheDerivedQueryExtensions
 
         /// <summary>Keeps the rows whose Reference is <paramref name="value"/>; null keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithReference(Guid? value)
+        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithReference(global::System.Guid? value)
             => value is { } some ? Unsafe.AsRef(in builder).UseIndex(CacheOf(in builder).ReferenceDerivedIndex, some) : builder;
 
         /// <summary>Keeps the rows whose Reference is one of <paramref name="values"/>; none keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithReference(ReadOnlySpan<Guid> values)
+        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithReference(ReadOnlySpan<global::System.Guid> values)
             => values.Length > 0 ? Unsafe.AsRef(in builder).UseIndex(CacheOf(in builder).ReferenceDerivedIndex, values) : builder;
 
         /// <summary>Keeps the rows whose Reference is one of <paramref name="values"/>; null or none keeps every row.</summary>
         [OverloadResolutionPriority(-1)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithReference(List<Guid>? values)
+        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithReference(List<global::System.Guid>? values)
             => values?.Count > 0 ? Unsafe.AsRef(in builder).UseIndex(CacheOf(in builder).ReferenceDerivedIndex, global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(values)) : builder;
 
         /// <summary>Keeps the rows whose Reference is one of <paramref name="values"/>, read once, now; null or none keeps every row.</summary>
         [OverloadResolutionPriority(-2)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithReference(IReadOnlyCollection<Guid>? values)
+        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithReference(IReadOnlyCollection<global::System.Guid>? values)
             => values?.Count > 0 ? Unsafe.AsRef(in builder).UseIndex(CacheOf(in builder).ReferenceDerivedIndex, values) : builder;
 
         /// <summary>Keeps the rows whose Reference is within <paramref name="bounds"/>, <c>bounds =&gt; bounds.Gte(from).Lt(to)</c>.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithReference<TBounds>(Func<RangeQueryBuilder<Guid>, TBounds> bounds)
-            where TBounds : struct, IRangeQueryBuilder<Guid>
+        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithReference<TBounds>(Func<RangeQueryBuilder<global::System.Guid>, TBounds> bounds)
+            where TBounds : struct, IRangeQueryBuilder<global::System.Guid>
         {
             var index = CacheOf(in builder).ReferenceDerivedRangeIndexFor(bounds);
             return index.Window is { } window ? Unsafe.AsRef(in builder).UseIndex(window) : Unsafe.AsRef(in builder).UseIndex(index.Range!, bounds);
@@ -1454,36 +1454,36 @@ public static class OrderCacheDerivedQueryExtensions
 
         /// <summary>Keeps the rows whose Reference is within the bounds <paramref name="bounds"/> makes from <paramref name="args"/>.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithReference<TBounds, TArgs>(Func<RangeQueryBuilder<Guid>, TArgs, TBounds> bounds, TArgs args)
-            where TBounds : struct, IRangeQueryBuilder<Guid>
+        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithReference<TBounds, TArgs>(Func<RangeQueryBuilder<global::System.Guid>, TArgs, TBounds> bounds, TArgs args)
+            where TBounds : struct, IRangeQueryBuilder<global::System.Guid>
             => Unsafe.AsRef(in builder).UseIndex(CacheOf(in builder).ReferenceDerivedRangeIndex, bounds, args);
 
         /// <summary>Keeps the rows whose Placed is <paramref name="value"/>; null keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithPlaced(DateTime? value)
+        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithPlaced(global::System.DateTime? value)
             => value is { } some ? Unsafe.AsRef(in builder).UseIndex(CacheOf(in builder).PlacedDerivedIndex, some) : builder;
 
         /// <summary>Keeps the rows whose Placed is one of <paramref name="values"/>; none keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithPlaced(ReadOnlySpan<DateTime> values)
+        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithPlaced(ReadOnlySpan<global::System.DateTime> values)
             => values.Length > 0 ? Unsafe.AsRef(in builder).UseIndex(CacheOf(in builder).PlacedDerivedIndex, values) : builder;
 
         /// <summary>Keeps the rows whose Placed is one of <paramref name="values"/>; null or none keeps every row.</summary>
         [OverloadResolutionPriority(-1)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithPlaced(List<DateTime>? values)
+        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithPlaced(List<global::System.DateTime>? values)
             => values?.Count > 0 ? Unsafe.AsRef(in builder).UseIndex(CacheOf(in builder).PlacedDerivedIndex, global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(values)) : builder;
 
         /// <summary>Keeps the rows whose Placed is one of <paramref name="values"/>, read once, now; null or none keeps every row.</summary>
         [OverloadResolutionPriority(-2)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithPlaced(IReadOnlyCollection<DateTime>? values)
+        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithPlaced(IReadOnlyCollection<global::System.DateTime>? values)
             => values?.Count > 0 ? Unsafe.AsRef(in builder).UseIndex(CacheOf(in builder).PlacedDerivedIndex, values) : builder;
 
         /// <summary>Keeps the rows whose Placed is within <paramref name="bounds"/>, <c>bounds =&gt; bounds.Gte(from).Lt(to)</c>.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithPlaced<TBounds>(Func<RangeQueryBuilder<DateTime>, TBounds> bounds)
-            where TBounds : struct, IRangeQueryBuilder<DateTime>
+        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithPlaced<TBounds>(Func<RangeQueryBuilder<global::System.DateTime>, TBounds> bounds)
+            where TBounds : struct, IRangeQueryBuilder<global::System.DateTime>
         {
             var index = CacheOf(in builder).PlacedDerivedRangeIndexFor(bounds);
             return index.Window is { } window ? Unsafe.AsRef(in builder).UseIndex(window) : Unsafe.AsRef(in builder).UseIndex(index.Range!, bounds);
@@ -1491,8 +1491,8 @@ public static class OrderCacheDerivedQueryExtensions
 
         /// <summary>Keeps the rows whose Placed is within the bounds <paramref name="bounds"/> makes from <paramref name="args"/>.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithPlaced<TBounds, TArgs>(Func<RangeQueryBuilder<DateTime>, TArgs, TBounds> bounds, TArgs args)
-            where TBounds : struct, IRangeQueryBuilder<DateTime>
+        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithPlaced<TBounds, TArgs>(Func<RangeQueryBuilder<global::System.DateTime>, TArgs, TBounds> bounds, TArgs args)
+            where TBounds : struct, IRangeQueryBuilder<global::System.DateTime>
             => Unsafe.AsRef(in builder).UseIndex(CacheOf(in builder).PlacedDerivedRangeIndex, bounds, args);
 
         /// <summary>Keeps the rows whose Codes is <paramref name="value"/>; null keeps every row.</summary>
@@ -1541,30 +1541,30 @@ public static class OrderCacheDerivedQueryExtensions
 
         /// <summary>Keeps the rows whose RawId is <paramref name="value"/>; null keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithRawId(Guid? value)
+        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithRawId(global::System.Guid? value)
             => value is { } some ? Unsafe.AsRef(in builder).UseIndex(CacheOf(in builder).RawIdDerivedIndex, some) : builder;
 
         /// <summary>Keeps the rows whose RawId is one of <paramref name="values"/>; none keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithRawId(ReadOnlySpan<Guid> values)
+        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithRawId(ReadOnlySpan<global::System.Guid> values)
             => values.Length > 0 ? Unsafe.AsRef(in builder).UseIndex(CacheOf(in builder).RawIdDerivedIndex, values) : builder;
 
         /// <summary>Keeps the rows whose RawId is one of <paramref name="values"/>; null or none keeps every row.</summary>
         [OverloadResolutionPriority(-1)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithRawId(List<Guid>? values)
+        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithRawId(List<global::System.Guid>? values)
             => values?.Count > 0 ? Unsafe.AsRef(in builder).UseIndex(CacheOf(in builder).RawIdDerivedIndex, global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(values)) : builder;
 
         /// <summary>Keeps the rows whose RawId is one of <paramref name="values"/>, read once, now; null or none keeps every row.</summary>
         [OverloadResolutionPriority(-2)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithRawId(IReadOnlyCollection<Guid>? values)
+        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithRawId(IReadOnlyCollection<global::System.Guid>? values)
             => values?.Count > 0 ? Unsafe.AsRef(in builder).UseIndex(CacheOf(in builder).RawIdDerivedIndex, values) : builder;
 
         /// <summary>Keeps the rows whose RawId is within <paramref name="bounds"/>, <c>bounds =&gt; bounds.Gte(from).Lt(to)</c>.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithRawId<TBounds>(Func<RangeQueryBuilder<Guid>, TBounds> bounds)
-            where TBounds : struct, IRangeQueryBuilder<Guid>
+        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithRawId<TBounds>(Func<RangeQueryBuilder<global::System.Guid>, TBounds> bounds)
+            where TBounds : struct, IRangeQueryBuilder<global::System.Guid>
         {
             var index = CacheOf(in builder).RawIdDerivedRangeIndexFor(bounds);
             return index.Window is { } window ? Unsafe.AsRef(in builder).UseIndex(window) : Unsafe.AsRef(in builder).UseIndex(index.Range!, bounds);
@@ -1572,8 +1572,8 @@ public static class OrderCacheDerivedQueryExtensions
 
         /// <summary>Keeps the rows whose RawId is within the bounds <paramref name="bounds"/> makes from <paramref name="args"/>.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithRawId<TBounds, TArgs>(Func<RangeQueryBuilder<Guid>, TArgs, TBounds> bounds, TArgs args)
-            where TBounds : struct, IRangeQueryBuilder<Guid>
+        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithRawId<TBounds, TArgs>(Func<RangeQueryBuilder<global::System.Guid>, TArgs, TBounds> bounds, TArgs args)
+            where TBounds : struct, IRangeQueryBuilder<global::System.Guid>
             => Unsafe.AsRef(in builder).UseIndex(CacheOf(in builder).RawIdDerivedRangeIndex, bounds, args);
 
         /// <summary>Keeps the rows whose Token is <paramref name="value"/>; null keeps every row.</summary>
@@ -1877,30 +1877,30 @@ public static class OrderCacheDerivedQueryExtensions
 
         /// <summary>Keeps the rows whose Request is <paramref name="value"/>; null keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithRequest(Guid? value)
+        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithRequest(global::System.Guid? value)
             => value is { } some ? Unsafe.AsRef(in builder).UseIndex(CacheOf(in builder).RequestDerivedIndex, some) : builder;
 
         /// <summary>Keeps the rows whose Request is one of <paramref name="values"/>; none keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithRequest(ReadOnlySpan<Guid> values)
+        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithRequest(ReadOnlySpan<global::System.Guid> values)
             => values.Length > 0 ? Unsafe.AsRef(in builder).UseIndex(CacheOf(in builder).RequestDerivedIndex, values) : builder;
 
         /// <summary>Keeps the rows whose Request is one of <paramref name="values"/>; null or none keeps every row.</summary>
         [OverloadResolutionPriority(-1)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithRequest(List<Guid>? values)
+        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithRequest(List<global::System.Guid>? values)
             => values?.Count > 0 ? Unsafe.AsRef(in builder).UseIndex(CacheOf(in builder).RequestDerivedIndex, global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(values)) : builder;
 
         /// <summary>Keeps the rows whose Request is one of <paramref name="values"/>, read once, now; null or none keeps every row.</summary>
         [OverloadResolutionPriority(-2)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithRequest(IReadOnlyCollection<Guid>? values)
+        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithRequest(IReadOnlyCollection<global::System.Guid>? values)
             => values?.Count > 0 ? Unsafe.AsRef(in builder).UseIndex(CacheOf(in builder).RequestDerivedIndex, values) : builder;
 
         /// <summary>Keeps the rows whose Request is within <paramref name="bounds"/>, <c>bounds =&gt; bounds.Gte(from).Lt(to)</c>.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithRequest<TBounds>(Func<RangeQueryBuilder<Guid>, TBounds> bounds)
-            where TBounds : struct, IRangeQueryBuilder<Guid>
+        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithRequest<TBounds>(Func<RangeQueryBuilder<global::System.Guid>, TBounds> bounds)
+            where TBounds : struct, IRangeQueryBuilder<global::System.Guid>
         {
             var index = CacheOf(in builder).RequestDerivedRangeIndexFor(bounds);
             return index.Window is { } window ? Unsafe.AsRef(in builder).UseIndex(window) : Unsafe.AsRef(in builder).UseIndex(index.Range!, bounds);
@@ -1908,8 +1908,8 @@ public static class OrderCacheDerivedQueryExtensions
 
         /// <summary>Keeps the rows whose Request is within the bounds <paramref name="bounds"/> makes from <paramref name="args"/>.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithRequest<TBounds, TArgs>(Func<RangeQueryBuilder<Guid>, TArgs, TBounds> bounds, TArgs args)
-            where TBounds : struct, IRangeQueryBuilder<Guid>
+        public CacheQueryBuilderCombined<TDiscriminator, TExecutor, long, global::Shop.Order, TResolverChain, TResult> WithRequest<TBounds, TArgs>(Func<RangeQueryBuilder<global::System.Guid>, TArgs, TBounds> bounds, TArgs args)
+            where TBounds : struct, IRangeQueryBuilder<global::System.Guid>
             => Unsafe.AsRef(in builder).UseIndex(CacheOf(in builder).RequestDerivedRangeIndex, bounds, args);
 
         /// <summary>Keeps the rows that have a Request.</summary>
@@ -2074,12 +2074,12 @@ public static class OrderCacheDerivedPreparedQueryExtensions
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexEqArg<long, global::Shop.Order, string, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithName(Func<TArgs, string> selector)
             => builder.UseIndex(CacheOf(in builder).NameDerivedIndex, selector);
 
-        /// <summary>Keeps the rows whose Name is one of <paramref name="values"/>; an empty set keeps no row.</summary>
+        /// <summary>Keeps the rows whose Name is one of <paramref name="values"/>; an empty set keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, string, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithName(ReadOnlyMemory<string> values)
             => builder.UseIndex(CacheOf(in builder).NameDerivedIndex, values);
 
-        /// <summary>Keeps the rows whose Name is one of <paramref name="values"/>; an empty array keeps no row.</summary>
+        /// <summary>Keeps the rows whose Name is one of <paramref name="values"/>; an empty array keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, string, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithName(string[] values)
             => builder.UseIndex(CacheOf(in builder).NameDerivedIndex, values);
@@ -2132,12 +2132,12 @@ public static class OrderCacheDerivedPreparedQueryExtensions
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexEqArg<long, global::Shop.Order, string, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithNote(Func<TArgs, string> selector)
             => builder.UseIndex(CacheOf(in builder).NoteDerivedIndex, selector);
 
-        /// <summary>Keeps the rows whose Note is one of <paramref name="values"/>; an empty set keeps no row.</summary>
+        /// <summary>Keeps the rows whose Note is one of <paramref name="values"/>; an empty set keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, string, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithNote(ReadOnlyMemory<string> values)
             => builder.UseIndex(CacheOf(in builder).NoteDerivedIndex, values);
 
-        /// <summary>Keeps the rows whose Note is one of <paramref name="values"/>; an empty array keeps no row.</summary>
+        /// <summary>Keeps the rows whose Note is one of <paramref name="values"/>; an empty array keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, string, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithNote(string[] values)
             => builder.UseIndex(CacheOf(in builder).NoteDerivedIndex, values);
@@ -2200,12 +2200,12 @@ public static class OrderCacheDerivedPreparedQueryExtensions
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexEqArg<long, global::Shop.Order, string, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithCurrency(Func<TArgs, string> selector)
             => builder.UseIndex(CacheOf(in builder).CurrencyDerivedIndex, selector);
 
-        /// <summary>Keeps the rows whose Currency is one of <paramref name="values"/>; an empty set keeps no row.</summary>
+        /// <summary>Keeps the rows whose Currency is one of <paramref name="values"/>; an empty set keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, string, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithCurrency(ReadOnlyMemory<string> values)
             => builder.UseIndex(CacheOf(in builder).CurrencyDerivedIndex, values);
 
-        /// <summary>Keeps the rows whose Currency is one of <paramref name="values"/>; an empty array keeps no row.</summary>
+        /// <summary>Keeps the rows whose Currency is one of <paramref name="values"/>; an empty array keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, string, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithCurrency(string[] values)
             => builder.UseIndex(CacheOf(in builder).CurrencyDerivedIndex, values);
@@ -2258,12 +2258,12 @@ public static class OrderCacheDerivedPreparedQueryExtensions
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexEqArg<long, global::Shop.Order, int, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithPriority(Func<TArgs, int> selector)
             => builder.UseIndex(CacheOf(in builder).PriorityDerivedIndex, selector);
 
-        /// <summary>Keeps the rows whose Priority is one of <paramref name="values"/>; an empty set keeps no row.</summary>
+        /// <summary>Keeps the rows whose Priority is one of <paramref name="values"/>; an empty set keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, int, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithPriority(ReadOnlyMemory<int> values)
             => builder.UseIndex(CacheOf(in builder).PriorityDerivedIndex, values);
 
-        /// <summary>Keeps the rows whose Priority is one of <paramref name="values"/>; an empty array keeps no row.</summary>
+        /// <summary>Keeps the rows whose Priority is one of <paramref name="values"/>; an empty array keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, int, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithPriority(int[] values)
             => builder.UseIndex(CacheOf(in builder).PriorityDerivedIndex, values);
@@ -2316,12 +2316,12 @@ public static class OrderCacheDerivedPreparedQueryExtensions
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexEqArg<long, global::Shop.Order, global::Shop.Status, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithStatus(Func<TArgs, global::Shop.Status> selector)
             => builder.UseIndex(CacheOf(in builder).StatusDerivedIndex, selector);
 
-        /// <summary>Keeps the rows whose Status is one of <paramref name="values"/>; an empty set keeps no row.</summary>
+        /// <summary>Keeps the rows whose Status is one of <paramref name="values"/>; an empty set keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, global::Shop.Status, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithStatus(ReadOnlyMemory<global::Shop.Status> values)
             => builder.UseIndex(CacheOf(in builder).StatusDerivedIndex, values);
 
-        /// <summary>Keeps the rows whose Status is one of <paramref name="values"/>; an empty array keeps no row.</summary>
+        /// <summary>Keeps the rows whose Status is one of <paramref name="values"/>; an empty array keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, global::Shop.Status, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithStatus(global::Shop.Status[] values)
             => builder.UseIndex(CacheOf(in builder).StatusDerivedIndex, values);
@@ -2352,12 +2352,12 @@ public static class OrderCacheDerivedPreparedQueryExtensions
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexEqArg<long, global::Shop.Order, global::Shop.Status, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithPrevious(Func<TArgs, global::Shop.Status> selector)
             => builder.UseIndex(CacheOf(in builder).PreviousDerivedIndex, selector);
 
-        /// <summary>Keeps the rows whose Previous is one of <paramref name="values"/>; an empty set keeps no row.</summary>
+        /// <summary>Keeps the rows whose Previous is one of <paramref name="values"/>; an empty set keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, global::Shop.Status, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithPrevious(ReadOnlyMemory<global::Shop.Status> values)
             => builder.UseIndex(CacheOf(in builder).PreviousDerivedIndex, values);
 
-        /// <summary>Keeps the rows whose Previous is one of <paramref name="values"/>; an empty array keeps no row.</summary>
+        /// <summary>Keeps the rows whose Previous is one of <paramref name="values"/>; an empty array keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, global::Shop.Status, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithPrevious(global::Shop.Status[] values)
             => builder.UseIndex(CacheOf(in builder).PreviousDerivedIndex, values);
@@ -2390,108 +2390,108 @@ public static class OrderCacheDerivedPreparedQueryExtensions
 
         /// <summary>Keeps the rows whose Reference is <paramref name="value"/>.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexEq<long, global::Shop.Order, Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithReference(Guid value)
+        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexEq<long, global::Shop.Order, global::System.Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithReference(global::System.Guid value)
             => builder.UseIndex(CacheOf(in builder).ReferenceDerivedIndex, value);
 
         /// <summary>Keeps the rows whose Reference is the value <paramref name="selector"/> takes from the arguments of an execution.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexEqArg<long, global::Shop.Order, Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithReference(Func<TArgs, Guid> selector)
+        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexEqArg<long, global::Shop.Order, global::System.Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithReference(Func<TArgs, global::System.Guid> selector)
             => builder.UseIndex(CacheOf(in builder).ReferenceDerivedIndex, selector);
 
-        /// <summary>Keeps the rows whose Reference is one of <paramref name="values"/>; an empty set keeps no row.</summary>
+        /// <summary>Keeps the rows whose Reference is one of <paramref name="values"/>; an empty set keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithReference(ReadOnlyMemory<Guid> values)
+        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, global::System.Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithReference(ReadOnlyMemory<global::System.Guid> values)
             => builder.UseIndex(CacheOf(in builder).ReferenceDerivedIndex, values);
 
-        /// <summary>Keeps the rows whose Reference is one of <paramref name="values"/>; an empty array keeps no row.</summary>
+        /// <summary>Keeps the rows whose Reference is one of <paramref name="values"/>; an empty array keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithReference(Guid[] values)
+        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, global::System.Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithReference(global::System.Guid[] values)
             => builder.UseIndex(CacheOf(in builder).ReferenceDerivedIndex, values);
 
         /// <summary>Keeps the rows whose Reference is one of the values <paramref name="selector"/> takes from the arguments of an execution.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexInArg<long, global::Shop.Order, Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithReference(Func<TArgs, ReadOnlyMemory<Guid>> selector)
+        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexInArg<long, global::Shop.Order, global::System.Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithReference(Func<TArgs, ReadOnlyMemory<global::System.Guid>> selector)
             => builder.UseIndex(CacheOf(in builder).ReferenceDerivedIndex, selector);
 
         /// <summary>Keeps the rows whose Reference is one of <paramref name="values"/>, copied now; an empty collection keeps every row.</summary>
         [OverloadResolutionPriority(-2)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithReference(IReadOnlyCollection<Guid> values)
+        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, global::System.Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithReference(IReadOnlyCollection<global::System.Guid> values)
             => builder.UseIndex(CacheOf(in builder).ReferenceDerivedIndex, values);
 
         /// <summary>Keeps the rows whose Reference is within <paramref name="bounds"/>, <c>bounds =&gt; bounds.Gte(from).Lt(to)</c>.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, DerivedRangeNarrower<long, global::Shop.Order, Guid, TBounds, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithReference<TBounds>(Func<RangeQueryBuilder<Guid>, TBounds> bounds)
-            where TBounds : struct, IRangeQueryBuilder<Guid>
+        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, DerivedRangeNarrower<long, global::Shop.Order, global::System.Guid, TBounds, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithReference<TBounds>(Func<RangeQueryBuilder<global::System.Guid>, TBounds> bounds)
+            where TBounds : struct, IRangeQueryBuilder<global::System.Guid>
             => builder.UseIndex(CacheOf(in builder).ReferenceDerivedRangeIndexFor(bounds), bounds);
 
         /// <summary>Keeps the rows whose Reference is within the bounds <paramref name="bounds"/> makes from the arguments of an execution.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, RangeArgNarrower<long, global::Shop.Order, Guid, TBounds, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithReference<TBounds>(Func<RangeQueryBuilder<Guid>, TArgs, TBounds> bounds)
-            where TBounds : struct, IRangeQueryBuilder<Guid>
+        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, RangeArgNarrower<long, global::Shop.Order, global::System.Guid, TBounds, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithReference<TBounds>(Func<RangeQueryBuilder<global::System.Guid>, TArgs, TBounds> bounds)
+            where TBounds : struct, IRangeQueryBuilder<global::System.Guid>
             => builder.UseIndex(CacheOf(in builder).ReferenceDerivedRangeIndex, bounds);
 
         /// <summary>Keeps the rows whose Reference is within two bounds taken from the arguments of an execution. A null bound is open; two keep every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, RangeOptionalArgNarrower<long, global::Shop.Order, Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithReference(Func<TArgs, Guid?> from, Func<TArgs, Guid?> to, bool fromInclusive = true, bool toInclusive = true)
+        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, RangeOptionalArgNarrower<long, global::Shop.Order, global::System.Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithReference(Func<TArgs, global::System.Guid?> from, Func<TArgs, global::System.Guid?> to, bool fromInclusive = true, bool toInclusive = true)
             => builder.UseIndex(CacheOf(in builder).ReferenceDerivedRangeIndex, from, to, fromInclusive, toInclusive);
 
         /// <summary>Keeps the rows whose Reference is within two bounds. A null bound is open; two keep every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, RangeOptionalNarrower<long, global::Shop.Order, Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithReference(Guid? from, Guid? to, bool fromInclusive = true, bool toInclusive = true)
+        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, RangeOptionalNarrower<long, global::Shop.Order, global::System.Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithReference(global::System.Guid? from, global::System.Guid? to, bool fromInclusive = true, bool toInclusive = true)
             => builder.UseIndex(CacheOf(in builder).ReferenceDerivedRangeIndex, from, to, fromInclusive, toInclusive);
 
         /// <summary>Keeps the rows whose Placed is <paramref name="value"/>.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexEq<long, global::Shop.Order, DateTime, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithPlaced(DateTime value)
+        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexEq<long, global::Shop.Order, global::System.DateTime, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithPlaced(global::System.DateTime value)
             => builder.UseIndex(CacheOf(in builder).PlacedDerivedIndex, value);
 
         /// <summary>Keeps the rows whose Placed is the value <paramref name="selector"/> takes from the arguments of an execution.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexEqArg<long, global::Shop.Order, DateTime, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithPlaced(Func<TArgs, DateTime> selector)
+        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexEqArg<long, global::Shop.Order, global::System.DateTime, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithPlaced(Func<TArgs, global::System.DateTime> selector)
             => builder.UseIndex(CacheOf(in builder).PlacedDerivedIndex, selector);
 
-        /// <summary>Keeps the rows whose Placed is one of <paramref name="values"/>; an empty set keeps no row.</summary>
+        /// <summary>Keeps the rows whose Placed is one of <paramref name="values"/>; an empty set keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, DateTime, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithPlaced(ReadOnlyMemory<DateTime> values)
+        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, global::System.DateTime, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithPlaced(ReadOnlyMemory<global::System.DateTime> values)
             => builder.UseIndex(CacheOf(in builder).PlacedDerivedIndex, values);
 
-        /// <summary>Keeps the rows whose Placed is one of <paramref name="values"/>; an empty array keeps no row.</summary>
+        /// <summary>Keeps the rows whose Placed is one of <paramref name="values"/>; an empty array keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, DateTime, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithPlaced(DateTime[] values)
+        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, global::System.DateTime, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithPlaced(global::System.DateTime[] values)
             => builder.UseIndex(CacheOf(in builder).PlacedDerivedIndex, values);
 
         /// <summary>Keeps the rows whose Placed is one of the values <paramref name="selector"/> takes from the arguments of an execution.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexInArg<long, global::Shop.Order, DateTime, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithPlaced(Func<TArgs, ReadOnlyMemory<DateTime>> selector)
+        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexInArg<long, global::Shop.Order, global::System.DateTime, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithPlaced(Func<TArgs, ReadOnlyMemory<global::System.DateTime>> selector)
             => builder.UseIndex(CacheOf(in builder).PlacedDerivedIndex, selector);
 
         /// <summary>Keeps the rows whose Placed is one of <paramref name="values"/>, copied now; an empty collection keeps every row.</summary>
         [OverloadResolutionPriority(-2)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, DateTime, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithPlaced(IReadOnlyCollection<DateTime> values)
+        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, global::System.DateTime, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithPlaced(IReadOnlyCollection<global::System.DateTime> values)
             => builder.UseIndex(CacheOf(in builder).PlacedDerivedIndex, values);
 
         /// <summary>Keeps the rows whose Placed is within <paramref name="bounds"/>, <c>bounds =&gt; bounds.Gte(from).Lt(to)</c>.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, DerivedRangeNarrower<long, global::Shop.Order, DateTime, TBounds, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithPlaced<TBounds>(Func<RangeQueryBuilder<DateTime>, TBounds> bounds)
-            where TBounds : struct, IRangeQueryBuilder<DateTime>
+        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, DerivedRangeNarrower<long, global::Shop.Order, global::System.DateTime, TBounds, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithPlaced<TBounds>(Func<RangeQueryBuilder<global::System.DateTime>, TBounds> bounds)
+            where TBounds : struct, IRangeQueryBuilder<global::System.DateTime>
             => builder.UseIndex(CacheOf(in builder).PlacedDerivedRangeIndexFor(bounds), bounds);
 
         /// <summary>Keeps the rows whose Placed is within the bounds <paramref name="bounds"/> makes from the arguments of an execution.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, RangeArgNarrower<long, global::Shop.Order, DateTime, TBounds, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithPlaced<TBounds>(Func<RangeQueryBuilder<DateTime>, TArgs, TBounds> bounds)
-            where TBounds : struct, IRangeQueryBuilder<DateTime>
+        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, RangeArgNarrower<long, global::Shop.Order, global::System.DateTime, TBounds, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithPlaced<TBounds>(Func<RangeQueryBuilder<global::System.DateTime>, TArgs, TBounds> bounds)
+            where TBounds : struct, IRangeQueryBuilder<global::System.DateTime>
             => builder.UseIndex(CacheOf(in builder).PlacedDerivedRangeIndex, bounds);
 
         /// <summary>Keeps the rows whose Placed is within two bounds taken from the arguments of an execution. A null bound is open; two keep every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, RangeOptionalArgNarrower<long, global::Shop.Order, DateTime, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithPlaced(Func<TArgs, DateTime?> from, Func<TArgs, DateTime?> to, bool fromInclusive = true, bool toInclusive = true)
+        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, RangeOptionalArgNarrower<long, global::Shop.Order, global::System.DateTime, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithPlaced(Func<TArgs, global::System.DateTime?> from, Func<TArgs, global::System.DateTime?> to, bool fromInclusive = true, bool toInclusive = true)
             => builder.UseIndex(CacheOf(in builder).PlacedDerivedRangeIndex, from, to, fromInclusive, toInclusive);
 
         /// <summary>Keeps the rows whose Placed is within two bounds. A null bound is open; two keep every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, RangeOptionalNarrower<long, global::Shop.Order, DateTime, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithPlaced(DateTime? from, DateTime? to, bool fromInclusive = true, bool toInclusive = true)
+        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, RangeOptionalNarrower<long, global::Shop.Order, global::System.DateTime, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithPlaced(global::System.DateTime? from, global::System.DateTime? to, bool fromInclusive = true, bool toInclusive = true)
             => builder.UseIndex(CacheOf(in builder).PlacedDerivedRangeIndex, from, to, fromInclusive, toInclusive);
 
         /// <summary>Keeps the rows whose Codes is <paramref name="value"/>.</summary>
@@ -2504,12 +2504,12 @@ public static class OrderCacheDerivedPreparedQueryExtensions
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexEqArg<long, global::Shop.Order, int, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithCodes(Func<TArgs, int> selector)
             => builder.UseIndex(CacheOf(in builder).CodesDerivedIndex.Forward, selector);
 
-        /// <summary>Keeps the rows whose Codes is one of <paramref name="values"/>; an empty set keeps no row.</summary>
+        /// <summary>Keeps the rows whose Codes is one of <paramref name="values"/>; an empty set keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, int, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithCodes(ReadOnlyMemory<int> values)
             => builder.UseIndex(CacheOf(in builder).CodesDerivedIndex.Forward, values);
 
-        /// <summary>Keeps the rows whose Codes is one of <paramref name="values"/>; an empty array keeps no row.</summary>
+        /// <summary>Keeps the rows whose Codes is one of <paramref name="values"/>; an empty array keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, int, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithCodes(int[] values)
             => builder.UseIndex(CacheOf(in builder).CodesDerivedIndex.Forward, values);
@@ -2535,12 +2535,12 @@ public static class OrderCacheDerivedPreparedQueryExtensions
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexEqArg<long, global::Shop.Order, global::Shop.Status, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithHistory(Func<TArgs, global::Shop.Status> selector)
             => builder.UseIndex(CacheOf(in builder).HistoryDerivedIndex.Forward, selector);
 
-        /// <summary>Keeps the rows whose History is one of <paramref name="values"/>; an empty set keeps no row.</summary>
+        /// <summary>Keeps the rows whose History is one of <paramref name="values"/>; an empty set keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, global::Shop.Status, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithHistory(ReadOnlyMemory<global::Shop.Status> values)
             => builder.UseIndex(CacheOf(in builder).HistoryDerivedIndex.Forward, values);
 
-        /// <summary>Keeps the rows whose History is one of <paramref name="values"/>; an empty array keeps no row.</summary>
+        /// <summary>Keeps the rows whose History is one of <paramref name="values"/>; an empty array keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, global::Shop.Status, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithHistory(global::Shop.Status[] values)
             => builder.UseIndex(CacheOf(in builder).HistoryDerivedIndex.Forward, values);
@@ -2558,55 +2558,55 @@ public static class OrderCacheDerivedPreparedQueryExtensions
 
         /// <summary>Keeps the rows whose RawId is <paramref name="value"/>.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexEq<long, global::Shop.Order, Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRawId(Guid value)
+        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexEq<long, global::Shop.Order, global::System.Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRawId(global::System.Guid value)
             => builder.UseIndex(CacheOf(in builder).RawIdDerivedIndex, value);
 
         /// <summary>Keeps the rows whose RawId is the value <paramref name="selector"/> takes from the arguments of an execution.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexEqArg<long, global::Shop.Order, Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRawId(Func<TArgs, Guid> selector)
+        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexEqArg<long, global::Shop.Order, global::System.Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRawId(Func<TArgs, global::System.Guid> selector)
             => builder.UseIndex(CacheOf(in builder).RawIdDerivedIndex, selector);
 
-        /// <summary>Keeps the rows whose RawId is one of <paramref name="values"/>; an empty set keeps no row.</summary>
+        /// <summary>Keeps the rows whose RawId is one of <paramref name="values"/>; an empty set keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRawId(ReadOnlyMemory<Guid> values)
+        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, global::System.Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRawId(ReadOnlyMemory<global::System.Guid> values)
             => builder.UseIndex(CacheOf(in builder).RawIdDerivedIndex, values);
 
-        /// <summary>Keeps the rows whose RawId is one of <paramref name="values"/>; an empty array keeps no row.</summary>
+        /// <summary>Keeps the rows whose RawId is one of <paramref name="values"/>; an empty array keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRawId(Guid[] values)
+        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, global::System.Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRawId(global::System.Guid[] values)
             => builder.UseIndex(CacheOf(in builder).RawIdDerivedIndex, values);
 
         /// <summary>Keeps the rows whose RawId is one of the values <paramref name="selector"/> takes from the arguments of an execution.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexInArg<long, global::Shop.Order, Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRawId(Func<TArgs, ReadOnlyMemory<Guid>> selector)
+        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexInArg<long, global::Shop.Order, global::System.Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRawId(Func<TArgs, ReadOnlyMemory<global::System.Guid>> selector)
             => builder.UseIndex(CacheOf(in builder).RawIdDerivedIndex, selector);
 
         /// <summary>Keeps the rows whose RawId is one of <paramref name="values"/>, copied now; an empty collection keeps every row.</summary>
         [OverloadResolutionPriority(-2)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRawId(IReadOnlyCollection<Guid> values)
+        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, global::System.Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRawId(IReadOnlyCollection<global::System.Guid> values)
             => builder.UseIndex(CacheOf(in builder).RawIdDerivedIndex, values);
 
         /// <summary>Keeps the rows whose RawId is within <paramref name="bounds"/>, <c>bounds =&gt; bounds.Gte(from).Lt(to)</c>.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, DerivedRangeNarrower<long, global::Shop.Order, Guid, TBounds, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRawId<TBounds>(Func<RangeQueryBuilder<Guid>, TBounds> bounds)
-            where TBounds : struct, IRangeQueryBuilder<Guid>
+        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, DerivedRangeNarrower<long, global::Shop.Order, global::System.Guid, TBounds, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRawId<TBounds>(Func<RangeQueryBuilder<global::System.Guid>, TBounds> bounds)
+            where TBounds : struct, IRangeQueryBuilder<global::System.Guid>
             => builder.UseIndex(CacheOf(in builder).RawIdDerivedRangeIndexFor(bounds), bounds);
 
         /// <summary>Keeps the rows whose RawId is within the bounds <paramref name="bounds"/> makes from the arguments of an execution.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, RangeArgNarrower<long, global::Shop.Order, Guid, TBounds, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRawId<TBounds>(Func<RangeQueryBuilder<Guid>, TArgs, TBounds> bounds)
-            where TBounds : struct, IRangeQueryBuilder<Guid>
+        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, RangeArgNarrower<long, global::Shop.Order, global::System.Guid, TBounds, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRawId<TBounds>(Func<RangeQueryBuilder<global::System.Guid>, TArgs, TBounds> bounds)
+            where TBounds : struct, IRangeQueryBuilder<global::System.Guid>
             => builder.UseIndex(CacheOf(in builder).RawIdDerivedRangeIndex, bounds);
 
         /// <summary>Keeps the rows whose RawId is within two bounds taken from the arguments of an execution. A null bound is open; two keep every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, RangeOptionalArgNarrower<long, global::Shop.Order, Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRawId(Func<TArgs, Guid?> from, Func<TArgs, Guid?> to, bool fromInclusive = true, bool toInclusive = true)
+        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, RangeOptionalArgNarrower<long, global::Shop.Order, global::System.Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRawId(Func<TArgs, global::System.Guid?> from, Func<TArgs, global::System.Guid?> to, bool fromInclusive = true, bool toInclusive = true)
             => builder.UseIndex(CacheOf(in builder).RawIdDerivedRangeIndex, from, to, fromInclusive, toInclusive);
 
         /// <summary>Keeps the rows whose RawId is within two bounds. A null bound is open; two keep every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, RangeOptionalNarrower<long, global::Shop.Order, Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRawId(Guid? from, Guid? to, bool fromInclusive = true, bool toInclusive = true)
+        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, RangeOptionalNarrower<long, global::Shop.Order, global::System.Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRawId(global::System.Guid? from, global::System.Guid? to, bool fromInclusive = true, bool toInclusive = true)
             => builder.UseIndex(CacheOf(in builder).RawIdDerivedRangeIndex, from, to, fromInclusive, toInclusive);
 
         /// <summary>Keeps the rows whose Token is <paramref name="value"/>.</summary>
@@ -2619,12 +2619,12 @@ public static class OrderCacheDerivedPreparedQueryExtensions
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexEqArg<long, global::Shop.Order, string, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithToken(Func<TArgs, string> selector)
             => builder.UseIndex(CacheOf(in builder).TokenDerivedIndex, selector);
 
-        /// <summary>Keeps the rows whose Token is one of <paramref name="values"/>; an empty set keeps no row.</summary>
+        /// <summary>Keeps the rows whose Token is one of <paramref name="values"/>; an empty set keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, string, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithToken(ReadOnlyMemory<string> values)
             => builder.UseIndex(CacheOf(in builder).TokenDerivedIndex, values);
 
-        /// <summary>Keeps the rows whose Token is one of <paramref name="values"/>; an empty array keeps no row.</summary>
+        /// <summary>Keeps the rows whose Token is one of <paramref name="values"/>; an empty array keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, string, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithToken(string[] values)
             => builder.UseIndex(CacheOf(in builder).TokenDerivedIndex, values);
@@ -2677,12 +2677,12 @@ public static class OrderCacheDerivedPreparedQueryExtensions
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexEqArg<long, global::Shop.Order, string, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithIgnored(Func<TArgs, string> selector)
             => builder.UseIndex(CacheOf(in builder).IgnoredDerivedIndex, selector);
 
-        /// <summary>Keeps the rows whose Ignored is one of <paramref name="values"/>; an empty set keeps no row.</summary>
+        /// <summary>Keeps the rows whose Ignored is one of <paramref name="values"/>; an empty set keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, string, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithIgnored(ReadOnlyMemory<string> values)
             => builder.UseIndex(CacheOf(in builder).IgnoredDerivedIndex, values);
 
-        /// <summary>Keeps the rows whose Ignored is one of <paramref name="values"/>; an empty array keeps no row.</summary>
+        /// <summary>Keeps the rows whose Ignored is one of <paramref name="values"/>; an empty array keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, string, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithIgnored(string[] values)
             => builder.UseIndex(CacheOf(in builder).IgnoredDerivedIndex, values);
@@ -2735,12 +2735,12 @@ public static class OrderCacheDerivedPreparedQueryExtensions
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexEqArg<long, global::Shop.Order, global::Shop.Region, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRegionCode(Func<TArgs, global::Shop.Region> selector)
             => builder.UseIndex(CacheOf(in builder).RegionCodeDerivedIndex, selector);
 
-        /// <summary>Keeps the rows whose RegionCode is one of <paramref name="values"/>; an empty set keeps no row.</summary>
+        /// <summary>Keeps the rows whose RegionCode is one of <paramref name="values"/>; an empty set keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, global::Shop.Region, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRegionCode(ReadOnlyMemory<global::Shop.Region> values)
             => builder.UseIndex(CacheOf(in builder).RegionCodeDerivedIndex, values);
 
-        /// <summary>Keeps the rows whose RegionCode is one of <paramref name="values"/>; an empty array keeps no row.</summary>
+        /// <summary>Keeps the rows whose RegionCode is one of <paramref name="values"/>; an empty array keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, global::Shop.Region, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRegionCode(global::Shop.Region[] values)
             => builder.UseIndex(CacheOf(in builder).RegionCodeDerivedIndex, values);
@@ -2771,12 +2771,12 @@ public static class OrderCacheDerivedPreparedQueryExtensions
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexEqArg<long, global::Shop.Order, string, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRegion(Func<TArgs, string> selector)
             => builder.UseIndex(CacheOf(in builder).RegionDerivedIndex, selector);
 
-        /// <summary>Keeps the rows whose Region is one of <paramref name="values"/>; an empty set keeps no row.</summary>
+        /// <summary>Keeps the rows whose Region is one of <paramref name="values"/>; an empty set keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, string, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRegion(ReadOnlyMemory<string> values)
             => builder.UseIndex(CacheOf(in builder).RegionDerivedIndex, values);
 
-        /// <summary>Keeps the rows whose Region is one of <paramref name="values"/>; an empty array keeps no row.</summary>
+        /// <summary>Keeps the rows whose Region is one of <paramref name="values"/>; an empty array keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, string, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRegion(string[] values)
             => builder.UseIndex(CacheOf(in builder).RegionDerivedIndex, values);
@@ -2829,12 +2829,12 @@ public static class OrderCacheDerivedPreparedQueryExtensions
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexEqArg<long, global::Shop.Order, string, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithTenant(Func<TArgs, string> selector)
             => builder.UseIndex(CacheOf(in builder).TenantDerivedIndex, selector);
 
-        /// <summary>Keeps the rows whose Tenant is one of <paramref name="values"/>; an empty set keeps no row.</summary>
+        /// <summary>Keeps the rows whose Tenant is one of <paramref name="values"/>; an empty set keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, string, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithTenant(ReadOnlyMemory<string> values)
             => builder.UseIndex(CacheOf(in builder).TenantDerivedIndex, values);
 
-        /// <summary>Keeps the rows whose Tenant is one of <paramref name="values"/>; an empty array keeps no row.</summary>
+        /// <summary>Keeps the rows whose Tenant is one of <paramref name="values"/>; an empty array keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, string, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithTenant(string[] values)
             => builder.UseIndex(CacheOf(in builder).TenantDerivedIndex, values);
@@ -2897,12 +2897,12 @@ public static class OrderCacheDerivedPreparedQueryExtensions
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexEqArg<long, global::Shop.Order, int, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithTier(Func<TArgs, int> selector)
             => builder.UseIndex(CacheOf(in builder).TierDerivedIndex, selector);
 
-        /// <summary>Keeps the rows whose Tier is one of <paramref name="values"/>; an empty set keeps no row.</summary>
+        /// <summary>Keeps the rows whose Tier is one of <paramref name="values"/>; an empty set keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, int, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithTier(ReadOnlyMemory<int> values)
             => builder.UseIndex(CacheOf(in builder).TierDerivedIndex, values);
 
-        /// <summary>Keeps the rows whose Tier is one of <paramref name="values"/>; an empty array keeps no row.</summary>
+        /// <summary>Keeps the rows whose Tier is one of <paramref name="values"/>; an empty array keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, int, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithTier(int[] values)
             => builder.UseIndex(CacheOf(in builder).TierDerivedIndex, values);
@@ -2955,12 +2955,12 @@ public static class OrderCacheDerivedPreparedQueryExtensions
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexEqArg<long, global::Shop.Order, long, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithTrace(Func<TArgs, long> selector)
             => builder.UseIndex(CacheOf(in builder).TraceDerivedIndex, selector);
 
-        /// <summary>Keeps the rows whose Trace is one of <paramref name="values"/>; an empty set keeps no row.</summary>
+        /// <summary>Keeps the rows whose Trace is one of <paramref name="values"/>; an empty set keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, long, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithTrace(ReadOnlyMemory<long> values)
             => builder.UseIndex(CacheOf(in builder).TraceDerivedIndex, values);
 
-        /// <summary>Keeps the rows whose Trace is one of <paramref name="values"/>; an empty array keeps no row.</summary>
+        /// <summary>Keeps the rows whose Trace is one of <paramref name="values"/>; an empty array keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, long, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithTrace(long[] values)
             => builder.UseIndex(CacheOf(in builder).TraceDerivedIndex, values);
@@ -3015,55 +3015,55 @@ public static class OrderCacheDerivedPreparedQueryExtensions
 
         /// <summary>Keeps the rows whose Request is <paramref name="value"/>.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexEq<long, global::Shop.Order, Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRequest(Guid value)
+        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexEq<long, global::Shop.Order, global::System.Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRequest(global::System.Guid value)
             => builder.UseIndex(CacheOf(in builder).RequestDerivedIndex, value);
 
         /// <summary>Keeps the rows whose Request is the value <paramref name="selector"/> takes from the arguments of an execution.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexEqArg<long, global::Shop.Order, Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRequest(Func<TArgs, Guid> selector)
+        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexEqArg<long, global::Shop.Order, global::System.Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRequest(Func<TArgs, global::System.Guid> selector)
             => builder.UseIndex(CacheOf(in builder).RequestDerivedIndex, selector);
 
-        /// <summary>Keeps the rows whose Request is one of <paramref name="values"/>; an empty set keeps no row.</summary>
+        /// <summary>Keeps the rows whose Request is one of <paramref name="values"/>; an empty set keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRequest(ReadOnlyMemory<Guid> values)
+        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, global::System.Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRequest(ReadOnlyMemory<global::System.Guid> values)
             => builder.UseIndex(CacheOf(in builder).RequestDerivedIndex, values);
 
-        /// <summary>Keeps the rows whose Request is one of <paramref name="values"/>; an empty array keeps no row.</summary>
+        /// <summary>Keeps the rows whose Request is one of <paramref name="values"/>; an empty array keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRequest(Guid[] values)
+        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, global::System.Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRequest(global::System.Guid[] values)
             => builder.UseIndex(CacheOf(in builder).RequestDerivedIndex, values);
 
         /// <summary>Keeps the rows whose Request is one of the values <paramref name="selector"/> takes from the arguments of an execution.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexInArg<long, global::Shop.Order, Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRequest(Func<TArgs, ReadOnlyMemory<Guid>> selector)
+        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexInArg<long, global::Shop.Order, global::System.Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRequest(Func<TArgs, ReadOnlyMemory<global::System.Guid>> selector)
             => builder.UseIndex(CacheOf(in builder).RequestDerivedIndex, selector);
 
         /// <summary>Keeps the rows whose Request is one of <paramref name="values"/>, copied now; an empty collection keeps every row.</summary>
         [OverloadResolutionPriority(-2)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRequest(IReadOnlyCollection<Guid> values)
+        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, global::System.Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRequest(IReadOnlyCollection<global::System.Guid> values)
             => builder.UseIndex(CacheOf(in builder).RequestDerivedIndex, values);
 
         /// <summary>Keeps the rows whose Request is within <paramref name="bounds"/>, <c>bounds =&gt; bounds.Gte(from).Lt(to)</c>.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, DerivedRangeNarrower<long, global::Shop.Order, Guid, TBounds, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRequest<TBounds>(Func<RangeQueryBuilder<Guid>, TBounds> bounds)
-            where TBounds : struct, IRangeQueryBuilder<Guid>
+        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, DerivedRangeNarrower<long, global::Shop.Order, global::System.Guid, TBounds, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRequest<TBounds>(Func<RangeQueryBuilder<global::System.Guid>, TBounds> bounds)
+            where TBounds : struct, IRangeQueryBuilder<global::System.Guid>
             => builder.UseIndex(CacheOf(in builder).RequestDerivedRangeIndexFor(bounds), bounds);
 
         /// <summary>Keeps the rows whose Request is within the bounds <paramref name="bounds"/> makes from the arguments of an execution.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, RangeArgNarrower<long, global::Shop.Order, Guid, TBounds, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRequest<TBounds>(Func<RangeQueryBuilder<Guid>, TArgs, TBounds> bounds)
-            where TBounds : struct, IRangeQueryBuilder<Guid>
+        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, RangeArgNarrower<long, global::Shop.Order, global::System.Guid, TBounds, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRequest<TBounds>(Func<RangeQueryBuilder<global::System.Guid>, TArgs, TBounds> bounds)
+            where TBounds : struct, IRangeQueryBuilder<global::System.Guid>
             => builder.UseIndex(CacheOf(in builder).RequestDerivedRangeIndex, bounds);
 
         /// <summary>Keeps the rows whose Request is within two bounds taken from the arguments of an execution. A null bound is open; two keep every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, RangeOptionalArgNarrower<long, global::Shop.Order, Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRequest(Func<TArgs, Guid?> from, Func<TArgs, Guid?> to, bool fromInclusive = true, bool toInclusive = true)
+        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, RangeOptionalArgNarrower<long, global::Shop.Order, global::System.Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRequest(Func<TArgs, global::System.Guid?> from, Func<TArgs, global::System.Guid?> to, bool fromInclusive = true, bool toInclusive = true)
             => builder.UseIndex(CacheOf(in builder).RequestDerivedRangeIndex, from, to, fromInclusive, toInclusive);
 
         /// <summary>Keeps the rows whose Request is within two bounds. A null bound is open; two keep every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, RangeOptionalNarrower<long, global::Shop.Order, Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRequest(Guid? from, Guid? to, bool fromInclusive = true, bool toInclusive = true)
+        public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, RangeOptionalNarrower<long, global::Shop.Order, global::System.Guid, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithRequest(global::System.Guid? from, global::System.Guid? to, bool fromInclusive = true, bool toInclusive = true)
             => builder.UseIndex(CacheOf(in builder).RequestDerivedRangeIndex, from, to, fromInclusive, toInclusive);
 
         /// <summary>Keeps the rows that have a Request.</summary>
@@ -3086,12 +3086,12 @@ public static class OrderCacheDerivedPreparedQueryExtensions
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexEqArg<long, global::Shop.Order, global::Shop.Status, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithStage(Func<TArgs, global::Shop.Status> selector)
             => builder.UseIndex(CacheOf(in builder).StageDerivedIndex, selector);
 
-        /// <summary>Keeps the rows whose Stage is one of <paramref name="values"/>; an empty set keeps no row.</summary>
+        /// <summary>Keeps the rows whose Stage is one of <paramref name="values"/>; an empty set keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, global::Shop.Status, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithStage(ReadOnlyMemory<global::Shop.Status> values)
             => builder.UseIndex(CacheOf(in builder).StageDerivedIndex, values);
 
-        /// <summary>Keeps the rows whose Stage is one of <paramref name="values"/>; an empty array keeps no row.</summary>
+        /// <summary>Keeps the rows whose Stage is one of <paramref name="values"/>; an empty array keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, global::Shop.Status, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithStage(global::Shop.Status[] values)
             => builder.UseIndex(CacheOf(in builder).StageDerivedIndex, values);
@@ -3132,12 +3132,12 @@ public static class OrderCacheDerivedPreparedQueryExtensions
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexEqArg<long, global::Shop.Order, long, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithWrittenAt(Func<TArgs, long> selector)
             => builder.UseIndex(CacheOf(in builder).WrittenAtDerivedIndex, selector);
 
-        /// <summary>Keeps the rows whose WrittenAt is one of <paramref name="values"/>; an empty set keeps no row.</summary>
+        /// <summary>Keeps the rows whose WrittenAt is one of <paramref name="values"/>; an empty set keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, long, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithWrittenAt(ReadOnlyMemory<long> values)
             => builder.UseIndex(CacheOf(in builder).WrittenAtDerivedIndex, values);
 
-        /// <summary>Keeps the rows whose WrittenAt is one of <paramref name="values"/>; an empty array keeps no row.</summary>
+        /// <summary>Keeps the rows whose WrittenAt is one of <paramref name="values"/>; an empty array keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, long, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithWrittenAt(long[] values)
             => builder.UseIndex(CacheOf(in builder).WrittenAtDerivedIndex, values);
@@ -3190,12 +3190,12 @@ public static class OrderCacheDerivedPreparedQueryExtensions
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexEqArg<long, global::Shop.Order, long, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithOrderId(Func<TArgs, long> selector)
             => builder.UseIndex(CacheOf(in builder).OrderIdDerivedIndex, selector);
 
-        /// <summary>Keeps the rows whose OrderId is one of <paramref name="values"/>; an empty set keeps no row.</summary>
+        /// <summary>Keeps the rows whose OrderId is one of <paramref name="values"/>; an empty set keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, long, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithOrderId(ReadOnlyMemory<long> values)
             => builder.UseIndex(CacheOf(in builder).OrderIdDerivedIndex, values);
 
-        /// <summary>Keeps the rows whose OrderId is one of <paramref name="values"/>; an empty array keeps no row.</summary>
+        /// <summary>Keeps the rows whose OrderId is one of <paramref name="values"/>; an empty array keeps every row.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CacheQueryBuilderCombined<TDiscriminator, PreparedNarrowers<long, global::Shop.Order, TArgs, NarrowerLink<TChain, ListIndexIn<long, global::Shop.Order, long, TArgs>, long, global::Shop.Order, TArgs>>, long, global::Shop.Order, TResolverChain, TResult> WithOrderId(long[] values)
             => builder.UseIndex(CacheOf(in builder).OrderIdDerivedIndex, values);

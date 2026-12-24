@@ -63,7 +63,7 @@ func filterOf(d *check.Decl, m *check.Member) (filter, bool) {
 		return filter{}, false
 	}
 	t := emittedType(d, m)
-	f := filter{name: strings.TrimPrefix(propertyName(d, m), "@"), kind: m.Index, optional: t.Optional}
+	f := filter{name: indexName(d, m), kind: m.Index, optional: t.Optional}
 	if isList(t) {
 		f.list, t = true, t.Args[0]
 	}
@@ -203,7 +203,7 @@ func writeIndexProperties(b *strings.Builder, r *strings.Replacer, fs []filter) 
 		property := func(name, use string) {
 			typ := f.indexType(use)
 			r.WriteString(b, fmt.Sprintf(`
-    /// <summary>The index With%[1]s and Without%[1]s use, which the executable registers.</summary>
+    /// <summary>An index the filters by %[1]s use, which the executable registers.</summary>
 %[2]s    public %[3]s %[4]s
         => field ??= Cache.GetDerivedIndex<%[3]s>("%[1]s", DerivedIndexUse.%[5]s, "$Cache");
 `, f.name, hidden, typ, f.name+name, use))
@@ -252,11 +252,11 @@ func writeFilters(b *strings.Builder, r *strings.Replacer, d *check.Decl, fs []f
 	// A member named key that is not the key takes the name WithKey.
 	var keys []string
 	if !slices.ContainsFunc(d.Members, func(m *check.Member) bool {
-		return m != d.Key && strings.TrimPrefix(propertyName(d, m), "@") == "Key"
+		return m != d.Key && indexName(d, m) == "Key"
 	}) {
 		keys = append(keys, "Key")
 	}
-	if name := strings.TrimPrefix(propertyName(d, d.Key), "@"); name != "Key" {
+	if name := indexName(d, d.Key); name != "Key" {
 		keys = append(keys, name)
 	}
 	class := func(suffix, doc, head string, body func(w methods), joins ...join) {
@@ -403,9 +403,9 @@ func (w methods) equality(name, index, key string, unique bool) {
 	w.b.WriteString("\n")
 	w.method(doc+"the value <paramref name=\"selector\"/> takes from the arguments of an execution.", "", narrowed("EqArg"), with+"(Func<TArgs, "+key+"> selector)", "builder.UseIndex("+at+", selector)")
 	w.b.WriteString("\n")
-	w.method(doc+"one of <paramref name=\"values\"/>; an empty set keeps no row.", "", narrowed("In"), with+"(ReadOnlyMemory<"+key+"> values)", "builder.UseIndex("+at+", values)")
+	w.method(doc+"one of <paramref name=\"values\"/>; an empty set "+empty+".", "", narrowed("In"), with+"(ReadOnlyMemory<"+key+"> values)", "builder.UseIndex("+at+", values)")
 	w.b.WriteString("\n")
-	w.method(doc+"one of <paramref name=\"values\"/>; an empty array keeps no row.", "", narrowed("In"), with+"("+key+"[] values)", "builder.UseIndex("+at+", values)")
+	w.method(doc+"one of <paramref name=\"values\"/>; an empty array "+empty+".", "", narrowed("In"), with+"("+key+"[] values)", "builder.UseIndex("+at+", values)")
 	w.b.WriteString("\n")
 	w.method(doc+"one of the values <paramref name=\"selector\"/> takes from the arguments of an execution.", "", narrowed("InArg"), with+"(Func<TArgs, ReadOnlyMemory<"+key+">> selector)", "builder.UseIndex("+at+", selector)")
 	w.b.WriteString("\n")
@@ -418,7 +418,7 @@ func (w methods) ranges(f filter, index string, window bool) {
 	at := "CacheOf(in builder)." + index
 	with, limit := "With"+f.name, "\n            where TBounds : struct, IRangeQueryBuilder<"+f.key+">"
 	doc := "Keeps the rows whose " + f.name + " is within "
-	example := ", <c>bounds => bounds.Gte(from).Lt(to)</c>."
+	example := ", <c>bounds =&gt; bounds.Gte(from).Lt(to)</c>."
 	if !w.prepared {
 		if window {
 			w.r.WriteString(w.b, fmt.Sprintf(`        /// <summary>%s<paramref name="bounds"/>%s</summary>
@@ -427,9 +427,9 @@ func (w methods) ranges(f filter, index string, window bool) {
             var index = %sFor(bounds);
             return index.Window is { } window ? Unsafe.AsRef(in builder).UseIndex(window) : Unsafe.AsRef(in builder).UseIndex(index.Range!, bounds);
         }
-`, doc, strings.ReplaceAll(example, "=>", "=&gt;"), inlined1, eagerBuilder, with, f.key, limit, at))
+`, doc, example, inlined1, eagerBuilder, with, f.key, limit, at))
 		} else {
-			w.method(doc+"<paramref name=\"bounds\"/>"+strings.ReplaceAll(example, "=>", "=&gt;"), "", eagerBuilder, with+"<TBounds>(Func<RangeQueryBuilder<"+f.key+">, TBounds> bounds)"+limit, "Unsafe.AsRef(in builder).UseIndex("+at+", bounds)")
+			w.method(doc+"<paramref name=\"bounds\"/>"+example, "", eagerBuilder, with+"<TBounds>(Func<RangeQueryBuilder<"+f.key+">, TBounds> bounds)"+limit, "Unsafe.AsRef(in builder).UseIndex("+at+", bounds)")
 		}
 		w.b.WriteString("\n")
 		w.method(doc+"the bounds <paramref name=\"bounds\"/> makes from <paramref name=\"args\"/>.", "", eagerBuilder, with+"<TBounds, TArgs>(Func<RangeQueryBuilder<"+f.key+">, TArgs, TBounds> bounds, TArgs args)"+limit, "Unsafe.AsRef(in builder).UseIndex("+at+", bounds, args)")
@@ -444,7 +444,7 @@ func (w methods) ranges(f filter, index string, window bool) {
 		optional = "RangeOptionalRefArgNarrower"
 	}
 	either := "A null bound is open; two keep every row."
-	w.method(doc+"<paramref name=\"bounds\"/>"+strings.ReplaceAll(example, "=>", "=&gt;"), "", preparedBuilder(fixed+"<$Key, $Row, "+f.key+", TBounds, TArgs>"), with+"<TBounds>(Func<RangeQueryBuilder<"+f.key+">, TBounds> bounds)"+limit, "builder.UseIndex("+fixedAt+", bounds)")
+	w.method(doc+"<paramref name=\"bounds\"/>"+example, "", preparedBuilder(fixed+"<$Key, $Row, "+f.key+", TBounds, TArgs>"), with+"<TBounds>(Func<RangeQueryBuilder<"+f.key+">, TBounds> bounds)"+limit, "builder.UseIndex("+fixedAt+", bounds)")
 	w.b.WriteString("\n")
 	w.method(doc+"the bounds <paramref name=\"bounds\"/> makes from the arguments of an execution.", "", preparedBuilder("RangeArgNarrower<$Key, $Row, "+f.key+", TBounds, TArgs>"), with+"<TBounds>(Func<RangeQueryBuilder<"+f.key+">, TArgs, TBounds> bounds)"+limit, "builder.UseIndex("+at+", bounds)")
 	w.b.WriteString("\n")

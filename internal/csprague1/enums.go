@@ -8,47 +8,20 @@ import (
 	"github.com/praguedb/praguec/internal/check"
 )
 
-// writeEnum emits the obvious thing, and nothing in the corpus checks it.
-// `corpus/prague/SOURCE.md` lists the enum declarations among the types
-// deliberately not copied, so there are zero enum declarations corpus-wide and
-// this row has no oracle at all -- neither the shape below nor the trailing
-// comma is held against anything. Whether an enum is open or closed on the wire
-// is #23 and is untouched here: protop's arms carry numbers, and a number is
-// what is written.
-// backingType is an enum backing as C# spells it after `enum X :`. "" is the
-// default, int, which is C#'s own default too -- so the emission omits it,
-// the same way it omits nothing else it does not mean.
-func backingType(backing string) string {
-	if backing == "" {
-		return "int"
-	}
-	if t, ok := scalars[backing]; ok {
-		return t
-	}
-	return backing
-}
-
 func writeEnum(b *strings.Builder, d *check.Decl) {
 	writeDoc(b, "", d.Doc)
 	writeAnnotations(b, "", d.Annotations)
 	b.WriteString("public enum ")
 	b.WriteString(d.Name)
-	// The backing spells the corpus's real widths -- `enum Currency : ushort`
-	// emits `public enum Currency : ushort` -- so the shared enum's consumers
-	// see the width the C# contracts actually carry. An enum written before
-	// widening names none, and an enum with none emits none: C#'s own default
-	// is int, which is protop's default backing too.
-	if backing := backingType(d.Backing); backing != "int" {
-		b.WriteString(" : ")
-		b.WriteString(backing)
+	if d.Backing != "" && scalars[d.Backing] != "int" {
+		b.WriteString(" : " + scalars[d.Backing])
 	}
 	b.WriteString("\n{\n")
-	keep := check.KeepCase(d.Annotations)
 	for _, m := range d.EnumMembers {
 		writeDoc(b, "    ", m.Doc)
 		writeAnnotations(b, "    ", m.Annotations)
 		b.WriteString("    ")
-		b.WriteString(keepName(keep, m.Name))
+		b.WriteString(armName(d, m.Name))
 		b.WriteString(" = ")
 		b.WriteString(strconv.FormatUint(m.Number, 10))
 		b.WriteString(",\n")
@@ -72,16 +45,15 @@ func writeEnum(b *strings.Builder, d *check.Decl) {
 // consumer's hand-written half, which wraps them. That keeps an existing
 // package's API exactly as it was.
 func writeNames(b *strings.Builder, d *check.Decl) {
-	keep := check.KeepCase(d.Annotations)
 	var arms []*check.EnumMember
 	for _, m := range d.EnumMembers {
 		if !m.Unlisted {
 			arms = append(arms, m)
 		}
 	}
-	arm := func(m *check.EnumMember) string { return d.Name + "." + keepName(keep, m.Name) }
+	arm := func(m *check.EnumMember) string { return d.Name + "." + armName(d, m.Name) }
 	name := func(m *check.EnumMember) string {
-		return strconv.Quote(strings.TrimPrefix(keepName(keep, m.Name), "@"))
+		return strconv.Quote(bare(armName(d, m.Name)))
 	}
 
 	// No summary: C# concatenates the summaries of a partial class's parts,
@@ -98,8 +70,12 @@ func writeNames(b *strings.Builder, d *check.Decl) {
 	b.WriteString("    ];\n#pragma warning restore CS0414\n\n")
 
 	fmt.Fprintf(b, "    private static string? ArmName(%s value) => value switch\n    {\n", d.Name)
+	named := map[uint64]bool{} // the first of two arms with one number names it
 	for _, m := range arms {
-		fmt.Fprintf(b, "        %s => %s,\n", arm(m), name(m))
+		if !named[m.Number] {
+			fmt.Fprintf(b, "        %s => %s,\n", arm(m), name(m))
+		}
+		named[m.Number] = true
 	}
 	b.WriteString("        _ => null,\n    };\n\n")
 

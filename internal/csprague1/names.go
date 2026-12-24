@@ -6,37 +6,40 @@ import (
 	"github.com/praguedb/praguec/internal/check"
 )
 
-// keepName is the name an emission spells under [keep_case]: verbatim when
-// keep is on, Pascal's default when not.
+// keepName is a member's or an arm's name in C#: Pascal case, or verbatim
+// under [keep_case], escaped where that is a C# keyword.
 func keepName(keep bool, name string) string {
-	if keep {
-		return name
+	switch {
+	case !keep:
+		return check.Pascal(name)
+	case csKeywords[name]:
+		return "@" + name
 	}
-	return pascal(name)
+	return name
 }
+
+// bare is a name without its escape, to build another name or a text from.
+func bare(name string) string { return strings.TrimPrefix(name, "@") }
 
 // keepOf is a member's keep flag: its own [keep_case], or the declaration's.
 func keepOf(d *check.Decl, m *check.Member) bool {
-	if m == nil {
-		return check.KeepCase(d.Annotations)
-	}
-	return check.KeepCase(d.Annotations) || check.KeepCase(m.Annotations)
+	return check.KeepCase(d.Annotations) || m != nil && check.KeepCase(m.Annotations)
 }
 
-// pascal is protop's member spelling in C#'s.
-//
-// One rule, applied to members and to enum arms alike: split on `_`, upper-case
-// the first rune of each part and lower-case the rest, concatenate. Section 1
-// writes members `snake_case` and enum arms `SCREAMING_SNAKE`, and title-casing
-// each part is the single rule that turns `provider_source_key` into
-// `ProviderSourceKey` and `NOT_STARTED` into `NotStarted`. Two rules, chosen by
-// which side of the language a name is on, would be two places to disagree.
-//
-// It follows that a name written in some third convention round-trips badly --
-// `eventId` becomes `Eventid`. That is a consequence of the language having one
-// convention rather than a defect in the conversion, and every one of the
-// corpus's 339 member names is reachable from a `snake_case` spelling.
-func pascal(name string) string { return check.Pascal(name) }
+func propertyName(d *check.Decl, m *check.Member) string { return keepName(keepOf(d, m), m.Name) }
+
+// armName is an enum arm's name, and that of the union arm it selects.
+func armName(e *check.Decl, name string) string { return keepName(check.KeepCase(e.Annotations), name) }
+
+// aliasTo is the property an alias reads and writes.
+func aliasTo(d *check.Decl, m *check.Member) string {
+	return keepName(keepOf(d, aliasTarget(d, m)), aliasTargetName(d, m))
+}
+
+func backingField(property string) string {
+	property = bare(property)
+	return "_" + strings.ToLower(property[:1]) + property[1:]
+}
 
 // parameterName is a constructor parameter for a property: camelCase,
 // escaped where that is a C# keyword.
