@@ -62,9 +62,13 @@ func Check(files FileSet, bag *diag.Bag) *Schema { return CheckWith(files, bag, 
 type Options struct {
 	// UniqueForeignKeys makes a foreign key with `[unique]` one-to-one: no two
 	// rows hold its value, so the target has at most one row that names it. A
-	// view that asks for `[index(many)]` there keeps many-to-one. The other backends derive a cardinality from the
-	// key alone, and have released output that depends on it.
+	// view that asks for `[index(many)]` there keeps many-to-one. The other
+	// backends derive a cardinality from the key alone, and have released
+	// output that depends on it.
 	UniqueForeignKeys bool
+	// Baseline is a schema an older praguec accepted, read to compare with:
+	// `[unique]` on a list, which had no meaning, is ignored in one.
+	Baseline bool
 }
 
 // CheckWith is Check under options.

@@ -1077,3 +1077,19 @@ func TestPrague1SaysWhichJoinIsMissing(t *testing.T) {
 		}
 	}
 }
+
+// A baseline from before [unique] on a list was an error still compares.
+func TestBreakingTakesAnOldBaseline(t *testing.T) {
+	was, now := t.TempDir(), t.TempDir()
+	for dir, unique := range map[string]string{was: " [unique]", now: ""} {
+		text := "revision 1;\nnamespace A;\ntable T { key int64 id = 1; list<int64> tags = 2" + unique + "; }\n"
+		if err := os.WriteFile(filepath.Join(dir, "a.prague"), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Chdir(now)
+	var stdout, stderr strings.Builder
+	if got := run([]string{"breaking", "--against-dir", was, "a.prague"}, &stdout, &stderr); got != exitOK {
+		t.Errorf("breaking exited %d:\n%s%s", got, stdout.String(), stderr.String())
+	}
+}

@@ -131,6 +131,9 @@ func (c *checker) uniqueMember(w *fileWork, d *Decl, m *Member, a *syntax.Annota
 	case strings.TrimSpace(a.Text) != syntax.UniqueAnnotation:
 		w.sink.Raise(diag.MalformedIndex, a.Span, "`%s` takes no arguments", syntax.UniqueAnnotation)
 	case m.Type.Kind == TypeCollection:
+		if c.options.Baseline {
+			return
+		}
 		w.sink.Raise(diag.IndexTypeUnsupported, a.Span,
 			"`%s` is a list, and `[%s]` is about one value per row; nothing would hold its elements to it",
 			m.Name, syntax.UniqueAnnotation)
