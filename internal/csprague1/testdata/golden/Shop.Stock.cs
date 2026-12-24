@@ -12,7 +12,7 @@ public partial class Stock :
     global::Prague.Kafka.IEnrichable<Stock>
 {
     [Key(0)]
-    public (int Shop, string Sku) Key => (Shop, Sku);
+    public (int Shop, string Sku) Key => (this.Shop, this.Sku);
 
     private protected int _shop;
 

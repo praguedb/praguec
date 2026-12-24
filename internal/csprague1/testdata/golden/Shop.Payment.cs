@@ -86,14 +86,17 @@ public partial class Payment : global::Prague.Core.ICacheEquatable<Payment>
         if (!forceDeep && ReferenceEquals(this, other))
             return true;
         return other is not null
-            && Kind == other.Kind
-            && (this.Card is null ? other.Card is null : this.Card.CacheEquals(other.Card, forceDeep))
-            && this.Cents == other.Cents
-            && global::System.MemoryExtensions.SequenceEqual(this.Blob.Span, other.Blob.Span)
-            && this.Note == other.Note
-            && global::System.MemoryExtensions.SequenceEqual(this.Tags.AsSpan(), other.Tags.AsSpan(), null)
-            && this.Maybe == other.Maybe
-            && global::System.MemoryExtensions.SequenceEqual(this.Raw.Span, other.Raw.Span);
+            && Kind == other.Kind && Kind switch
+        {
+            global::Shop.PaymentKind.None => true,
+            global::Shop.PaymentKind.Card => (this.Card is null ? other.Card is null : this.Card.CacheEquals(other.Card, forceDeep)),
+            global::Shop.PaymentKind.Cents => this.Cents == other.Cents,
+            global::Shop.PaymentKind.Blob => global::System.MemoryExtensions.SequenceEqual(this.Blob.Span, other.Blob.Span),
+            global::Shop.PaymentKind.Note => this.Note == other.Note,
+            global::Shop.PaymentKind.Tags => global::System.MemoryExtensions.SequenceEqual(this.Tags.AsSpan(), other.Tags.AsSpan(), null),
+            global::Shop.PaymentKind.Maybe => this.Maybe == other.Maybe,
+            _ => global::System.MemoryExtensions.SequenceEqual(this.Raw.Span, other.Raw.Span),
+        };
     }
 
     /// <summary>A hash that is equal for two rows <see cref="CacheEquals(Payment)">CacheEquals</see> calls equal.</summary>
@@ -101,16 +104,35 @@ public partial class Payment : global::Prague.Core.ICacheEquatable<Payment>
     {
         var hash = new global::System.HashCode();
         hash.Add(Kind);
-        hash.Add(this.Card?.CacheGetHashCode() ?? 0);
-        hash.Add(this.Cents);
-        hash.AddBytes(this.Blob.Span);
-        hash.Add(this.Note);
-        foreach (var item in this.Tags.AsSpan())
+        switch (Kind)
         {
-            hash.Add(item);
+            case global::Shop.PaymentKind.None:
+                break;
+            case global::Shop.PaymentKind.Card:
+                hash.Add(this.Card?.CacheGetHashCode() ?? 0);
+                break;
+            case global::Shop.PaymentKind.Cents:
+                hash.Add(this.Cents);
+                break;
+            case global::Shop.PaymentKind.Blob:
+                hash.AddBytes(this.Blob.Span);
+                break;
+            case global::Shop.PaymentKind.Note:
+                hash.Add(this.Note);
+                break;
+            case global::Shop.PaymentKind.Tags:
+                foreach (var item in this.Tags.AsSpan())
+                {
+                    hash.Add(item);
+                }
+                break;
+            case global::Shop.PaymentKind.Maybe:
+                hash.Add(this.Maybe);
+                break;
+            default:
+                hash.AddBytes(this.Raw.Span);
+                break;
         }
-        hash.Add(this.Maybe);
-        hash.AddBytes(this.Raw.Span);
         return hash.ToHashCode();
     }
 }

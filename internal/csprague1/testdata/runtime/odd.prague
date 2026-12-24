@@ -32,6 +32,20 @@ record Words [keep_case] {
   list<list<string>> left = 7;
   list<int32> rows = 8;
   Coin? held = 9;
+  int64 field = 10;
+  alias text = hash;
+  alias number = field;
+  alias many = value;
+}
+
+// Reached only through a struct, and holds rows an update can be.
+record Inner {
+  Leaf leaf = 1;
+  list<Leaf> leaves = 2;
+}
+
+struct Shell {
+  Inner inner = 1;
 }
 
 struct Spot [readonly] [keep_case] {
@@ -74,6 +88,19 @@ table Odd_ [topic("odd.odds")] {
   list<Leaf> leaves = 13;
   Any any = 14;
   Leaf? extra = 15;
+  Shell shell = 16;
+  string? event = 17 [keep_case] [header("x-event")];
+  list<list<list<int32>>> cube = 18;
+  list<list<int32>> cube_item = 19;
+}
+
+// Members named like what C# calls a property's own value and field.
+table Named [topic("odd.named")] [keep_case] {
+  key key = 1 (field, value);
+  int64 field = 2;
+  string value = 3;
+  alias al = field;
+  alias val = value;
 }
 
 // Two tables that name each other.

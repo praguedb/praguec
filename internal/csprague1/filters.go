@@ -311,6 +311,15 @@ func writeFilters(b *strings.Builder, r *strings.Replacer, d *check.Decl, fs []f
 	class("DerivedPreparedQueryExtensions", "The filters of a prepared $Cache query over the indexes the executable registers.", preparedHead, rest)
 }
 
+// filterClasses are the classes writeFilters writes for d.
+func filterClasses(d *check.Decl) []string {
+	names := []string{cacheName(d) + "QueryExtensions", cacheName(d) + "PreparedQueryExtensions"}
+	if slices.ContainsFunc(filtersOf(d), func(f filter) bool { return f.kind == check.IndexNone && !f.foreign }) {
+		names = append(names, cacheName(d)+"DerivedQueryExtensions", cacheName(d)+"DerivedPreparedQueryExtensions")
+	}
+	return names
+}
+
 // access is where an equality filter looks up a value: a list's index is a
 // pair, and its forward half goes from an element to the rows.
 func (f filter) access(index string) string {

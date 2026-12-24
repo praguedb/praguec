@@ -35,17 +35,31 @@ static class Check {
 		check(spot.Equals(new Spot(7, "c", double.NaN)) && new Box { Weight = double.NaN, Leaves = [] }.Equals(new Box { Weight = double.NaN }), "a struct with NaN is not itself");
 		check(new Odd_ { Shop = 3, Coin = Coin.Euro }.Pk == (3, Coin.Euro), "an alias of a composite key");
 
+		var named = new Named { al = 5, val = "v" };
+		check(named.field == 5 && named.value == "v" && named.key == (5, "v") && named is { al: 5, val: "v" }, "an alias of a member named field or value");
+		var renamed = named.ToUpdate();
+		(renamed.al, renamed.val) = (6, "w");
+		check(renamed.field == 6 && renamed.value == "w" && named.field == 5, "the same in an update");
+
+		// Only the arm a union selects counts.
+		Any left = new() { Kind = Word.none, @event = Leaf("left over") };
+		check(left.CacheEquals(Again(left)) && left.CacheGetHashCode() == Again(left).CacheGetHashCode(), "a union with an arm left over is not its own message");
+		Any arm = new() { Kind = Word.@event, @event = Leaf("a") };
+		check(arm.CacheEquals(Again(arm)) && !arm.CacheEquals(new() { Kind = Word.@event, @event = Leaf("b") }) && !arm.CacheEquals(left), "two arms that differ are equal");
+		check(!new Any { Kind = (Word)9, Raw = new byte[] { 1 } }.CacheEquals(new() { Kind = (Word)9, Raw = new byte[] { 2 } }), "two unknown payloads that differ are equal");
+
 		// Open edits in a row that is no update, at every place one can be.
 		var maybe = new Box { Kids = [new() { Leaves = [Open("kid")] }], One = Open("one") };
 		var cache = new Odd_Cache();
 		cache.AddOrUpdate(new Odd_ {
 			Leaf = Open("leaf"), Extra = Open("extra"), Leaves = [Open("leaves")], Deep = [null, [Open("deep")]], Arr = PragueCollectionsMarshal.AsPragueArray(new Leaf[] { Open("arr") }),
-			Box = maybe, Maybe = maybe, Any = new() { Kind = Word.@event, @event = Open("arm") }
+			Box = maybe, Maybe = maybe, Any = new() { Kind = Word.@event, @event = Open("arm") },
+			Shell = new() { Inner = new() { Leaf = Open("inner"), Leaves = [Open("inners")] } }
 		});
 		var row = cache.Query().Execute().Single();
-		var tags = new[] { row.Leaf, row.Extra!, row.Leaves[0], row.Deep[1]!.Value[0], row.Arr!.Value[0], row.Box.Kids[0].Leaves[0], row.Box.One!, row.Maybe!.Value.Kids[0].Leaves[0], row.Any.@event! }
+		var tags = new[] { row.Leaf, row.Extra!, row.Leaves[0], row.Deep[1]!.Value[0], row.Arr!.Value[0], row.Box.Kids[0].Leaves[0], row.Box.One!, row.Maybe!.Value.Kids[0].Leaves[0], row.Any.@event!, row.Shell.Inner.Leaf, row.Shell.Inner.Leaves[0] }
 			.Select(l => l.Tags.Count == 1 ? l.Tags[0] : "lost");
-		check(string.Join(" ", tags) == "leaf extra leaves deep arr kid one kid arm", "open edits: " + string.Join(" ", tags));
+		check(string.Join(" ", tags) == "leaf extra leaves deep arr kid one kid arm inner inners", "open edits: " + string.Join(" ", tags));
 
 		// A list belongs to its update until the row is stored.
 		var late = Open("late");

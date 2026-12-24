@@ -207,7 +207,7 @@ public sealed partial class OrderUpdate : Order
 
     public new long WrittenAt { get => _writtenAt; set => _writtenAt = value; }
 
-    public new long OrderId { get => Id; set => Id = value; }
+    public new long OrderId { get => this.Id; set => this.Id = value; }
 
     /// <inheritdoc/>
     private protected override void __CloseEdits()

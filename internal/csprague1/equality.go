@@ -60,7 +60,7 @@ func (c *comparison) span(t check.Type, a, z, name string) string {
 	}
 	method := "__Equal" + name
 	cmp := &comparison{deep: "forceDeep", inStruct: c.inStruct}
-	each := cmp.equal(item, "left[i]", "right[i]", name+"Item", true)
+	each := cmp.equal(item, "left[i]", "right[i]", name+"__Item", true)
 	fmt.Fprintf(&c.helpers, `
     private static bool %s(global::System.ReadOnlySpan<%s> left, global::System.ReadOnlySpan<%s> right, bool forceDeep)
     {

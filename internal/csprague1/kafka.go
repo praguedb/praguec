@@ -128,8 +128,8 @@ func writeDerich(b *strings.Builder, d *check.Decl, m *check.Member) {
 	}
 	indent := "        "
 	if m.Type.Optional {
-		fmt.Fprintf(b, "%sif (%s is { } %s)\n", indent, value, "v"+propertyName(d, m))
-		value = "v" + propertyName(d, m)
+		fmt.Fprintf(b, "%sif (%s is { } %s)\n", indent, value, "v"+bare(propertyName(d, m)))
+		value = "v" + bare(propertyName(d, m))
 		indent += "    "
 	}
 	fmt.Fprintf(b, "%sheaders.Add(%q, %s%s(%s));\n", indent, headerName(d, m), headersSerDe, serialize, value)

@@ -290,7 +290,7 @@ func writeAlias(b *strings.Builder, d *check.Decl, m *check.Member) {
 	if aliased := m.Aliased; aliased != nil && aliased.Kind == check.MemberCompositeKey {
 		b.WriteString("    [IgnoreMember]\n")
 		writeAnnotations(b, "    ", m.Annotations)
-		fmt.Fprintf(b, "    public %s %s => %s;\n", tupleType(aliased), propertyName(d, m), aliasTo(d, m))
+		fmt.Fprintf(b, "    public %s %s => this.%s;\n", tupleType(aliased), propertyName(d, m), aliasTo(d, m))
 		return
 	}
 	typ := typeName(emittedType(d, m))
@@ -305,9 +305,9 @@ func writeAlias(b *strings.Builder, d *check.Decl, m *check.Member) {
 	b.WriteString("    [IgnoreMember]\n")
 	writeUnique(b, d, m)
 	writeAnnotations(b, "    ", m.Annotations)
-	fmt.Fprintf(b, "    public %s %s { get => %s;", typ, propertyName(d, m), to)
+	fmt.Fprintf(b, "    public %s %s { get => this.%s;", typ, propertyName(d, m), to)
 	if !readonlyStruct(d) {
-		fmt.Fprintf(b, " %s => %s = value;", set, to)
+		fmt.Fprintf(b, " %s => this.%s = value;", set, to)
 	}
 	b.WriteString(" }\n")
 }
@@ -322,8 +322,8 @@ func writeCompositeKey(b *strings.Builder, d *check.Decl, m *check.Member) {
 	writeAnnotations(b, "    ", m.Annotations)
 	types, names := make([]string, len(m.Parts)), make([]string, len(m.Parts))
 	for i, p := range m.Parts {
-		names[i] = propertyName(d, p)
-		types[i] = typeName(p.Type) + " " + names[i]
+		names[i] = "this." + propertyName(d, p)
+		types[i] = typeName(p.Type) + " " + propertyName(d, p)
 	}
 	if len(m.Parts) == 1 {
 		fmt.Fprintf(b, "    public global::System.ValueTuple<%s> %s => new(%s);\n", typeName(m.Parts[0].Type), propertyName(d, m), names[0])

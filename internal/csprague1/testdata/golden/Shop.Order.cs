@@ -239,7 +239,7 @@ public partial class Order :
     public long WrittenAt { get => _writtenAt; init => _writtenAt = value; }
 
     [IgnoreMember]
-    public long OrderId { get => Id; init => Id = value; }
+    public long OrderId { get => this.Id; init => this.Id = value; }
 
     /// <summary>Creates a row to fill in an initializer.</summary>
     public Order() { }

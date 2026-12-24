@@ -64,36 +64,50 @@ func writeUnion(b *strings.Builder, d *check.Decl, ups updates) {
 	fmt.Fprintf(b, "[MessagePackFormatter(typeof(%[1]sFormatter<,>))]\npublic %[3]spartial class %[1]s : %[2]sICacheEquatable<%[1]s>\n{\n", d.Name, coreNS, sealed)
 	property("Kind", disc)
 
+	// Only the arm Kind selects is compared, since only it is written: a row
+	// with another one left over equals its own message read back.
 	c := &comparison{deep: "forceDeep"}
-	equal := []string{"Kind == other.Kind"}
-	var hashes strings.Builder
-	hashes.WriteString("        hash.Add(Kind);\n")
-	raw := func(name string) {
-		equal = append(equal, fmt.Sprintf("global::System.MemoryExtensions.SequenceEqual(this.%s.Span, other.%s.Span)", name, name))
-		fmt.Fprintf(&hashes, "        hash.AddBytes(this.%s.Span);\n", name)
+	var equal, hashes strings.Builder
+	equal.WriteString("Kind == other.Kind && Kind switch\n        {\n")
+	hashes.WriteString("        hash.Add(Kind);\n        switch (Kind)\n        {\n")
+	compare := func(label, value, hashed string) {
+		fmt.Fprintf(&equal, "            %s => %s,\n", or(label, "_"), value)
+		if label == "" {
+			label = "default"
+		} else {
+			label = "case " + label
+		}
+		fmt.Fprintf(&hashes, "            %s:\n%s                break;\n", label, hashed)
+	}
+	raw := func(label, name string) {
+		compare(label, fmt.Sprintf("global::System.MemoryExtensions.SequenceEqual(this.%s.Span, other.%s.Span)", name, name),
+			fmt.Sprintf("                hash.AddBytes(this.%s.Span);\n", name))
 	}
 	for _, a := range d.Arms {
+		label := qualified(d.Discriminant) + "." + arm(a)
 		if a.Type == nil {
+			compare(label, "true", "")
 			continue
 		}
 		b.WriteString("\n")
 		writeDoc(b, "    ", a.Doc)
 		property(arm(a), typeName(armType(a)))
 		if isRaw(a) {
-			raw(arm(a))
+			raw(label, arm(a))
 			continue
 		}
-		equal = append(equal, c.equal(*a.Type, "this."+arm(a), "other."+arm(a), bare(arm(a)), true))
-		hash(&hashes, *a.Type, "this."+arm(a), "        ", 0, true)
+		var hashed strings.Builder
+		hash(&hashed, *a.Type, "this."+arm(a), "                ", 0, true)
+		compare(label, c.equal(*a.Type, "this."+arm(a), "other."+arm(a), bare(arm(a)), true), hashed.String())
 	}
-	raw("Raw")
+	raw("", "Raw")
 	b.WriteString("\n")
 	writeDoc(b, "    ", rawDoc)
 	property("Raw", scalars["raw"])
 	if update != "" {
 		ups.writeUpdatable(b, d.Name, update, unionValues(d), false)
 	}
-	writeCacheEquatable(b, d.Name, strings.Join(equal, "\n            && "), hashes.String())
+	writeCacheEquatable(b, d.Name, equal.String()+"        }", hashes.String()+"        }\n")
 	b.WriteString(c.helpers.String())
 	b.WriteString("}\n\n")
 	writeUnionFormatter(b, d)

@@ -35,6 +35,18 @@ func Problems(s *check.Schema) []Problem {
 		for _, d := range f.Decls {
 			types[f.Namespace+"."+d.Name] = "the declaration `" + d.Name + "`"
 		}
+		for _, cl := range f.Clients {
+			if len(cl.Consumes) == 0 {
+				continue
+			}
+			for _, other := range s.Files {
+				for _, d := range other.Decls {
+					if other.Namespace == f.Namespace && d.Name == clientClass(cl) {
+						out = append(out, clash(d, "", d.Name, "the class of the client `"+cl.Name+"`"))
+					}
+				}
+			}
+		}
 	}
 	for _, f := range s.Files {
 		for _, d := range f.Decls {
@@ -47,6 +59,9 @@ func Problems(s *check.Schema) []Problem {
 			}
 			if isCache(d) {
 				add(cacheName(d), "the cache of `"+d.Name+"`")
+				for _, class := range filterClasses(d) {
+					add(class, "the filters of `"+d.Name+"`")
+				}
 				out = append(out, cacheProblems(d)...)
 			}
 			if d.Kind == check.DeclUnion || ownFormatter(d) {
@@ -117,45 +132,59 @@ func memberProblems(d *check.Decl, ups updates) []Problem {
 }
 
 // endless is a value that always holds another of its own type: no message can
-// carry one. A struct holds even an optional one in place, which C# refuses.
+// carry one. C# also refuses a struct that holds itself in place through
+// structs alone, even as an optional one.
 func endless(d *check.Decl) []Problem {
-	seen := map[*check.Decl]bool{}
-	var returns func(at *check.Decl, structs bool) bool
-	returns = func(at *check.Decl, structs bool) bool {
-		return slices.ContainsFunc(fields(at), func(m *check.Member) bool {
-			next := m.Type.Decl
-			if m.Type.Kind != check.TypeDecl || next == nil || next.Kind == check.DeclUnion || next.Kind == check.DeclExtern {
-				return false
-			}
-			inPlace := structs && emitsStruct(next)
-			if m.Type.Optional && !inPlace {
-				return false
-			}
-			if next == d {
-				return true
-			}
-			if seen[next] {
-				return false
-			}
-			seen[next] = true
-			return returns(next, inPlace)
-		})
+	returns := func(follow func(m *check.Member, next *check.Decl) bool) bool {
+		seen := map[*check.Decl]bool{}
+		var from func(at *check.Decl) bool
+		from = func(at *check.Decl) bool {
+			return slices.ContainsFunc(fields(at), func(m *check.Member) bool {
+				next := m.Type.Decl
+				if m.Type.Kind != check.TypeDecl || next == nil || next.Kind == check.DeclUnion || next.Kind == check.DeclExtern || !follow(m, next) {
+					return false
+				}
+				if next == d {
+					return true
+				}
+				if seen[next] {
+					return false
+				}
+				seen[next] = true
+				return from(next)
+			})
+		}
+		return from(d)
 	}
-	if !returns(d, emitsStruct(d)) {
-		return nil
+	required := returns(func(m *check.Member, _ *check.Decl) bool { return !m.Type.Optional })
+	inPlace := emitsStruct(d) && returns(func(_ *check.Member, next *check.Decl) bool { return emitsStruct(next) })
+	switch {
+	case required:
+		return []Problem{{d, fmt.Sprintf("%s: each holds another %[1]s, without end; make a member on the way back to it optional or a list", d.Name)}}
+	case inPlace:
+		return []Problem{{d, fmt.Sprintf("%s: a struct holds what is in it in place, so it cannot hold itself, not even as an optional member; use a list or a record on the way back to it", d.Name)}}
 	}
-	return []Problem{{d, fmt.Sprintf("%s: each holds another %[1]s, without end; make a member on the way back to it optional or a list", d.Name)}}
+	return nil
 }
 
 func cacheProblems(d *check.Decl) []Problem {
 	var out []Problem
-	if key := d.Key; key.Kind != check.MemberCompositeKey {
+	const byReference = ", which Prague compares by reference, so no key would find its row"
+	if key := d.Key; key.Kind == check.MemberCompositeKey {
+		for _, p := range key.Parts {
+			if isList(p.Type) || isBytes(p.Type) {
+				out = append(out, Problem{d, fmt.Sprintf("%s.%s: a part of the key is `%s`%s", d.Name, p.Name, p.Type.Name, byReference)})
+			}
+		}
+	} else {
 		what := ""
 		switch {
 		case key.Type.Optional:
 			what = "is optional, and Prague has no row without a key"
 		case isEnum(key.Type):
 			what = "is an enum, which Prague cannot look rows up by; give it the enum's number type"
+		case isList(key.Type) || isBytes(key.Type):
+			what = "is `" + key.Type.Name + "`" + byReference
 		case isRow(key.Type):
 			what = "is a " + key.Type.Decl.Kind.String() + ", which Prague cannot look rows up by; use a scalar, a struct or a key of parts"
 		}

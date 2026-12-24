@@ -13,8 +13,8 @@ import (
 // class derives from the row, so a write stores the edited object itself. A
 // row without one is sealed.
 //
-// A struct has none: a getter returns a copy of it, which is changed and set. A
-// row in a struct is replaced, not edited.
+// A struct has none: a getter returns a copy of it, which is changed and set.
+// The rows it holds have one, because they can hold an open edit too.
 type updates map[*check.Decl]string
 
 func updatesOf(s *check.Schema) updates {
@@ -26,12 +26,20 @@ func updatesOf(s *check.Schema) updates {
 	}
 	ups := updates{}
 	var reach func(d *check.Decl)
-	ofType := func(t check.Type) {
+	structs := map[*check.Decl]bool{}
+	var ofType func(t check.Type)
+	ofType = func(t check.Type) {
 		for isList(t) {
 			t = t.Args[0]
 		}
-		if isRow(t) {
+		switch {
+		case isRow(t):
 			reach(t.Decl)
+		case t.Kind == check.TypeDecl && t.Decl != nil && t.Decl.Kind != check.DeclExtern && emitsStruct(t.Decl) && !structs[t.Decl]:
+			structs[t.Decl] = true
+			for _, m := range fields(t.Decl) {
+				ofType(m.Type)
+			}
 		}
 	}
 	reach = func(d *check.Decl) {
@@ -242,7 +250,7 @@ public sealed partial class %[4]s : %[3]s
 		}
 		b.WriteString("\n")
 		writeDoc(&b, "    ", m.Doc)
-		fmt.Fprintf(&b, "    public new %s %s { get => %s; set => %s = value; }\n", types[to], propertyName(d, m), to, to)
+		fmt.Fprintf(&b, "    public new %s %s { get => this.%s; set => this.%s = value; }\n", types[to], propertyName(d, m), to, to)
 	}
 	if closes.Len() > 0 {
 		b.WriteString("\n    /// <inheritdoc/>\n    private protected override void __CloseEdits()\n    {\n" + closes.String() + "    }\n")

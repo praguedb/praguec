@@ -235,17 +235,40 @@ record ShopCache { int32 a = 1; }
 table ByCoin { key Coin coin = 1; }
 table ByMaybe { key int64? id = 1; }
 table ByLine { key Line line = 1; }
+table ByList { key list<int32> id = 1; }
+table ByBytes { key bytes id = 1; }
+table ByParts { key key = 1 (id, tags); int32 id = 2; list<string> tags = 3; }
+record ShopCacheDerivedQueryExtensions { int32 a = 1; }
+record ReaderClient { int32 a = 1; }
+client Reader { consume, produce Shop; }
+// Each may hold another, and none has to.
+struct Trunk { Branch? branch = 1; }
+struct Branch { Leaf leaf = 1; }
+record Leaf { Trunk trunk = 1; }
 `)
 	var got []string
 	for _, p := range Problems(s) {
-		at, _, _ := strings.Cut(p.Text, ":")
-		got = append(got, at)
+		got = append(got, p.Text)
 	}
-	slices.Sort(got)
-	want := []string{"ByCoin.coin", "ByLine.line", "ByMaybe.id", "Hidden.get_hash_code", "Hidden.to_string", "Left", "Line.line", "Node", "Pay.PAY", "Pay.RAW", "Right",
-		"Same.Id", "Shop", "Shop", "Shop.region", "Shop.to_update", "ShopRow.RateDerived", "Tree"}
-	if !slices.Equal(got, want) {
-		t.Errorf("problems with %v,\nwant %v", got, want)
+	want := []string{ // where, and what the reason says
+		"ByBytes.id: `bytes`", "ByCoin.coin: is an enum", "ByLine.line: is a record", "ByList.id: `list`", "ByMaybe.id: is optional", "ByParts.tags: a part of the key is `list`",
+		"Hidden.get_hash_code: `GetHashCode`", "Hidden.to_string: `ToString`",
+		"Left: without end", "Line.line: the type's own name", "Node: in place", "Pay.PAY: the type's own name", "Pay.RAW: the union's own member",
+		"ReaderClient: the client `Reader`", "Right: without end", "Same.Id: the field of `id`",
+		"Shop: the declaration `ShopCache`", "Shop: the declaration `ShopCacheDerivedQueryExtensions`", "Shop: `TopicName`", "Shop.region: `RegionHeader`", "Shop.to_update: `ToUpdate`",
+		"ShopRow.RateDerived: an index of `Rate`", "Tree: without end",
+	}
+	for _, w := range want {
+		at, reason, _ := strings.Cut(w, ": ")
+		i := slices.IndexFunc(got, func(g string) bool { return strings.HasPrefix(g, at+": ") && strings.Contains(g, reason) })
+		if i < 0 {
+			t.Errorf("no problem %q", w)
+			continue
+		}
+		got = slices.Delete(got, i, i+1)
+	}
+	for _, g := range got {
+		t.Errorf("a problem too many: %s", g)
 	}
 	for _, fixture := range []string{shopFixture, filepath.Join("runtime", "pair.prague"), filepath.Join("runtime", "odd.prague")} {
 		text := strings.Replace(readFixture(t, fixture), "NAMESPACE", "A", 1)
