@@ -103,7 +103,12 @@ func memberProblems(d *check.Decl, ups updates) []Problem {
 	}
 	if d.Kind == check.DeclUnion {
 		names["Kind"], names["Raw"] = "the union's own member", "the union's own member"
+		numbers := map[int64]string{}
 		for _, a := range d.Arms {
+			if with := numbers[a.Number]; with != "" {
+				out = append(out, Problem{d, fmt.Sprintf("%s.%s: `%s` has its number, %d, and a message says no more than that; keep one of the two", d.Name, a.Name, with, a.Number)})
+			}
+			numbers[a.Number] = a.Name
 			if a.Type != nil {
 				add(a.Name, bare(armName(d.Discriminant, a.Name)), "the arm `"+a.Name+"`")
 			}

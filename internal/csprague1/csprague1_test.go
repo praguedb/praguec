@@ -217,6 +217,9 @@ record Line { string line = 1; }
 record Hidden { int32 to_string = 1; int32 get_hash_code = 2; }
 record Same { int32 a = 1; int32 id = 2 [keep_case]; int32 Id = 3 [keep_case]; }
 union Pay of Kind { NONE; RAW int32; PAY string; }
+enum Twin : uint8 { NONE = 0; ONE = 1; UNO = 1; }
+union Both of Twin { NONE; ONE int32; UNO string; }
+union Either of Twin { NONE; UNO string; }
 record Tree { Tree child = 1; }
 record Left { Right right = 1; }
 struct Right { Left left = 1; }
@@ -251,7 +254,7 @@ record Leaf { Trunk trunk = 1; }
 		got = append(got, p.Text)
 	}
 	want := []string{ // where, and what the reason says
-		"ByBytes.id: `bytes`", "ByCoin.coin: is an enum", "ByLine.line: is a record", "ByList.id: `list`", "ByMaybe.id: is optional", "ByParts.tags: a part of the key is `list`",
+		"Both.UNO: `ONE` has its number", "ByBytes.id: `bytes`", "ByCoin.coin: is an enum", "ByLine.line: is a record", "ByList.id: `list`", "ByMaybe.id: is optional", "ByParts.tags: a part of the key is `list`",
 		"Hidden.get_hash_code: `GetHashCode`", "Hidden.to_string: `ToString`",
 		"Left: without end", "Line.line: the type's own name", "Node: in place", "Pay.PAY: the type's own name", "Pay.RAW: the union's own member",
 		"ReaderClient: the client `Reader`", "Right: without end", "Same.Id: the field of `id`",

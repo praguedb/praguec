@@ -72,7 +72,7 @@ bytes.
   writes, queries, the `WithX` filters and the `JoinWith` methods between
   caches one `client` consumes. A `client` becomes `AddPrague<Name>Caches`, as
   in **cs**, over Prague 1's `AddPragueCaches`. Neither Prague 1 nor
-  MessagePack 4 is released yet. Most filters and every join use an index that
+  MessagePack 4 is released yet. Most filters and joins use an index that
   Prague.Codegen registers in the executable, for the calls it finds there; a
   view's `[index]` builds its own. Rows are immutable: members are `init`, a
   list is a `PragueList<T>`, and `bytes` or an `[array]` list is a
