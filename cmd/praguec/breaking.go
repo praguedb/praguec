@@ -141,7 +141,7 @@ func breakingCmd(args []string, stdout, stderr io.Writer) int {
 				u.Source.Name = filepath.ToSlash(filepath.Join(*againstDir, rel))
 			}
 		}
-		was = check.Check(baseRes.Set, &baseBag)
+		was = check.CheckWith(baseRes.Set, &baseBag, check.Options{Baseline: true})
 		if baseBag.HasErrors() {
 			fmt.Fprintf(stderr, "praguec: the baseline at %s does not check:\n", label)
 			report(stderr, ef, baseRes, &baseBag)

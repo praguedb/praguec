@@ -950,3 +950,146 @@ func TestCheckTakesADirectory(t *testing.T) {
 		t.Errorf("an empty directory: exit %d, stderr:\n%s", code, errb.String())
 	}
 }
+
+// cs-prague1 writes files as cs does, and says on stderr what it leaves out.
+func TestPrague1SaysWhatItLeavesOut(t *testing.T) {
+	dir := t.TempDir()
+	schema := filepath.Join(dir, "a.prague")
+	src := `revision 1;
+namespace A;
+table T [topic("t")] {
+  key int64 id = 1;
+  int32 count = 2 [default(5)] [cs: MessagePackFormatter(typeof(X<,>))];
+  bytes blob = 3;
+}
+view V of T {
+  id;
+  count [index];
+  blob [index];
+}
+client Reader {
+  consume T;
+}
+`
+	if err := os.WriteFile(schema, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(dir, "out")
+	var stdout, stderr strings.Builder
+	if got := run([]string{"generate", "--lang", "cs-prague1", "-o", out, schema}, &stdout, &stderr); got != exitOK {
+		t.Fatalf("generate exited %d:\n%s", got, stderr.String())
+	}
+	for _, want := range []string{"is for Prague 1, which is not released", "T.count: a message without", "V.blob: its [index] is not written"} {
+		if !strings.Contains(stderr.String(), want) {
+			t.Errorf("stderr lacks %q:\n%s", want, stderr.String())
+		}
+	}
+	entries, err := os.ReadDir(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, e := range entries {
+		got = append(got, e.Name())
+	}
+	if want := []string{"ReaderClient.cs", "T.cs", "TCache.cs", "V.cs", "VCache.cs"}; !slices.Equal(got, want) {
+		t.Errorf("wrote %v, want %v", got, want)
+	}
+}
+
+// Only cs-prague1 joins a [unique] foreign key one to one, so only it takes a
+// bare [index] there.
+func TestAUniqueForeignKeyIsPrague1s(t *testing.T) {
+	dir := t.TempDir()
+	schema := filepath.Join(dir, "a.prague")
+	if err := os.WriteFile(schema, []byte(`revision 1;
+namespace A;
+table User [topic("users")] { key int64 id = 1; }
+table Profile [topic("profiles")] {
+  key int64 id = 1;
+  int64 user_id = 2 [references(User)] [unique];
+}
+view ProfileRow of Profile { id; user_id [index]; }
+client Web { consume User; consume ProfileRow; }
+`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		args []string
+		want int
+	}{
+		{[]string{"generate", "--lang", "cs-prague1"}, exitOK},
+		{[]string{"generate"}, exitDiags},
+		{[]string{"generate", "--lang", "rust"}, exitDiags},
+		{[]string{"check"}, exitDiags},
+	} {
+		args := tc.args
+		if args[0] == "generate" {
+			args = append(args, "-o", t.TempDir())
+		}
+		var stdout, stderr bytes.Buffer
+		if got := run(append(args, schema), &stdout, &stderr); got != tc.want {
+			t.Errorf("%v exited %d, want %d:\n%s", tc.args, got, tc.want, stderr.String())
+		}
+	}
+}
+
+// cs-prague1 refuses a schema whose C# would not compile, and writes nothing.
+func TestPrague1RefusesWhatCannotCompile(t *testing.T) {
+	dir := t.TempDir()
+	schema := filepath.Join(dir, "a.prague")
+	if err := os.WriteFile(schema, []byte("revision 1;\nnamespace A;\nrecord Line { string line = 1; }\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(dir, "out")
+	var stdout, stderr strings.Builder
+	if got := run([]string{"generate", "--lang", "cs-prague1", "-o", out, schema}, &stdout, &stderr); got != exitDiags {
+		t.Errorf("generate exited %d, want %d", got, exitDiags)
+	}
+	if want := "Line.line: C# cannot have it as `Line`"; !strings.Contains(stderr.String(), want) {
+		t.Errorf("stderr lacks %q:\n%s", want, stderr.String())
+	}
+	if _, err := os.Stat(out); err == nil {
+		t.Error("it wrote files")
+	}
+}
+
+// A join's way back is on the target's cache, which --imports none leaves to
+// another run.
+func TestPrague1SaysWhichJoinIsMissing(t *testing.T) {
+	dir := t.TempDir()
+	for name, text := range map[string]string{
+		"user.prague": "table User [topic(\"users\")] { key int64 id = 1; }\n",
+		"web.prague":  "import \"user.prague\";\ntable Badge [topic(\"badges\")] { key int64 id = 1; int64 user_id = 2 [references(User)]; }\nclient Web { consume User; consume Badge; }\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("revision 1;\nnamespace A;\n"+text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for imports, missing := range map[string]bool{"none": true, "used": false} {
+		var stdout, stderr strings.Builder
+		args := []string{"generate", "--lang", "cs-prague1", "--imports", imports, "-o", t.TempDir(), filepath.Join(dir, "web.prague")}
+		if got := run(args, &stdout, &stderr); got != exitOK {
+			t.Fatalf("generate exited %d:\n%s", got, stderr.String())
+		}
+		if got := strings.Contains(stderr.String(), "its cache has no join back to Badge"); got != missing {
+			t.Errorf("--imports %s: the note is %v, want %v:\n%s", imports, got, missing, stderr.String())
+		}
+	}
+}
+
+// A baseline from before [unique] on a list was an error still compares.
+func TestBreakingTakesAnOldBaseline(t *testing.T) {
+	was, now := t.TempDir(), t.TempDir()
+	for dir, unique := range map[string]string{was: " [unique]", now: ""} {
+		text := "revision 1;\nnamespace A;\ntable T { key int64 id = 1; list<int64> tags = 2" + unique + "; }\n"
+		if err := os.WriteFile(filepath.Join(dir, "a.prague"), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Chdir(now)
+	var stdout, stderr strings.Builder
+	if got := run([]string{"breaking", "--against-dir", was, "a.prague"}, &stdout, &stderr); got != exitOK {
+		t.Errorf("breaking exited %d:\n%s%s", got, stdout.String(), stderr.String())
+	}
+}

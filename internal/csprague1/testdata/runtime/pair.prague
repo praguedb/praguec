@@ -1,0 +1,231 @@
+revision 1;
+namespace NAMESPACE;
+
+// Emitted twice into one project: by --lang cs, as [DataCache] types whose
+// equality and enricher Prague.Codegen writes, and by --lang cs-prague1. The
+// two must agree. It has no union and no [bin], for which --lang cs writes
+// MessagePack 3 code; shop.prague covers those.
+
+enum Status : uint16 {
+  UNKNOWN = 0;
+  OPEN = 1;
+  CLOSED = 2;
+}
+
+record Line {
+  string sku = 1;
+  int32 count = 2;
+  list<string> tags = 3;
+}
+
+struct Money {
+  decimal(4) amount = 1;
+  string currency = 2;
+}
+
+table Order [topic("shop.orders")] {
+  key int64 id = 1;
+  string name = 2;
+  string? note = 3;
+  string currency = 4 [default("EUR")];
+  int32 priority = 5;
+  Status status = 6;
+  Status? previous = 7;
+  double weight = 8;
+  double? discount = 9;
+  uuid reference = 10;
+  timestamp placed = 11;
+  date due = 12;
+  bytes signature = 13;
+  bytes? thumbnail = 14;
+  list<Line> lines = 15;
+  list<Line>? returned = 16;
+  list<int32> codes = 17;
+  list<Status> history = 18;
+  list<list<Line>> groups = 19;
+  list<bytes> parts = 20;
+  Line gift = 21;
+  Line? extra = 22;
+  Money total = 23;
+  Money? tip = 24;
+  list<double> weights = 25 [array];
+  list<uint8> small = 26;
+  string ignored = 27 [cs: DataCacheIgnoreEquality];
+  Status region_code = 28 [header("x-region-code")];
+  string region [header("x-region")];
+  string? tenant [header];
+  int32 tier [header("x-tier")];
+  int32? rank [header("x-rank")];
+  int64? trace [header("x-trace")];
+  uuid? request [header("x-request")];
+  uuid batch [header("x-batch")];
+  Status? stage [header("x-stage")];
+  bool? urgent [header("x-urgent")];
+  int64 written_at [from_timestamp];
+  alias order_id = id;
+}
+
+// Every kind of default, and what else a row's own formatter has to carry.
+table Tuned {
+  key key = 1 (shop, sku);
+  int32 shop = 2;
+  string sku = 3;
+  int32 count = 4 [default(5)];
+  int64 big = 5 [default(7000000000)];
+  uint8 small = 6 [default(200)];
+  bool active = 7 [default(true)];
+  double rate = 8 [default(1.5)];
+  decimal(4) price = 9 [default(2.25)];
+  Status status = 10 [default(CLOSED)];
+  string currency = 11 [default("EUR")];
+  int32? rank = 12 [default(9)];
+  string? note = 13 [default("none")];
+  Status? stage = 14 [default(OPEN)];
+  reserved 15, 16;
+  list<Line> lines = 17;
+  Line gift = 18;
+  Line? extra = 19;
+  bytes signature = 20;
+  timestamp placed = 21;
+  uint16 tier = 22 [default(3)] [header("x-tier")];
+  int32? plain = 23;
+}
+
+view TunedRow of Tuned {
+  key;
+  shop;
+  sku;
+  rate;
+  tier as level;
+}
+
+table Stock {
+  key key = 1 (shop, sku);
+  int32 shop = 2;
+  string sku = 3;
+  int32 left = 4;
+}
+
+// A filter per kind of member. Item's are derived; the views below ask for
+// indexes of their own.
+table Item [topic("shop.items")] {
+  key int64 id = 1;
+  string code = 2 [unique];
+  string? label = 3;
+  Status status = 4;
+  Status? stage = 5;
+  int32 stock = 6;
+  int32? rank = 7;
+  decimal(4) price = 8;
+  timestamp at = 9;
+  timestamp? until = 10;
+  bool active = 11;
+  bool? hot = 12;
+  uuid owner = 13;
+  uuid? buyer = 14;
+  int16 small = 15;
+  uint8 tiny = 16;
+  uint32 wide = 17;
+  uint64 huge = 18;
+  double weight = 19;
+  list<string> tags = 20;
+  list<int32>? codes = 21;
+  list<Status> history = 22;
+  list<uuid> owners = 23 [array];
+  date due = 24;
+}
+
+// Every shape of a foreign key: over a string, part of a key,
+// two onto one table, the whole key, a list, an enum over the target's key,
+// and a row's own table.
+table Venue [topic("shop.venues")] {
+  key string code = 1;
+  int32 size = 2;
+}
+
+table Show [topic("shop.shows")] {
+  key int64 id = 1;
+  string name = 2;
+  string venue = 3 [references(Venue)];
+}
+
+table Ticket [topic("shop.tickets")] {
+  key key = 1 (show_id, seat);
+  int64 show_id = 2 [references(Show)];
+  int32 seat = 3;
+  int64 swap_id = 4 [references(Show)];
+  bool sold = 5;
+}
+
+table Live [topic("shop.live")] {
+  key int64 show_id = 1 [references(Show)];
+  int32 viewers = 2;
+}
+
+table Playlist [topic("shop.playlists")] {
+  key int32 id = 1;
+  list<int64> shows = 2 [references(Show)];
+}
+
+enum Coin : uint16 {
+  NONE = 0;
+  EURO = 1;
+  POUND = 2;
+}
+
+table Rate [topic("shop.rates")] {
+  key uint16 number = 1;
+  double value = 2;
+}
+
+table Price [topic("shop.prices")] {
+  key int32 id = 1;
+  Coin coin = 2 [references(Rate)];
+}
+
+table Node [topic("shop.nodes")] {
+  key int32 id = 1;
+  int32 parent = 2 [references(Node)];
+}
+
+// A foreign key no two rows share, and a consumer that keeps the list.
+table Badge [topic("shop.badges")] {
+  key int32 id = 1;
+  int64 show_id = 2 [references(Show)] [unique];
+  string label = 3;
+}
+
+table Pass [topic("shop.passes")] {
+  key int32 id = 1;
+  int64 show_id = 2 [references(Show)] [unique];
+}
+
+view PassRow of Pass {
+  id;
+  show_id [index(many)];
+}
+
+table Quote [topic("shop.quotes")] {
+  key int32 id = 1;
+  Coin coin = 2 [references(Rate)] [unique];
+}
+
+client Box {
+  consume, produce Venue;
+  consume, produce Show;
+  consume, produce Ticket;
+  consume, produce Live;
+  consume, produce Playlist;
+  consume, produce Rate;
+  consume, produce Price;
+  consume, produce Node;
+  consume, produce Badge;
+  consume PassRow;
+  consume, produce Quote;
+}
+
+// Shares Show with Box.
+client Till {
+  consume, produce Order;
+  consume Show;
+}

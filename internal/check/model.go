@@ -573,7 +573,8 @@ func (t Type) Element() Type {
 }
 
 // Cardinality is how many of the declaring type relate to one of the target,
-// derived from the key rather than declared. Section 6: a declared cardinality
+// derived from the key rather than declared, or, under
+// Options.UniqueForeignKeys, from `[unique]` too. Section 6: a declared cardinality
 // asserts a uniqueness nothing checks, and an unchecked assertion is worse than
 // a missing one because code will trust it.
 type Cardinality int
@@ -585,7 +586,8 @@ const (
 	// "sound, not complete" means -- the rule declines to promise.
 	ManyToOne Cardinality = iota
 	// OneToOne is a foreign key that is the whole of the declaring type's key,
-	// so the key itself enforces that there is exactly one.
+	// so the key itself enforces that there is exactly one, or one that the
+	// producer says is unique, under Options.UniqueForeignKeys.
 	OneToOne
 )
 
@@ -602,7 +604,7 @@ type Relation struct {
 	// cannot be one, which is PRAGUEC0318.
 	Target *Decl
 
-	// Cardinality is derived from the declaring type's key, never declared.
+	// Cardinality is derived; see the type.
 	Cardinality Cardinality
 
 	// Join is the cache this relation joins: the member over Target that a

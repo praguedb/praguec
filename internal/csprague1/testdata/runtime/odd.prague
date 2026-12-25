@@ -1,0 +1,161 @@
+revision 1;
+namespace Odd;
+
+// What a schema may write and the generated code must survive: names that
+// are C# keywords or locals of its methods, types named like the system's,
+// and unusual shapes. Odd.cs checks what they do.
+
+enum Coin : uint16 [names("Coins")] {
+  NONE = 0;
+  EURO = 1;
+  EURO_CENT = 1;
+}
+
+enum Word : uint8 [keep_case] {
+  none = 0;
+  event = 1;
+}
+
+record Guid {
+  uuid id = 1;
+  timestamp at = 2;
+  date day = 3;
+}
+
+record Words [keep_case] {
+  string hash = 1;
+  bool forceDeep = 2;
+  Words? other = 3;
+  string event = 4;
+  int32 class = 5;
+  list<Words> value = 6;
+  list<list<string>> left = 7;
+  list<int32> rows = 8;
+  Coin? held = 9;
+  int64 field = 10;
+  alias text = hash;
+  alias number = field;
+  alias many = value;
+}
+
+// Reached only through a struct, and holds rows an update can be.
+record Inner {
+  Leaf leaf = 1;
+  list<Leaf> leaves = 2;
+}
+
+struct Shell {
+  Inner inner = 1;
+}
+
+struct Spot [readonly] [keep_case] {
+  int32 eventId = 1;
+  string class = 2;
+  double other = 3;
+}
+
+record Leaf {
+  string text = 1;
+  list<string> tags = 2;
+}
+
+struct Box {
+  list<Box> kids = 1;
+  list<Leaf> leaves = 2;
+  Leaf? one = 3;
+  double weight = 4;
+}
+
+union Any of Word {
+  none;
+  event Leaf;
+}
+
+table Odd_ [topic("odd.odds")] {
+  key key = 1 (shop, coin);
+  int32 shop = 2;
+  Coin coin = 3;
+  alias pk = key;
+  Words words = 4;
+  Spot spot = 5;
+  Guid guid = 6;
+  Box? maybe = 7;
+  Box box = 8;
+  list<Leaf>? arr = 9 [array];
+  list<list<Leaf>?> deep = 10;
+  list<bytes?> blobs = 11;
+  Leaf leaf = 12;
+  list<Leaf> leaves = 13;
+  Any any = 14;
+  Leaf? extra = 15;
+  Shell shell = 16;
+  string? event = 17 [keep_case] [header("x-event")];
+  list<list<list<int32>>> cube = 18;
+  list<list<int32>> cube_item = 19;
+}
+
+// Members named like what C# calls a property's own value and field.
+table Named [topic("odd.named")] [keep_case] {
+  key key = 1 (field, value);
+  int64 field = 2;
+  string value = 3;
+  alias al = field;
+  alias val = value;
+}
+
+// Two tables that name each other.
+table Alpha [topic("odd.alphas")] {
+  key int64 id = 1;
+  int64 beta_id = 2 [references(Beta)];
+}
+
+table Beta [topic("odd.betas")] {
+  key int64 id = 1;
+  int64 alpha_id = 2 [references(Alpha)];
+}
+
+// A foreign key that is a key of one part, a list of an enum over the
+// target's key, and a unique enum.
+table Rate [topic("odd.rates")] {
+  key uint16 number = 1;
+  int32 rank = 2 [keep_case];
+}
+
+table Seat [topic("odd.seats")] {
+  key key = 1 (alpha_id);
+  int64 alpha_id = 2 [references(Alpha)];
+}
+
+table Purse [topic("odd.purses")] {
+  key int32 id = 1;
+  list<Coin> coins = 2 [references(Rate)];
+  Coin first = 3 [unique];
+}
+
+// Keys whose names leave little room: one stem three times, the names of the
+// classes the links are in, and one name in two tables that name each other.
+table Party [topic("odd.parties")] {
+  key int64 id = 1;
+  int64 peer_id = 2 [references(Trade)];
+}
+
+table Trade [topic("odd.trades")] {
+  key int64 id = 1;
+  int64 buyer_id = 2 [references(Party)];
+  int64 buyer = 3 [references(Party)];
+  int64 buyer_id_key = 4 [references(Party)];
+  int64 links = 5 [references(Party)];
+  int64 links_id = 6 [references(Party)];
+  int64 reverse_links = 7 [references(Party)];
+  int64 peer_id = 8 [references(Party)];
+}
+
+client Odds {
+  consume, produce Party;
+  consume, produce Trade;
+  consume, produce Alpha;
+  consume, produce Beta;
+  consume, produce Rate;
+  consume, produce Seat;
+  consume, produce Purse;
+}

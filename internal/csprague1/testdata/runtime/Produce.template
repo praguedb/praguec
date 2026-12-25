@@ -1,0 +1,76 @@
+// The same writes to Kafka through both families' caches, NAMESPACE being Legacy or Fresh.
+
+using Prague.Core;
+using Prague.Kafka;
+
+namespace NAMESPACE;
+
+static class Produces {
+	/// <summary>What each call returned or threw. What it produced is read from the topics.</summary>
+	public static List<string> Run(IDataCacheRegistry registry) {
+		var said = new List<string>();
+		void Try(string what, Func<object?> call) {
+			try { said.Add($"{what}: {call()}"); }
+			catch (Exception e) { said.Add($"{what}: {e.GetType().Name} {e.Message.Replace("legacy.", "").Replace("NAMESPACE", "")}"); }
+		}
+		void Do(string what, Action call) => Try(what, () => { call(); return "done"; });
+
+		var shows = registry.GetCache<ShowCache>();
+		var tickets = registry.GetCache<TicketCache>();
+		var orders = registry.GetCache<OrderCache>();
+		string Held(long id) => shows.TryGet(id, out var show) ? $"{show.Name} on {show.__PragueMetadata__.Partition}" : "none";
+
+		Do("a new key", () => shows.AddOrUpdateAndProduce(new Show { Id = 101, Name = "a", Venue = "v1" }));
+		Do("an equal row", () => shows.AddOrUpdateAndProduce(new Show { Id = 101, Name = "a", Venue = "v1" }));
+		Do("an equal row, forced", () => shows.AddOrUpdateAndProduce(new Show { Id = 101, Name = "a", Venue = "v1" }, true));
+		Do("a changed row", () => shows.AddOrUpdateAndProduce(new Show { Id = 101, Name = "b", Venue = "v1" }));
+		for (var partition = 0; partition < 4; partition++) {
+			var (to, id) = (partition, 110 + partition);
+			Do($"to partition {to}", () => shows.AddOrUpdateAndProduce(to, new Show { Id = id, Name = "a" }));
+			Do($"again to partition {to}", () => shows.AddOrUpdateAndProduce(new Show { Id = id, Name = "b" }));
+			Do($"forced to partition {to}", () => shows.AddOrUpdateAndProduce(to, new Show { Id = id, Name = "b" }, true));
+			Try($"held by {to}", () => Held(id));
+		}
+		Do("to another partition", () => shows.AddOrUpdateAndProduce(1, new Show { Id = 110, Name = "c" }));
+		Try("held", () => Held(110));
+		Do("past the last partition", () => shows.AddOrUpdateAndProduce(4, new Show { Id = 120, Name = "a" }));
+		Try("held", () => Held(120));
+		Try("a removal", () => shows.RemoveAndProduce(112));
+		Try("a removal from its partition", () => shows.RemoveAndProduce(3, 113));
+		Try("a removal from another partition", () => shows.RemoveAndProduce(1, 110));
+		Try("held", () => Held(110));
+		Try("a removal of nothing", () => shows.RemoveAndProduce(130));
+		Do("a composite key", () => tickets.AddOrUpdateAndProduce(new Ticket { ShowId = 101, Seat = 7 }));
+		Try("a composite key's removal", () => tickets.RemoveAndProduce((101, 7)));
+		Do("headers", () => orders.AddOrUpdateAndProduce(new Order {
+			Id = 1, Name = "n", Region = "eu", Tier = 3, RegionCode = Status.Closed, Trace = 5, Batch = Guid.Parse("0f8fad5b-d9cb-469f-a165-70867728950e"),
+			Urgent = true, Stage = Status.Open,
+		}));
+		Do("a version", () => shows.AddOrUpdateAndProduce(new ShowEDITED { Id = 101, Name = "c" }, static (next, now) => next.Name += now?.Name));
+		Do("a version of an equal row", () => shows.AddOrUpdateAndProduce(new ShowEDITED { Id = 101, Name = "cb" }, static (next, _) => next.Name = "wrong"));
+		Do("a version to a partition", () => shows.AddOrUpdateAndProduce(2, new ShowEDITED { Id = 150, Name = "c" }, static (next, now) => next.Name += now is null));
+		Do("a version with state", () => shows.AddOrUpdateAndProduce(new ShowEDITED { Id = 150, Name = "d" }, 7, static (next, now, add) => next.Name += now!.Name + add));
+		Do("a version with state to a partition", () => shows.AddOrUpdateAndProduce(2, new ShowEDITED { Id = 150, Name = "e" }, 8, static (next, _, add) => next.Name += add));
+		Do("a version to another partition", () => shows.AddOrUpdateAndProduce(1, new ShowEDITED { Id = 150, Name = "f" }, static (next, _) => next.Name = "wrong"));
+		Try("held", () => Held(101) + Held(150));
+		Try("all", () => shows.ForceProduceAll());
+		Try("a topic", () => shows.Topic.Replace("legacy.", "") + " " + shows.PartitionCount);
+		return said;
+	}
+
+	/// <summary>A dump of rows that came from a topic.</summary>
+	public static byte[] Dump(string directory) {
+		var registry = new DataCacheRegistryBuilder().Register<OrderCache>().Register<TicketCache>().Build();
+		var (orders, tickets) = (registry.GetCache<OrderCache>(), registry.GetCache<TicketCache>());
+		for (var i = 1; i < 40; i++) {
+			var order = new Order { Id = i, Name = "n" + i, Region = "eu", Rank = i % 3 == 0 ? null : i };
+			((IPragueMetadataSettable)order).SetPragueMetadata(1000 + i, i, i % 4);
+			orders.AddOrUpdate(order, 1000 + i);
+			tickets.AddOrUpdate(new Ticket { ShowId = i % 5, Seat = i }, 1000 + i);
+		}
+		var (first, second) = (Path.Combine(directory, "NAMESPACE", "orders"), Path.Combine(directory, "NAMESPACE", "tickets"));
+		orders.CreateDump(first);
+		tickets.CreateDump(second);
+		return [.. File.ReadAllBytes(first), .. File.ReadAllBytes(second)];
+	}
+}

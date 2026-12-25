@@ -51,7 +51,8 @@ bytes.
 
 ## Backends and modes
 
-`praguec generate --lang l` writes code for `cs`, `go` or `rust`:
+`praguec generate --lang l` writes code for `cs`, `cs-prague1`, `go` or
+`rust`:
 
 - **cs** writes the producer's types: MessagePack-CSharp attributes, the
   enrich machinery that folds Kafka headers into values. Each file is
@@ -63,8 +64,31 @@ bytes.
   a value. `using Prague.Core;` is added wherever praguec writes one of
   Prague's attributes, so a consumer needs no project-wide `<Using>`. A view's `[index]`
   members get Prague's `[DataCacheIndex]` (unique where the source field is
-  `[unique]`, range for `[index(range)]`); the other backends ignore indexes
-  for now.
+  `[unique]`, range for `[index(range)]`); **go** and **rust** ignore
+  indexes for now.
+- **cs-prague1** is the C# backend for Prague 1 and MessagePack 4, and will
+  replace **cs**. It writes everything itself: the rows, their equality and
+  hash, the Kafka enricher, and a cache class per keyed row with lookups,
+  writes, queries, the `WithX` filters and the `JoinWith` methods between
+  caches one `client` consumes. A `client` becomes `AddPrague<Name>Caches`, as
+  in **cs**, over Prague 1's `AddPragueCaches`. Prague 1 is not released yet.
+  Most filters and joins use an index that Prague.Codegen registers in the
+  executable, for the calls it finds there; a view's `[index]` builds its own.
+  A joined row is read by its table's name, `row.User`, or by the foreign
+  key's, `row.Buyer` for `buyer_id`, where several keys lead to one table or a
+  row names its own. Rows are immutable: members are `init`, a list is a
+  `PragueList<T>`, and `bytes` or an `[array]` list is a `PragueArray<T>`. A
+  table that a client produces, or that no client lists, also gets an
+  `<Row>Update`, which has setters: `row.ToUpdate()` copies the row, and
+  `AddOrUpdate` or `AddOrUpdateAndProduce` stores the edited object. Both take
+  a callback that edits it just before it is stored, given the row it replaces,
+  which is how a service keeps a version. A project that compiles the output
+  turns off two MessagePack warnings, `MsgPack007` for composite keys and
+  `MsgPack111` for views. A row with a `[default(...)]` on anything but a
+  non-optional string gets its own MessagePack formatter, because MessagePack's
+  would lose the default when a message lacks the member. praguec refuses a
+  schema whose C# would not compile, such as a member `to_update` on such a
+  table, and says on stderr what it leaves out.
 - **go** and **rust** write the consumer's decoders, against the `prague.go`
   and `prague` runtimes, plus `Keyed` for the caches those runtimes hold.
 - **`--emit plain` (rust)** writes the types and their wire only, against

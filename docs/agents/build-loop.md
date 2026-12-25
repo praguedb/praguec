@@ -50,6 +50,12 @@ boundary is what makes the next ticket claimable by someone who was not here.
    go vet ./...
    go test ./...
    ```
+   A change to `internal/csprague1` also runs against Prague's runtime, which
+   CI cannot do yet. It takes a prague.net checkout that has
+   `src/Prague.Primitives`, copies it, and needs about a minute:
+   ```
+   PRAGUE_NET=<checkout> go test ./internal/csprague1
+   ```
 5. **Commit**, ending the message with:
    ```
    Closes #<n>

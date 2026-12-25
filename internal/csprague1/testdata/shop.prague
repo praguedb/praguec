@@ -1,0 +1,128 @@
+revision 1;
+namespace Shop;
+
+enum Status : uint16 {
+  UNKNOWN = 0;
+  OPEN = 1;
+  CLOSED = 2;
+}
+
+enum PaymentKind {
+  NONE = 0;
+  CARD = 1;
+  CENTS = 2;
+  BLOB = 3;
+  NOTE = 4;
+  TAGS = 5;
+  MAYBE = 6;
+}
+
+enum Region {
+  NOWHERE = 0;
+  NORTH = 1;
+}
+
+/// Written by hand, in the test project.
+extern record Geo;
+
+record Line {
+  string sku = 1;
+  int32 count = 2;
+  list<string> tags = 3;
+}
+
+struct Money {
+  decimal(4) amount = 1;
+  string currency = 2;
+}
+
+struct Box {
+  int32 id = 1;
+  list<int32> sizes = 2;
+  list<Line> lines = 3;
+}
+
+record Card {
+  string last4 = 1;
+}
+
+union Payment of PaymentKind {
+  NONE;
+  CARD Card;
+  CENTS int64;
+  BLOB raw;
+  NOTE string;
+  TAGS list<string>;
+  MAYBE int32?;
+}
+
+/// An order, as the shop writes it.
+table Order [topic("shop.orders")] {
+  key int64 id = 1;
+  string name = 2;
+  string? note = 3;
+  string currency = 4 [default("EUR")];
+  int32 priority = 5;
+  Status status = 6;
+  Status? previous = 7;
+  double weight = 8;
+  double? discount = 9;
+  uuid reference = 10;
+  timestamp placed = 11;
+  bytes signature = 12;
+  bytes? thumbnail = 13;
+  list<Line> lines = 14;
+  list<Line>? returned = 15;
+  list<int32> codes = 16;
+  list<Status> history = 17;
+  list<list<Line>> groups = 18;
+  list<bytes> parts = 19;
+  Line gift = 20;
+  Line? extra = 21;
+  Money total = 22;
+  Money? tip = 23;
+  Box box = 24;
+  Payment payment = 25;
+  Payment? refund = 26;
+  list<double> weights = 27 [array];
+  uuid raw_id = 28 [bin];
+  string token = 29 [intern(false)];
+  string ignored = 30 [cs: DataCacheIgnoreEquality];
+  Geo place = 31;
+  Region region_code = 32 [header("x-region-code")];
+  string region [header("x-region")];
+  string? tenant [header];
+  int32 tier [header("x-tier")];
+  int64? trace [header("x-trace")];
+  uuid? request [header("x-request")];
+  Status? stage [header("x-stage")];
+  int64 written_at [from_timestamp];
+  alias order_id = id;
+}
+
+table Stock {
+  key key = 1 (shop, sku);
+  int32 shop = 2;
+  string sku = 3;
+  int32 left = 4;
+}
+
+view OrderRow of Order {
+  id;
+  name [index(range)];
+  lines;
+  region [index];
+  written_at as stamped_at;
+}
+
+/// Its count needs a formatter of its own: MessagePack's would read a message
+/// without the slot as zero.
+record Tuned {
+  int32 count = 1 [default(5)];
+  uuid id = 2 [bin];
+  string token = 4 [intern(false)];
+}
+
+client Reader {
+  consume OrderRow;
+}

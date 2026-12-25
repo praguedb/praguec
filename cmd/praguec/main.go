@@ -26,6 +26,7 @@ import (
 
 	"github.com/praguedb/praguec/internal/check"
 	"github.com/praguedb/praguec/internal/csharp"
+	"github.com/praguedb/praguec/internal/csprague1"
 	"github.com/praguedb/praguec/internal/diag"
 	"github.com/praguedb/praguec/internal/golang"
 	"github.com/praguedb/praguec/internal/load"
@@ -86,7 +87,9 @@ Flags:
                            prague.lock and the cache (or PRAGUE_OFFLINE=1)
         --replace m=dir    read required module m from a local directory for
                            this run; repeatable
-        --lang l           generate: cs (default), go or rust
+        --lang l           generate: cs (default), cs-prague1, go or rust.
+                           cs-prague1 is C# for Prague 1 and MessagePack 4,
+                           neither released yet
         --go-package name  generate --lang go: the Go package name (default:
                            the last segment of the first file's namespace,
                            lower-cased)
@@ -189,7 +192,7 @@ func compile(name string, args []string, write bool, stdout, stderr io.Writer) i
 	if write {
 		outDir = fs.String("o", ".", "output directory")
 		manifestPath = fs.String("manifest", "", "write the list of emitted files here")
-		lang = fs.String("lang", "cs", "target language: cs, go or rust")
+		lang = fs.String("lang", "cs", "target language: cs, cs-prague1 (for the unreleased Prague 1), go or rust")
 		goPkg = fs.String("go-package", "", "Go package name for --lang go")
 		emitMode = fs.String("emit", "prague", "emission mode: prague (the Prague runtime and its attributes) or plain (generic MessagePack only, --lang rust)")
 		views = fs.Bool("views", true, "emit views as well as tables")
@@ -203,8 +206,8 @@ func compile(name string, args []string, write bool, stdout, stderr io.Writer) i
 		fmt.Fprintf(stderr, "praguec: unknown --error-format %q; praguec has gcc, msvs and github-actions\n", *format)
 		return exitUsage
 	}
-	if write && *lang != "cs" && *lang != "go" && *lang != "rust" {
-		fmt.Fprintf(stderr, "praguec: unknown --lang %q; praguec has cs, go and rust\n", *lang)
+	if write && *lang != "cs" && *lang != "cs-prague1" && *lang != "go" && *lang != "rust" {
+		fmt.Fprintf(stderr, "praguec: unknown --lang %q; praguec has cs, cs-prague1, go and rust\n", *lang)
 		return exitUsage
 	}
 	if write && *emitMode != "prague" && *emitMode != "plain" {
@@ -245,7 +248,7 @@ func compile(name string, args []string, write bool, stdout, stderr io.Writer) i
 		return loadFailed(stderr, "praguec:", err)
 	}
 
-	schema := check.Check(res.Set, &bag)
+	schema := check.CheckWith(res.Set, &bag, check.Options{UniqueForeignKeys: write && *lang == "cs-prague1"})
 	report(stderr, errFormat, res, &bag)
 	if bag.HasErrors() {
 		return exitDiags
@@ -268,8 +271,22 @@ func compile(name string, args []string, write bool, stdout, stderr io.Writer) i
 		written, err = emitGo(*outDir, *goPkg, schema, res.Targets, files)
 	case "rust":
 		written, err = emitRust(*outDir, schema, files, *emitMode == "plain", wantViews)
+	case "cs-prague1":
+		problems := slices.DeleteFunc(csprague1.Problems(schema), func(p csprague1.Problem) bool { return !decls[p.Decl] })
+		for _, p := range problems {
+			fmt.Fprintln(stderr, "praguec: error:", p.Text)
+		}
+		if len(problems) > 0 {
+			return exitDiags
+		}
+		prague1Notes(stderr, schema, decls)
+		var units []csharp.Unit
+		for _, u := range csprague1.Emit(schema) {
+			units = append(units, csharp.Unit{Decl: u.Decl, Client: u.Client, Namespace: u.Namespace, TypeName: u.TypeName, Source: u.Source})
+		}
+		written, err = emit(*outDir, units, decls, res.Targets)
 	default:
-		written, err = emit(*outDir, schema, decls, res.Targets)
+		written, err = emit(*outDir, csharp.Emit(schema), decls, res.Targets)
 	}
 	if err != nil {
 		fmt.Fprintln(stderr, "praguec:", err)
@@ -310,6 +327,34 @@ func report(w io.Writer, format diag.Format, res *load.Result, bag *diag.Bag) {
 	fmt.Fprintln(w, diag.RenderAllAs(format, fallback, bag))
 }
 
+// prague1Notes says on stderr that Prague 1 is not released yet, and which of
+// the schema's wishes the output leaves out.
+func prague1Notes(w io.Writer, schema *check.Schema, decls map[*check.Decl]bool) {
+	fmt.Fprintln(w, "praguec: note: --lang cs-prague1 is for Prague 1, which is not released yet")
+	for _, f := range schema.Files {
+		for _, d := range f.Decls {
+			if !decls[d] {
+				continue
+			}
+			for _, m := range csprague1.SkippedIndexes(d) {
+				fmt.Fprintf(w, "praguec: note: %s.%s: its [index] is not written, because Prague has no such index over this type\n", d.Name, m.Name)
+			}
+			// The join from the target back to d is a method for the target's
+			// cache, so a run without the target leaves it out.
+			for _, m := range d.Members {
+				for _, r := range m.Relations {
+					if r.Join != nil && !decls[r.Join] {
+						fmt.Fprintf(w, "praguec: note: %s.%s: %s is not generated in this run, so its cache has no join back to %s; the join from %s to it is written\n", d.Name, m.Name, r.Join.Name, d.Name, d.Name)
+					}
+				}
+			}
+			for _, m := range csprague1.LostDefaults(d) {
+				fmt.Fprintf(w, "praguec: note: %s.%s: a message without this member reads as zero or null, not as its [default], because %s names a MessagePackFormatter\n", d.Name, m.Name, d.Name)
+			}
+		}
+	}
+}
+
 // emit writes the C# for the target files and returns the paths it wrote, in
 // the order it wrote them.
 //
@@ -324,10 +369,10 @@ func report(w io.Writer, format diag.Format, res *load.Result, bag *diag.Bag) {
 // the name must not end .g.cs or .generated.cs, the path must not run through
 // obj/, bin/ or Generated/, and the first 500 bytes must not contain
 // "auto-generated". See TestEmittedFilesAreVisibleToTheDownstreamGenerator.
-func emit(dir string, schema *check.Schema, decls map[*check.Decl]bool, targets []string) ([]string, error) {
+func emit(dir string, units []csharp.Unit, decls map[*check.Decl]bool, targets []string) ([]string, error) {
 	var written []string
 	by := make(map[string]string)
-	for _, u := range csharp.Emit(schema) {
+	for _, u := range units {
 		// A client is the named file's own registration, and never an
 		// imported file's: what an import reads is that file's consumer's.
 		if u.Client != nil {

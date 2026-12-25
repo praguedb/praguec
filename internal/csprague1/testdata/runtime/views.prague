@@ -1,0 +1,63 @@
+// Appended to pair.prague, in a namespace of its own. Indexes a consumer asks for. Prague.Codegen cannot be the reference here: it
+// refuses a range index over an optional member and cannot index a null.
+view Many of Item {
+  id;
+  code [index];
+  label [index];
+  status [index];
+  stage [index];
+  rank [index];
+  owner [index];
+  tags [index];
+  codes [index];
+  history [index];
+  weight [index];
+  due [index];
+  stock;
+}
+
+view Ranges of Item {
+  id [index(range)];
+  code [index(many)];
+  label [index(range)];
+  stock [index(range)];
+  rank [index(range)];
+  price [index(range)];
+  at [index(range)];
+  until [index(range)];
+  weight [index(range)];
+}
+
+// A client that joins a view to a view, by a key that may be missing.
+table Hall [topic("shop.halls")] {
+  key string code = 1;
+  int32 size = 2;
+}
+
+table Event [topic("shop.events")] {
+  key int64 id = 1;
+  string? hall = 2 [references(Hall)];
+  int32 kind = 3;
+}
+
+view HallRow of Hall {
+  code;
+}
+
+view EventRow of Event {
+  id;
+  hall;
+}
+
+client Halls {
+  consume HallRow;
+  consume EventRow;
+}
+
+// Lists whose rows may be missing, one inside another.
+table Gaps [topic("shop.gaps")] {
+  key int64 id = 1;
+  list<Line?> lines = 2;
+  list<Line?>? more = 3;
+  list<list<Line?>> groups = 4;
+}
