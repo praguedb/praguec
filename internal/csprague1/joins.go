@@ -16,6 +16,7 @@ type join struct {
 	member  *check.Member // the foreign key
 	other   *check.Decl   // the joined row: the target forward, the holder in reverse
 	name    string        // the methods are JoinWith and this name
+	link    string        // the type that names what the join adds, "" where the joined table's name does
 	reverse bool
 	list    bool // the foreign key is a list
 	one     bool // at most one row holds each value of the foreign key
@@ -48,11 +49,21 @@ func joinsOf(s *check.Schema, d *check.Decl) []join {
 				if reverse {
 					j.other = holder
 				}
-				j.name = j.other.Name + joinSuffix(holder, m, r.Join)
-				// Two rows that name each other: the join back is told apart by
-				// the key it reads.
-				if reverse && slices.ContainsFunc(out, func(o join) bool { return o.name == j.name }) {
+				j.name = j.other.Name
+				if keysTo(holder, r.Join) > 1 || reverse && linksBack(holder, r.Join) {
 					j.name += "By" + indexName(holder, m)
+				}
+				// Keys of one name in two rows that name each other: the one
+				// read backwards says whose it is.
+				for by := indexName(holder, m); slices.ContainsFunc(out, func(o join) bool { return o.name == j.name }); {
+					by = holder.Name + by
+					j.name = j.other.Name + "By" + by
+				}
+				if class := "Links"; needsLink(holder, r.Join, reverse) {
+					if reverse {
+						class = "ReverseLinks"
+					}
+					j.link = cacheType(holder) + "." + class + "." + keepName(true, linkName(holder, m))
 				}
 				out = append(out, j)
 			}
@@ -70,20 +81,89 @@ func joinsOf(s *check.Schema, d *check.Decl) []join {
 	return out
 }
 
-// joinSuffix tells apart the joins of two foreign keys onto one row.
-func joinSuffix(holder *check.Decl, m *check.Member, target *check.Decl) string {
+// keysTo is how many foreign keys of holder join target. By name, because the
+// methods are named after the table.
+func keysTo(holder, target *check.Decl) int {
 	count := 0
-	for _, other := range holder.Members {
-		for _, r := range other.Relations {
-			if r.Join == target {
+	for _, m := range holder.Members {
+		for _, r := range m.Relations {
+			if r.Join != nil && r.Join.Name == target.Name {
 				count++
 			}
 		}
 	}
-	if count > 1 {
-		return "By" + indexName(holder, m)
+	return count
+}
+
+// linksBack reports two rows that name each other: from target, the joins both
+// ways lead to holder.
+func linksBack(holder, target *check.Decl) bool {
+	return holder != target && keysTo(target, holder) > 0
+}
+
+// needsLink reports a join whose table does not say which foreign key it went
+// through: there are several, or the row names its own table. In reverse, one
+// that the table's own join to the holder must be told from.
+func needsLink(holder, target *check.Decl, reverse bool) bool {
+	return keysTo(holder, target) > 1 || holder == target || reverse && linksBack(holder, target)
+}
+
+// linkedKeys are the foreign keys of d that name what a join adds.
+func linkedKeys(d *check.Decl, reverse bool) []*check.Member {
+	var out []*check.Member
+	for _, m := range d.Members {
+		if slices.ContainsFunc(m.Relations, func(r *check.Relation) bool {
+			// No join goes back from a row to its own table.
+			return r.Join != nil && !(reverse && r.Join == d) && needsLink(d, r.Join, reverse)
+		}) {
+			out = append(out, m)
+		}
 	}
-	return ""
+	return out
+}
+
+// linkName is `Buyer` for BuyerId, as Prague.Codegen names it, or the member's
+// own name where another linked key has that stem or name. So no two are alike.
+func linkName(d *check.Decl, m *check.Member) string {
+	const forward, reverse = "Links", "ReverseLinks" // the classes around them
+	name := indexName(d, m)
+	stem := linkStem(name)
+	if stem != forward && stem != reverse && !slices.ContainsFunc(append(linkedKeys(d, false), linkedKeys(d, true)...), func(other *check.Member) bool {
+		its := indexName(d, other)
+		return other != m && (its == stem || linkStem(its) == stem)
+	}) {
+		return stem
+	}
+	if name == forward || name == reverse {
+		return name + "_" // C# has no member named like its class
+	}
+	return name
+}
+
+func linkStem(name string) string {
+	for _, suffix := range []string{"Ids", "Id", "Keys", "Key"} {
+		if short := strings.TrimSuffix(name, suffix); short != name && short != "" {
+			return short
+		}
+	}
+	return name
+}
+
+// writeLinks writes the types that name what a join adds. Prague.Codegen
+// reads the names off a query's result: `row.Buyer`, `row.OrdersByBuyer`.
+func writeLinks(b *strings.Builder, d *check.Decl) {
+	write := func(class, doc string, keys []*check.Member) {
+		if len(keys) == 0 {
+			return
+		}
+		fmt.Fprintf(b, "\n    /// <summary>%s There is nothing to create.</summary>\n    public static class %s\n    {\n", doc, class)
+		for _, m := range keys {
+			fmt.Fprintf(b, "        /// <summary>%s.</summary>\n        public readonly struct %s;\n", indexName(d, m), keepName(true, linkName(d, m)))
+		}
+		b.WriteString("    }\n")
+	}
+	write("Links", "Names what a join adds after the foreign key it went through, where the table's name does not tell.", linkedKeys(d, false))
+	write("ReverseLinks", "Names what a join from the other table adds after the foreign key it went through.", linkedKeys(d, true))
 }
 
 func indexName(d *check.Decl, m *check.Member) string {
@@ -268,7 +348,7 @@ const (
             where TInnerQuery : struct
             where TInnerExecutor : struct, ICandidatesExecutor<$RKey, $RRow>
             where TInnerChain : struct, IResolvers
-            where TInnerResult : struct, IJoinResult<$RRow>`
+            where TInnerResult : struct, IJoinResult`
 )
 
 // phase is a kind of query a join can continue. Each is an extension block of
@@ -294,15 +374,26 @@ var (
 
 // place is where in a query a join stands. The first one starts the result row,
 // a JoinResult of two; every later one wraps the row so far, TRow, so one
-// method serves any number of joins.
+// method serves any number of joins. A link is a third type argument, and the
+// first join by one starts from a JoinRoot.
 type place struct {
 	parameters, before, where string
-	after                     func(slot string) string
+	after                     func(slot, link string) string
 }
 
 var places = [...]place{
-	{"", "$LRow", "", func(slot string) string { return "JoinResult<$LRow, " + slot + ">" }},
-	{", TRow", "TRow", "\n        where TRow : struct, IJoinResult", func(slot string) string { return "Joined<TRow, " + slot + ">" }},
+	{"", "$LRow", "", func(slot, link string) string {
+		if link != "" {
+			return "Joined<JoinRoot<$LRow>, " + slot + ", " + link + ">"
+		}
+		return "JoinResult<$LRow, " + slot + ">"
+	}},
+	{", TRow", "TRow", "\n        where TRow : struct, IJoinResult", func(slot, link string) string {
+		if link != "" {
+			slot += ", " + link
+		}
+		return "Joined<TRow, " + slot + ">"
+	}},
 }
 
 // writeJoins writes the named joins of d, a block of extension methods for
@@ -380,7 +471,7 @@ func (w joinMethods) write(j join, s slot, generics, parameter, where, filter, a
 	*w.started = true
 	returns := strings.NewReplacer("$D", w.phase.query, "$E", w.phase.executor,
 		"$C", "Resolvers<TResolverChain, "+strings.Replace(s.resolver, "$F", filter, 1)+">",
-		"$T", w.at.after(s.result)).Replace(joinBuilder)
+		"$T", w.at.after(s.result, j.link)).Replace(joinBuilder)
 	what := map[string]string{
 		"JoinWith":           "Adds the %s this row's %s names, if any.",
 		"InnerJoinWith":      "Adds the %s this row's %s names, and drops rows without one.",
@@ -399,8 +490,13 @@ func (w joinMethods) write(j join, s slot, generics, parameter, where, filter, a
 	summary := strings.TrimSpace(fmt.Sprintf(what[s.prefix], j.other.Name, member) + " " + doc)
 	receiver := strings.NewReplacer("$D", w.phase.query, "$E", w.phase.executor, "$C", "TResolverChain", "$T", w.at.before).Replace(joinBuilder)
 	call := fmt.Sprintf("Unsafe.AsRef(in builder).%s(%s%s)", s.call, j.arguments(), argument)
-	if w.at.before != "$LRow" {
+	switch later := w.at.before != "$LRow"; {
+	case later && j.link != "":
+		call = strings.Replace(call, "Unsafe.AsRef(in builder)", "builder.BeforeJoin()", 1) + ".AfterJoin(builder, default(" + j.link + "))"
+	case later:
 		call = strings.Replace(call, "Unsafe.AsRef(in builder)", "builder.BeforeJoin()", 1) + ".AfterJoin(builder)"
+	case j.link != "":
+		call += ".AfterFirstJoin(default(" + j.link + "))"
 	}
 	// The attribute tells Prague.Codegen which foreign key a call uses, and
 	// what the slot it adds is.

@@ -525,7 +525,26 @@ view PassRow of Pass {
   id;
   show_id [index(many)];
 }
+table Node {
+  key int64 id = 1;
+  int64 parent_id = 2 [references(Node)];
+}
+table Party {
+  key int64 id = 1;
+  int64 peer_id = 2 [references(Trade)];
+}
+table Trade {
+  key int64 id = 1;
+  int64 buyer = 2 [references(Party)];
+  int64 buyer_id = 3 [references(Party)];
+  int64 links_id = 4 [references(Party)];
+  int64 classId = 5 [references(Party)] [keep_case];
+  int64 peer_id = 6 [references(Party)];
+}
 client Box {
+  consume Node;
+  consume Party;
+  consume Trade;
   consume Badge;
   consume PassRow;
   consume ShowRow;
@@ -539,21 +558,28 @@ client Box {
 		for _, d := range schema.Files[0].Decls {
 			if d.Name == row {
 				for _, j := range joinsOf(schema, d) {
-					out = append(out, j.name+" "+j.relation())
+					text := j.name + " " + j.relation()
+					if _, link, ok := strings.Cut(j.link, "::A."); ok {
+						text += " " + link
+					}
+					out = append(out, text)
 				}
 			}
 		}
 		return out
 	}
 	for row, want := range map[string][]string{
-		"Ticket":   {"ShowRowByShowId ManyToOne", "ShowRowBySwapId ManyToOne"},
-		"ShowRow":  {"TicketByShowId ManyToOne, Reverse = true", "TicketBySwapId ManyToOne, Reverse = true", "Live OneToOne, Reverse = true", "Playlist ManyToMany, Reverse = true", "Badge OneToOne, Reverse = true", "PassRow ManyToOne, Reverse = true"},
+		"Ticket":   {"ShowRowByShowId ManyToOne TicketCache.Links.Show", "ShowRowBySwapId ManyToOne TicketCache.Links.Swap"},
+		"ShowRow":  {"TicketByShowId ManyToOne, Reverse = true TicketCache.ReverseLinks.Show", "TicketBySwapId ManyToOne, Reverse = true TicketCache.ReverseLinks.Swap", "Live OneToOne, Reverse = true", "Playlist ManyToMany, Reverse = true", "Badge OneToOne, Reverse = true", "PassRow ManyToOne, Reverse = true"},
 		"Badge":    {"ShowRow OneToOne"},
 		"PassRow":  {"ShowRow ManyToOne"},
 		"Live":     {"ShowRow OneToOne"},
 		"Playlist": {"ShowRow ManyToMany"},
 		"Show":     nil,
 		"Venue":    nil,
+		// Its own table; two keys with one stem, and one named like the class around it.
+		"Node":  {"Node ManyToOne NodeCache.Links.Parent"},
+		"Trade": {"PartyByBuyer ManyToOne TradeCache.Links.Buyer", "PartyByBuyerId ManyToOne TradeCache.Links.BuyerId", "PartyByLinksId ManyToOne TradeCache.Links.LinksId", "PartyByclassId ManyToOne TradeCache.Links.@class", "PartyByPeerId ManyToOne TradeCache.Links.Peer", "PartyByPartyPeerId ManyToOne, Reverse = true PartyCache.ReverseLinks.Peer"},
 	} {
 		if got := names(row); !slices.Equal(got, want) {
 			t.Errorf("%s joins %v, want %v", row, got, want)

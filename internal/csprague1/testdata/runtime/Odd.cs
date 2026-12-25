@@ -83,7 +83,7 @@ static class Check {
 	}
 
 	private static void Joins(Action<bool, string> check) {
-		var registry = new DataCacheRegistryBuilder().Register<AlphaCache>().Register<PurseCache>().Build();
+		var registry = new DataCacheRegistryBuilder().Register<AlphaCache>().Register<PurseCache>().Register<TradeCache>().Build();
 		AlphaCache alphas = registry.GetCache<AlphaCache>();
 		PurseCache purses = registry.GetCache<PurseCache>();
 		SeatCache seats = registry.GetCache<SeatCache>();
@@ -98,7 +98,18 @@ static class Check {
 		purses.AddOrUpdate(new Purse { Id = 5, Coins = [Coin.None, Coin.Euro], First = Coin.Euro });
 		purses.AddOrUpdate(new Purse { Id = 6 });
 
+		var trades = registry.GetCache<TradeCache>();
+		var parties = registry.GetCache<PartyCache>();
+		parties.AddOrUpdate(new Party { Id = 1, PeerId = 7 });
+		parties.AddOrUpdate(new Party { Id = 2 });
+		trades.AddOrUpdate(new Trade { Id = 7, BuyerId = 1, Buyer = 2, BuyerIdKey = 1, Links = 2, LinksId = 1, PeerId = 2 });
+		var trade = trades.Query().JoinWithPartyByBuyerId().JoinWithPartyByBuyer().JoinWithPartyByBuyerIdKey().JoinWithPartyByLinks().JoinWithPartyByLinksId().Execute().Single();
+		check((trade.BuyerId!.Id, trade.Buyer!.Id, trade.BuyerIdKey!.Id, trade.Links_!.Id, trade.LinksId!.Id) == (1, 2, 1, 2, 1), "keys with one stem");
+		var peers = trades.Query().JoinWithPartyByPeerId().JoinWithPartyByPartyPeerId().Execute().Single();
+		check(peers.Peer!.Id == 2 && peers.PartiesByPeer.Single().Id == 1, "one key name in two tables");
+
 		var both = alphas.Query().WithKey(1L).JoinWithBeta().JoinWithBetaByAlphaId().Execute().Single();
+		check(both.Beta!.Id == 20 && both.BetasByAlpha.Count == 2, "their names");
 		check(both.Previous.Right!.Id == 20 && both.Slot.Select(b => b.Id).Order().SequenceEqual([10L, 20L]), "two tables that name each other");
 		check(seats.Query().JoinWithAlpha().Execute().Single().Right!.BetaId == 10, "a foreign key that is a key of one part");
 		check(alphas.Query().JoinWithSeat().Execute().Count(r => r.Right is not null) == 1, "and its join back");

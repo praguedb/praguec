@@ -98,6 +98,7 @@ func emitCache(s *check.Schema, d *check.Decl, ups updates) string {
 	writeIndexProperties(&b, r, filters)
 	writeForeignKeyIndexes(&b, r, d)
 	writeJoinedCaches(&b, joins)
+	writeLinks(&b, d)
 	if readOnly(d) {
 		r.WriteString(&b, cacheInterfaceWrites+cacheKafka+cacheNoProduce)
 	} else {
